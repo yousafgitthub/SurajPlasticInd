@@ -1,0 +1,34 @@
+{
+  "name": "suraj-plastic-mis",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.inertia.json",
+    "typecheck:next": "tsc --noEmit",
+    "dev:next": "next dev -p 3000",
+    "build:next": "next build",
+    "start:next": "next start -p 3000"
+  },
+  "dependencies": {
+    "@inertiajs/react": "^2.0.0",
+    "lucide-react": "^0.453.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "laravel-vite-plugin": "^1.2.0",
+    "next": "^14.2.15",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5.5.0",
+    "vite": "^6.0.0"
+  }
+}

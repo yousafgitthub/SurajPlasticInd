@@ -1,0 +1,141 @@
+import { Link, router } from "@inertiajs/react";
+import { Plus } from "lucide-react";
+import { ListingPage } from "@/components/patterns/ListingPage";
+import {
+  DataTable,
+  DateRangeFilter,
+  FilterBar,
+  FilterSelect,
+  OutlineButton,
+  Pagination,
+  PrimaryButton,
+  SearchInput,
+  StatusBadge,
+  SummaryCard,
+  type Column,
+} from "@/components/ui";
+import { formatKg, formatPkr } from "@/lib/format";
+import type { InvoicePaginator, InvoiceRow, SalesPersonOption } from "./salesMysqlTypes";
+
+type Props = {
+  invoices: InvoicePaginator;
+  summaries: { postedCount: number; postedKg: number; postedAmount: number; postedOutstanding: number };
+  filters: Record<string, string | undefined>;
+  people: SalesPersonOption[];
+};
+
+export function InvoiceListMysql({ invoices, summaries, filters, people }: Props) {
+  const applyFilters = (patch: Record<string, string>) => {
+    router.get("/sales/invoices", { ...filters, ...patch, page: "1" }, { preserveState: true, replace: true });
+  };
+
+  const columns: Column<InvoiceRow>[] = [
+    {
+      id: "number",
+      header: "Invoice",
+      cell: (row) => (
+        <Link href={`/sales/invoices/${row.id}`} className="font-semibold text-brand-emerald hover:underline">
+          {row.number}
+        </Link>
+      ),
+    },
+    { id: "date", header: "Date", cell: (row) => row.invoice_date },
+    { id: "person", header: "Customer", cell: (row) => row.person?.name ?? "—" },
+    { id: "kg", header: "KG", align: "right", cell: (row) => formatKg(row.total_kg) },
+    { id: "amount", header: "Total", align: "right", cell: (row) => formatPkr(row.total_amount) },
+    { id: "out", header: "Outstanding", align: "right", cell: (row) => formatPkr(row.outstanding_amount) },
+    { id: "pay", header: "Payment", cell: (row) => row.payment_status },
+    { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
+  ];
+
+  return (
+    <ListingPage
+      title="Sales invoices"
+      description="Posted invoices reduce finished stock and create customer khata. Initial cash on the invoice is a receipt; later receipts use payment documents."
+      breadcrumbs={[
+        { label: "Home", href: "/" },
+        { label: "Sales" },
+        { label: "Invoices" },
+      ]}
+      actions={
+        <PrimaryButton href="/sales/invoices/new">
+          <Plus className="h-4 w-4" aria-hidden />
+          New invoice
+        </PrimaryButton>
+      }
+      summaries={
+        <>
+          <SummaryCard label="Posted invoices" value={String(summaries.postedCount)} />
+          <SummaryCard label="Posted KG" value={`${formatKg(summaries.postedKg)} KG`} />
+          <SummaryCard label="Posted sales" value={formatPkr(summaries.postedAmount)} tone="emerald" />
+          <SummaryCard label="Outstanding" value={formatPkr(summaries.postedOutstanding)} tone="danger" />
+        </>
+      }
+      filters={
+        <FilterBar
+          actions={
+            <OutlineButton size="sm" onClick={() => router.get("/sales/invoices")}>
+              Reset filters
+            </OutlineButton>
+          }
+        >
+          <SearchInput
+            value={filters.q ?? ""}
+            onChange={(value) => applyFilters({ q: value })}
+            placeholder="Search invoice or customer..."
+            aria-label="Search invoices"
+          />
+          <DateRangeFilter
+            value={{ from: filters.from ?? "", to: filters.to ?? "" }}
+            onChange={(value) => applyFilters({ from: value.from, to: value.to })}
+          />
+          <FilterSelect
+            label="Customer"
+            value={filters.person_id ?? "all"}
+            onChange={(event) => applyFilters({ person_id: event.target.value === "all" ? "" : event.target.value })}
+          >
+            <option value="all">All customers</option>
+            {people.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </FilterSelect>
+          <FilterSelect
+            label="Status"
+            value={filters.status ?? "all"}
+            onChange={(event) => applyFilters({ status: event.target.value === "all" ? "" : event.target.value })}
+          >
+            <option value="all">All statuses</option>
+            <option value="draft">Draft</option>
+            <option value="posted">Posted</option>
+            <option value="cancelled">Cancelled</option>
+          </FilterSelect>
+        </FilterBar>
+      }
+      footer={
+        <Pagination
+          page={invoices.current_page}
+          pageSize={invoices.per_page}
+          total={invoices.total}
+          onPageChange={(page) =>
+            router.get("/sales/invoices", { ...filters, page: String(page) }, { preserveState: true })
+          }
+        />
+      }
+    >
+      <DataTable
+        columns={columns}
+        rows={invoices.data}
+        rowKey={(row) => String(row.id)}
+        emptyTitle="No sales invoices yet"
+        emptyDescription="Create an invoice from finished stock, then post it to update stock and customer khata."
+        emptyAction={
+          <PrimaryButton href="/sales/invoices/new" size="sm">
+            New invoice
+          </PrimaryButton>
+        }
+      />
+    </ListingPage>
+  );
+}

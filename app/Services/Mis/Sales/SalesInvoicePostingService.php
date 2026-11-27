@@ -1,0 +1,160 @@
+<?php
+
+namespace App\Services\Mis\Sales;
+
+use App\Enums\DocumentStatus;
+use App\Models\Mis\KhataEntry;
+use App\Models\Mis\PaymentAllocation;
+use App\Models\Mis\SalesCustomerOrder;
+use App\Models\Mis\SalesInvoice;
+use App\Models\Mis\StockLot;
+use App\Models\Mis\StockMovement;
+use App\Support\Mis\MisMath;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+final class SalesInvoicePostingService
+{
+    public function post(SalesInvoice $invoice): SalesInvoice
+    {
+        return DB::transaction(function () use ($invoice) {
+            $locked = SalesInvoice::query()
+                ->lockForUpdate()
+                ->with(['lines.product', 'person'])
+                ->findOrFail($invoice->id);
+
+            if ($locked->status !== DocumentStatus::Draft) {
+                throw new RuntimeException('Only draft invoices can be posted.');
+            }
+
+            $ref = (string) $locked->id;
+            if (StockMovement::query()->where('reference_type', 'sale')->where('reference_id', $ref)->exists()) {
+                throw new RuntimeException('Sales invoice already posted.');
+            }
+
+            $postedAt = now();
+            foreach ($locked->lines as $line) {
+                $lot = StockLot::query()
+                    ->where('stock_kind', 'finished')
+                    ->where('product_id', $line->product_id)
+                    ->lockForUpdate()
+                    ->first();
+                $need = (float) $line->qty_kg;
+                if (! $lot || (float) $lot->available_kg + MisMath::KG_EPS < $need) {
+                    $name = $line->product?->name ?? 'product';
+                    throw new RuntimeException("Insufficient finished stock for {$name}.");
+                }
+                $lot->available_kg = MisMath::roundKg((float) $lot->available_kg - $need);
+                $lot->sold_kg = MisMath::roundKg((float) $lot->sold_kg + $need);
+                $lot->last_movement_at = $postedAt;
+                $lot->save();
+
+                StockMovement::query()->create([
+                    'lot_id' => $lot->id,
+                    'movement_type' => 'sale_out',
+                    'qty_kg' => MisMath::roundKg(-$need),
+                    'occurred_at' => $postedAt,
+                    'reference_type' => 'sale',
+                    'reference_id' => $ref,
+                    'note' => "{$locked->number} sold ".($line->product?->name ?? 'bags'),
+                ]);
+            }
+
+            if ((float) $locked->total_amount > 0) {
+                KhataEntry::query()->create([
+                    'person_id' => $locked->person_id,
+                    'entry_date' => $locked->invoice_date,
+                    'entry_type' => 'receivable',
+                    'amount' => $locked->total_amount,
+                    'reference_type' => 'sales_invoice',
+                    'reference_id' => $ref,
+                    'note' => "Receivable for {$locked->number}",
+                ]);
+            }
+            if ((float) $locked->received_amount > 0) {
+                KhataEntry::query()->create([
+                    'person_id' => $locked->person_id,
+                    'entry_date' => $locked->invoice_date,
+                    'entry_type' => 'receipt',
+                    'amount' => $locked->received_amount,
+                    'reference_type' => 'sales_invoice',
+                    'reference_id' => $ref,
+                    'note' => "Receipt on {$locked->number}",
+                ]);
+            }
+
+            $locked->status = DocumentStatus::Posted;
+            $locked->posted_at = $postedAt;
+            $locked->save();
+
+            if ($locked->order_id) {
+                $order = SalesCustomerOrder::query()->lockForUpdate()->find($locked->order_id);
+                if ($order && $order->status !== DocumentStatus::Cancelled) {
+                    $order->fulfilment_status = 'fulfilled';
+                    $order->payment_status = $locked->payment_status;
+                    $order->save();
+                }
+            }
+
+            return $locked->fresh(['lines.product', 'person']);
+        });
+    }
+
+    public function cancel(SalesInvoice $invoice): SalesInvoice
+    {
+        return DB::transaction(function () use ($invoice) {
+            $locked = SalesInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            if ($locked->status === DocumentStatus::Cancelled) {
+                throw new RuntimeException('Already cancelled.');
+            }
+
+            $ref = (string) $locked->id;
+            $linked = PaymentAllocation::query()
+                ->where('target_type', 'sales_invoice')
+                ->where('target_id', $ref)
+                ->whereHas('paymentDocument', fn ($q) => $q->where('status', '!=', DocumentStatus::Cancelled->value))
+                ->exists();
+            if ($linked) {
+                throw new RuntimeException('Cancel related payment documents before cancelling this invoice.');
+            }
+
+            if ($locked->status === DocumentStatus::Posted) {
+                $this->undoStock($ref);
+                KhataEntry::query()
+                    ->where('reference_type', 'sales_invoice')
+                    ->where('reference_id', $ref)
+                    ->delete();
+            }
+
+            $locked->status = DocumentStatus::Cancelled;
+            $locked->posted_at = null;
+            $locked->save();
+
+            return $locked;
+        });
+    }
+
+    private function undoStock(string $ref): void
+    {
+        $moves = StockMovement::query()
+            ->where('reference_type', 'sale')
+            ->where('reference_id', $ref)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($moves as $move) {
+            $lot = StockLot::query()->lockForUpdate()->find($move->lot_id);
+            if (! $lot) {
+                continue;
+            }
+            $lot->available_kg = MisMath::roundKg((float) $lot->available_kg - (float) $move->qty_kg);
+            if ($move->movement_type === 'sale_out') {
+                $lot->sold_kg = MisMath::roundKg(max((float) $lot->sold_kg + (float) $move->qty_kg, 0));
+            }
+            $lot->last_movement_at = now();
+            $lot->save();
+        }
+
+        StockMovement::query()->where('reference_type', 'sale')->where('reference_id', $ref)->delete();
+    }
+}

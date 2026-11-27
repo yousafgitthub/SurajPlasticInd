@@ -1,0 +1,56 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { Leaf } from "lucide-react";
+import { ToastProvider } from "@/components/ui/Toast";
+import { FactoryStoreProvider } from "@/store/FactoryStore";
+import { ShellProvider, useShell } from "./shell-context";
+import { Sidebar } from "./Sidebar";
+import { Topbar } from "./Topbar";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <ShellProvider>
+      <ToastProvider>
+        <FactoryStoreProvider>
+          <ShellFrame>{children}</ShellFrame>
+        </FactoryStoreProvider>
+      </ToastProvider>
+    </ShellProvider>
+  );
+}
+
+function ShellFrame({ children }: { children: React.ReactNode }) {
+  const { mobileOpen, closeMobile } = useShell();
+  const pathname = usePathname();
+
+  return (
+    <div className="flex min-h-screen bg-brand-workspace text-brand-text">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
+      {mobileOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 z-30 bg-[#102A43]/55 lg:hidden"
+          aria-label="Close menu"
+          onClick={closeMobile}
+        />
+      )}
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar />
+        <main id="main" key={pathname} className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
+          {children}
+        </main>
+        <footer className="flex flex-col gap-2 px-4 py-4 text-xs text-brand-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <p>New Suraj Plastic Industry • Factory Management System</p>
+          <p className="inline-flex items-center gap-1.5 font-medium text-brand-emerald">
+            <Leaf className="h-3.5 w-3.5" aria-hidden />
+            Recycle • Produce • Grow
+          </p>
+        </footer>
+      </div>
+    </div>
+  );
+}

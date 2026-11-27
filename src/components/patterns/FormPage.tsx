@@ -1,0 +1,49 @@
+import { PageHeader } from "@/components/shell/PageHeader";
+import type { Crumb } from "@/components/ui/Breadcrumb";
+import { cx } from "@/lib/cx";
+
+type FormPageProps = {
+  title: string;
+  description?: string;
+  breadcrumbs?: Crumb[];
+  actions?: React.ReactNode;
+  errorSummary?: React.ReactNode;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  className?: string;
+  onSubmit?: React.FormEventHandler<HTMLFormElement>;
+};
+
+export function FormPage({
+  title,
+  description,
+  breadcrumbs,
+  actions,
+  errorSummary,
+  children,
+  footer,
+  className,
+  onSubmit,
+}: FormPageProps) {
+  return (
+    <div className={cx("w-full max-w-5xl", className)}>
+      <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} />
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit?.(event);
+        }}
+        noValidate
+      >
+        {errorSummary ? (
+          <div className="rounded-card border border-[#fecaca] bg-[#fef2f2] p-4 text-sm text-[#991b1b]" role="alert">
+            {errorSummary}
+          </div>
+        ) : null}
+        {children}
+        {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-brand-border pt-4">{footer}</div> : null}
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Models\Mis;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class SalesInvoiceLine extends Model
+{
+    protected $table = 'mis_sales_invoice_lines';
+
+    protected $fillable = [
+        'invoice_id', 'product_id', 'qty_kg', 'rate_per_kg', 'amount', 'line_order',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'qty_kg' => 'decimal:3',
+            'rate_per_kg' => 'decimal:4',
+            'amount' => 'decimal:2',
+        ];
+    }
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(SalesInvoice::class, 'invoice_id');
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(BagProduct::class, 'product_id');
+    }
+}

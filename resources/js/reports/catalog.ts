@@ -1,0 +1,90 @@
+export type ReportCard = {
+  id: string;
+  title: string;
+  description: string;
+  href: string;
+  group: "stock" | "production" | "financial";
+  /** When true, data is partial because Phase 6 waste stock was not built. */
+  limited?: boolean;
+};
+
+export const REPORT_CARDS: ReportCard[] = [
+  {
+    id: "raw-plastic",
+    title: "Raw Plastic Reports",
+    description: "Receipts by date, material/color breakdown, sorted vs unsorted stock, sorting yield.",
+    href: "/reports/raw-plastic",
+    group: "stock",
+  },
+  {
+    id: "suppliers",
+    title: "Supplier-wise Plastic Reports",
+    description: "Received KG and amount by supplier/person from posted plastic receipts.",
+    href: "/reports/suppliers",
+    group: "stock",
+  },
+  {
+    id: "dana-production",
+    title: "Dana Production Reports",
+    description: "Hall/machine/operator production, White/Colorful/Self-Waste, scrap, unaccounted.",
+    href: "/reports/dana-production",
+    group: "production",
+  },
+  {
+    id: "dana-stock",
+    title: "Dana Stock Reports",
+    description: "Available Dana by type/color, manufactured vs purchased, movements, bag consumption.",
+    href: "/reports/dana-stock",
+    group: "stock",
+  },
+  {
+    id: "waste",
+    title: "Waste Reports",
+    description: "Production scrap from Dana and bag batches. Waste stock module (Phase 6) is not built.",
+    href: "/reports/waste",
+    group: "stock",
+    limited: true,
+  },
+  {
+    id: "bag-production",
+    title: "Bag Production Reports",
+    description: "Product/hall/machine production, Dana consumption, finished output and waste.",
+    href: "/reports/bag-production",
+    group: "production",
+  },
+  {
+    id: "finished-stock",
+    title: "Finished Stock Reports",
+    description: "Product-wise available KG, production in, sales out, adjustments, closing balance.",
+    href: "/reports/finished-stock",
+    group: "stock",
+  },
+  {
+    id: "khata",
+    title: "Customer/Supplier Khata Reports",
+    description: "Person-wise payable, receivable, payments, receipts, and net balance.",
+    href: "/reports/khata",
+    group: "financial",
+  },
+  {
+    id: "payroll",
+    title: "Payroll Reports",
+    description: "Theka earnings, payroll documents, advances, paid and outstanding wages.",
+    href: "/reports/payroll",
+    group: "financial",
+  },
+  {
+    id: "expenses",
+    title: "Hall-wise Expense Reports",
+    description: "Expenses by category, hall (A/B/C/General), payment method and period.",
+    href: "/reports/expenses",
+    group: "financial",
+  },
+  {
+    id: "financial",
+    title: "Financial Overview",
+    description: "Payables, receivables, purchases, sales, expenses and payroll totals. Not labeled as profit.",
+    href: "/reports/overview",
+    group: "financial",
+  },
+];
