@@ -6,6 +6,13 @@ use Inertia\Inertia;
 
 require __DIR__.'/auth.php';
 
+// Legacy browsers may request /sw.js; serve a no-op worker (no navigation, no auth redirect target).
+Route::get('/sw.js', static fn () => response(
+    "// New Suraj Plastic Industry — no offline cache\nself.addEventListener('install', () => self.skipWaiting());\n",
+    200,
+    ['Content-Type' => 'application/javascript', 'Cache-Control' => 'no-store'],
+));
+
 Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
     Route::get('/', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
     Route::get('/settings', [PageController::class, 'show'])->defaults('page', 'settings');
@@ -130,6 +137,9 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
     Route::get('/reports/payroll', [PageController::class, 'show'])->defaults('page', 'reports/payroll');
     Route::get('/reports/expenses', [PageController::class, 'show'])->defaults('page', 'reports/expenses');
     Route::get('/reports/overview', [PageController::class, 'show'])->defaults('page', 'reports/overview');
+    Route::get('/reports/dana-purchase', [PageController::class, 'show'])->defaults('page', 'reports/dana-purchase');
+    Route::get('/reports/sales', [PageController::class, 'show'])->defaults('page', 'reports/sales');
+    Route::get('/reports/stock-report', [PageController::class, 'show'])->defaults('page', 'reports/stock-report');
 
     Route::get('/administration', fn () => Inertia::render('Administration/Overview'))
         ->middleware('admin');
@@ -140,6 +150,18 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
         Route::post('/users', [\App\Http\Controllers\Admin\UserController::class, 'store'])->name('users.store');
         Route::get('/users/{user}/edit', [\App\Http\Controllers\Admin\UserController::class, 'edit'])->name('users.edit');
         Route::put('/users/{user}', [\App\Http\Controllers\Admin\UserController::class, 'update'])->name('users.update');
+
+        Route::get('/material-categories', [\App\Http\Controllers\Admin\MaterialCategoryController::class, 'index'])->name('material-categories.index');
+        Route::get('/material-categories/create', [\App\Http\Controllers\Admin\MaterialCategoryController::class, 'create'])->name('material-categories.create');
+        Route::post('/material-categories', [\App\Http\Controllers\Admin\MaterialCategoryController::class, 'store'])->name('material-categories.store');
+        Route::get('/material-categories/{category}/edit', [\App\Http\Controllers\Admin\MaterialCategoryController::class, 'edit'])->name('material-categories.edit');
+        Route::put('/material-categories/{category}', [\App\Http\Controllers\Admin\MaterialCategoryController::class, 'update'])->name('material-categories.update');
+
+        Route::get('/material-colors', [\App\Http\Controllers\Admin\MaterialColorController::class, 'index'])->name('material-colors.index');
+        Route::get('/material-colors/create', [\App\Http\Controllers\Admin\MaterialColorController::class, 'create'])->name('material-colors.create');
+        Route::post('/material-colors', [\App\Http\Controllers\Admin\MaterialColorController::class, 'store'])->name('material-colors.store');
+        Route::get('/material-colors/{color}/edit', [\App\Http\Controllers\Admin\MaterialColorController::class, 'edit'])->name('material-colors.edit');
+        Route::put('/material-colors/{color}', [\App\Http\Controllers\Admin\MaterialColorController::class, 'update'])->name('material-colors.update');
     });
 
     Route::fallback([PageController::class, 'notFound']);

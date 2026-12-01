@@ -6,6 +6,8 @@ export { Breadcrumb } from "./Breadcrumb";
 export type { Crumb } from "./Breadcrumb";
 export { Card } from "./Card";
 export { Field, FormField, Input, Select, Textarea } from "./controls";
+export { SearchableSelect } from "./SearchableSelect";
+export type { SearchableOption } from "./SearchableSelect";
 export { SearchInput } from "./SearchInput";
 export { FilterBar, FilterSelect } from "./FilterBar";
 export { DateRangeFilter } from "./DateRangeFilter";

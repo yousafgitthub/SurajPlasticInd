@@ -42,6 +42,8 @@ final class DashboardService
             'stock' => $this->stockTotals(),
             'finance' => $this->financeTotals($posted),
             'production' => $this->productionTotals($posted, $monthStart, $monthEnd),
+            'today' => $this->todayTotals($posted, $today),
+            'finishedByProduct' => $this->finishedByProduct(),
             'danaToday' => $this->danaProductionForDate($posted, $today),
             'hallsThisMonth' => $this->hallProduction($posted, $monthStart, $monthEnd),
             'activity' => $this->recentActivity($posted),
@@ -52,6 +54,63 @@ final class DashboardService
                 'monthEnd' => $monthEnd,
             ],
         ];
+    }
+
+    /**
+     * @return array{
+     *     wastePurchasedKg: float,
+     *     danaProducedKg: float,
+     *     bagsProducedKg: float,
+     *     salesAmount: float
+     * }
+     */
+    private function todayTotals(string $posted, string $today): array
+    {
+        $wasteKg = (float) PlasticReceipt::query()
+            ->where('status', $posted)
+            ->whereDate('receipt_date', $today)
+            ->sum('total_kg');
+
+        $danaKg = (float) DanaProductionBatch::query()
+            ->where('status', $posted)
+            ->whereDate('batch_date', $today)
+            ->sum('total_good_output_kg');
+
+        $bagKg = (float) BagProductionBatch::query()
+            ->where('status', $posted)
+            ->whereDate('batch_date', $today)
+            ->sum('finished_kg');
+
+        $sales = (float) SalesInvoice::query()
+            ->where('status', $posted)
+            ->whereDate('invoice_date', $today)
+            ->sum('total_amount');
+
+        return [
+            'wastePurchasedKg' => $this->float($wasteKg),
+            'danaProducedKg' => $this->float($danaKg),
+            'bagsProducedKg' => $this->float($bagKg),
+            'salesAmount' => $this->money($sales),
+        ];
+    }
+
+    /** @return list<array{label: string, kg: float}> */
+    private function finishedByProduct(): array
+    {
+        return DB::table('mis_stock_lots as l')
+            ->join('mis_bag_products as p', 'p.id', '=', 'l.product_id')
+            ->where('l.stock_kind', 'finished')
+            ->where('l.available_kg', '>', MisMath::KG_EPS)
+            ->groupBy('p.id', 'p.name')
+            ->orderBy('p.name')
+            ->selectRaw('p.name as label, COALESCE(SUM(l.available_kg), 0) as kg')
+            ->get()
+            ->map(fn ($row) => [
+                'label' => (string) $row->label,
+                'kg' => $this->float($row->kg),
+            ])
+            ->values()
+            ->all();
     }
 
     /** @return array<string, float> */

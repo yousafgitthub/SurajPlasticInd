@@ -19,7 +19,7 @@ import {
 } from "@/components/ui";
 import { blankOrderLine, orderTotals, withLineAmount } from "@/sales/utils";
 import type { OrderLine } from "@/sales/types";
-import { formatKg, formatRs } from "@/lib/format";
+import { formatKg, formatKgQty, formatRs } from "@/lib/format";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import { useFactoryStore } from "@/store/FactoryStore";
 
@@ -29,6 +29,13 @@ export function OrderFormPage({ orderId }: { orderId?: string }) {
   const { state, saveCustomerOrder, orderById, persistenceNote } = useFactoryStore();
   const existing = orderId ? orderById(orderId) : undefined;
   const products = state.bagProducts.filter((product) => product.active);
+  const availableByProduct = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const lot of state.finishedLots) {
+      map[lot.productId] = lot.availableKg;
+    }
+    return map;
+  }, [state.finishedLots]);
 
   const [date, setDate] = useState(existing?.date ?? todayIsoDate());
   const [personId, setPersonId] = useState(existing?.personId ?? "");
@@ -136,7 +143,9 @@ export function OrderFormPage({ orderId }: { orderId?: string }) {
                     >
                       <option value="">Select</option>
                       {products.map((product) => (
-                        <option key={product.id} value={product.id}>{product.name}</option>
+                        <option key={product.id} value={product.id}>
+                          {product.name} ({formatKgQty(availableByProduct[product.id] ?? 0)})
+                        </option>
                       ))}
                     </Select>
                   </Field>

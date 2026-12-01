@@ -24,6 +24,7 @@ export type DocStatus = "draft" | "posted" | "cancelled";
 export type ReceiptLine = {
   id: string;
   categoryId: string;
+  colorId?: string;
   color: string;
   qtyKg: number;
   ratePerKg: number;
@@ -52,6 +53,7 @@ export type PlasticReceipt = {
 export type SortingOutputLine = {
   id: string;
   categoryId: string;
+  colorId?: string;
   color: string;
   qtyKg: number;
 };

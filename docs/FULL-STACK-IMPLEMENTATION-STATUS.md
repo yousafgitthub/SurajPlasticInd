@@ -1,7 +1,7 @@
 # Full-Stack Implementation Status
 
 **Project:** `D:\laragon\www\SurajPlasticInd`  
-**Last updated:** 2026-11-27 (bags + sales invoices/orders/payments on MySQL)
+**Last updated:** 2026-11-27 (form validation alignment + master data colors)
 
 This document tracks end-to-end MIS delivery against the master full-stack prompt.  
 **A phase is “complete” only when workflows are verified on MySQL, not when files exist.**
@@ -48,7 +48,9 @@ This document tracks end-to-end MIS delivery against the master full-stack promp
 - [x] Draft save; post creates lots, `receipt_in` movements, Khata payable/payment per `FactoryStore.applyReceiptPost`
 - [x] Cancel reverses posted stock; removes linked Khata/movements (draft cancel sets status only)
 - [x] Inertia UI: `ReceivingListMysql`, `ReceivingFormMysql`, `ReceivingDetailMysql` (Industrial Emerald preserved)
-- [x] `tests/Feature/RawPlastic/PlasticReceiptTest.php` — 14 scenarios (33 tests total in suite)
+- [x] `tests/Feature/RawPlastic/PlasticReceiptTest.php` — receiving + color rules (unsorted optional color, sorted required)
+- [x] Material **category/color** admin CRUD + `docs/MATERIAL-CATEGORY-COLOR-RULES.md`
+- [x] Shared **Form Request** validation + field-level errors on receiving/sorting (`StorePlasticReceiptRequest`, `MisUserMessage`)
 - [x] **Plastic sorting** — post/cancel, movements (`PlasticSortingPostingService`), Inertia UI, 3 tests
 - [x] **Raw stock listing** — `RawStockController` + `StockPageMysql`
 - [x] **People Khata read** — balances + ledger from `mis_khata_entries` (person CRUD still partial)

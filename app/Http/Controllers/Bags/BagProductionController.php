@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Bags;
 
 use App\Http\Controllers\Controller;
+use App\Support\Mis\MisUserMessage;
 use App\Http\Requests\Bags\StoreBagProductionRequest;
 use App\Models\Mis\BagProduct;
 use App\Models\Mis\BagProductionBatch;
@@ -122,9 +123,9 @@ class BagProductionController extends Controller
                 $saved = $this->batches->post($saved->id);
             }
         } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['form' => $e->getMessage()])->withInput();
+            return back()->withErrors(['form' => MisUserMessage::from($e)])->withInput();
         } catch (\Throwable $e) {
-            return back()->withErrors(['form' => $e->getMessage()])->withInput();
+            return back()->withErrors(['form' => MisUserMessage::from($e)])->withInput();
         }
 
         return redirect()

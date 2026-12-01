@@ -463,6 +463,58 @@ export function expenseReport(state: FactoryState, range: DateRange) {
   };
 }
 
+export function danaPurchaseReport(state: FactoryState, range: DateRange) {
+  const purchases = state.danaPurchases.filter(
+    (row) => row.status === "posted" && inDateRange(row.date, range),
+  );
+  return {
+    purchases,
+    totalKg: roundKg(purchases.reduce((sum, row) => sum + row.totalKg, 0)),
+    totalAmount: roundMoney(purchases.reduce((sum, row) => sum + row.totalAmount, 0)),
+    totalOutstanding: roundMoney(purchases.reduce((sum, row) => sum + row.outstandingAmount, 0)),
+  };
+}
+
+export function salesReport(state: FactoryState, range: DateRange) {
+  const invoices = state.salesInvoices.filter(
+    (row) => row.status === "posted" && inDateRange(row.date, range),
+  );
+  return {
+    invoices,
+    totalKg: roundKg(invoices.reduce((sum, row) => sum + row.totalKg, 0)),
+    totalAmount: roundMoney(invoices.reduce((sum, row) => sum + row.totalAmount, 0)),
+    totalReceived: roundMoney(invoices.reduce((sum, row) => sum + row.receivedAmount, 0)),
+    totalOutstanding: roundMoney(invoices.reduce((sum, row) => sum + row.outstandingAmount, 0)),
+  };
+}
+
+/** Combined Dana + finished bag stock snapshot for operational stock reporting. */
+export function stockReport(state: FactoryState) {
+  const finished = finishedStockReport(state);
+  const dana = danaStockReport(state);
+  const rows = [
+    ...finished.rows.map((row) => ({
+      id: `fin-${row.id}`,
+      section: "Finished bags",
+      name: row.product,
+      availableKg: row.closingKg,
+    })),
+    ...dana.typeRows.map((row) => ({
+      id: `dana-${row.key}`,
+      section: "Dana",
+      name: `${row.type} · ${row.color}`,
+      availableKg: row.availableKg,
+    })),
+  ];
+  return {
+    rows,
+    finished,
+    dana,
+    totalFinishedKg: finished.totalAvailable,
+    totalDanaKg: dana.totalAvailable,
+  };
+}
+
 export function financialOverview(state: FactoryState, range: DateRange) {
   const khata = khataReport(state, range);
   const expenses = expenseReport(state, range);

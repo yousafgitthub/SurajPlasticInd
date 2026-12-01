@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dana;
 
 use App\Http\Controllers\Controller;
+use App\Support\Mis\MisUserMessage;
 use App\Http\Requests\Dana\StoreDanaPurchaseRequest;
 use App\Models\Mis\DanaCategory;
 use App\Models\Mis\DanaPurchase;
@@ -133,9 +134,9 @@ class DanaPurchaseController extends Controller
                 $saved = $this->purchases->post($saved->id);
             }
         } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['form' => $e->getMessage()])->withInput();
+            return back()->withErrors(['form' => MisUserMessage::from($e)])->withInput();
         } catch (\Throwable $e) {
-            return back()->withErrors(['form' => $e->getMessage()])->withInput();
+            return back()->withErrors(['form' => MisUserMessage::from($e)])->withInput();
         }
 
         return redirect()

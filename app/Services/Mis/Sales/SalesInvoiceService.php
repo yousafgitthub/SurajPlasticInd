@@ -27,10 +27,13 @@ final class SalesInvoiceService
     {
         $query = SalesInvoice::query()
             ->select([
-                'id', 'number', 'invoice_date', 'person_id', 'total_kg', 'total_amount',
+                'id', 'number', 'invoice_date', 'person_id', 'subtotal', 'total_kg', 'total_amount',
                 'received_amount', 'outstanding_amount', 'payment_status', 'status',
             ])
-            ->with(['person:id,name']);
+            ->with([
+                'person:id,name',
+                'lines' => fn ($q) => $q->with('product:id,name'),
+            ]);
 
         if (! empty($filters['person_id'])) {
             $query->where('person_id', $filters['person_id']);
@@ -223,6 +226,29 @@ final class SalesInvoiceService
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function transformForReceipt(SalesInvoice $invoice): array
+    {
+        $invoice->loadMissing(['lines.product', 'person']);
+
+        return [
+            'invoiceNumber' => $invoice->number,
+            'invoiceDate' => $invoice->invoice_date->format('Y-m-d'),
+            'customerName' => $invoice->person?->name ?? '—',
+            'subtotal' => (float) $invoice->subtotal,
+            'paidAmount' => (float) $invoice->received_amount,
+            'remainingBalance' => (float) $invoice->outstanding_amount,
+            'lines' => $invoice->lines->map(fn ($line) => [
+                'productName' => $line->product?->name ?? '—',
+                'qtyKg' => (float) $line->qty_kg,
+                'ratePerKg' => (float) $line->rate_per_kg,
+                'lineTotal' => (float) $line->amount,
+            ])->values()->all(),
+        ];
+    }
+
+    /**
      * @return array<int, float>
      */
     public function availableByProduct(): array
@@ -250,6 +276,7 @@ final class SalesInvoiceService
             'payment_status' => $invoice->payment_status,
             'status' => $invoice->status->value,
             'person' => $invoice->person ? ['id' => $invoice->person->id, 'name' => $invoice->person->name] : null,
+            'receipt' => $this->transformForReceipt($invoice),
         ];
     }
 

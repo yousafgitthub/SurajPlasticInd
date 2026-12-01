@@ -20,11 +20,13 @@ use App\Models\User;
 use App\Services\Mis\DashboardService;
 use Database\Seeders\MisMasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\UsesMaterialColors;
 use Tests\TestCase;
 
 class DashboardMetricsTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesMaterialColors;
 
     private User $admin;
 
@@ -289,13 +291,13 @@ class DashboardMetricsTest extends TestCase
             'lines' => [
                 [
                     'category_id' => $this->category->id,
-                    'color' => 'Green',
+                    'color_id' => $this->materialColorId('Green'),
                     'qty_kg' => 100,
                     'rate_per_kg' => 50,
                 ],
                 [
                     'category_id' => MaterialCategory::query()->where('name', 'White')->firstOrFail()->id,
-                    'color' => 'Natural',
+                    'color_id' => $this->materialColorId('Natural'),
                     'qty_kg' => 50,
                     'rate_per_kg' => 40,
                 ],

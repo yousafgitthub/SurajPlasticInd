@@ -7,6 +7,7 @@ use App\Models\Mis\DanaCategory;
 use App\Models\Mis\Hall;
 use App\Models\Mis\Machine;
 use App\Models\Mis\MaterialCategory;
+use App\Models\Mis\MaterialColor;
 use Illuminate\Database\Seeder;
 
 class MisMasterDataSeeder extends Seeder
@@ -29,6 +30,23 @@ class MisMasterDataSeeder extends Seeder
                     'is_unsorted_bucket' => $category['is_unsorted_bucket'],
                     'is_active' => true,
                 ],
+            );
+        }
+
+        $colors = [
+            ['legacy_id' => 'color_white', 'name' => 'White'],
+            ['legacy_id' => 'color_colorful', 'name' => 'Colorful'],
+            ['legacy_id' => 'color_milky', 'name' => 'Milky'],
+            ['legacy_id' => 'color_mixed', 'name' => 'Mixed'],
+            ['legacy_id' => 'color_natural', 'name' => 'Natural'],
+            ['legacy_id' => 'color_green', 'name' => 'Green'],
+            ['legacy_id' => 'color_blue', 'name' => 'Blue'],
+        ];
+
+        foreach ($colors as $color) {
+            MaterialColor::query()->firstOrCreate(
+                ['legacy_id' => $color['legacy_id']],
+                ['name' => $color['name'], 'is_active' => true],
             );
         }
 

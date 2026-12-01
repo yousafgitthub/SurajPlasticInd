@@ -1,5 +1,9 @@
 export function formatKg(value: number) {
-  return value.toLocaleString("en-US");
+  return value.toLocaleString("en-US", { maximumFractionDigits: 3 });
+}
+
+export function formatKgQty(value: number) {
+  return `${formatKg(value)} KG`;
 }
 
 export function formatRs(value: number) {

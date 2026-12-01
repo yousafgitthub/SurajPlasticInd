@@ -13,6 +13,7 @@ import { formatKg, formatRs } from "@/lib/format";
 import {
   bagProductionReport,
   danaProductionReport,
+  danaPurchaseReport,
   danaStockReport,
   expenseReport,
   financialOverview,
@@ -20,12 +21,15 @@ import {
   khataReport,
   payrollReport,
   rawPlasticReport,
+  salesReport,
+  stockReport,
   supplierPlasticReport,
   wasteReport,
 } from "@/reports/aggregations";
 import { ReportBars, ReportDonut, withPalette } from "@/reports/charts";
 import { matchesQuery, pageSlice } from "@/reports/filters";
 import { useFactoryStore } from "@/store/FactoryStore";
+import type { ReportExportPayload } from "@/lib/reportDownload";
 import { ReportSection, ReportShell } from "./ReportShell";
 
 const PAGE_SIZE = 10;
@@ -41,6 +45,20 @@ export function RawPlasticReportPanel() {
   const data = useMemo(() => rawPlasticReport(state, range), [state, range]);
   const rows = pageSlice(data.receipts, page, PAGE_SIZE);
 
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "waste-purchase-report",
+    title: "Waste Purchase Report",
+    headers: ["Date", "Receipt", "Supplier", "KG", "Amount (PKR)"],
+    rows: data.receipts.map((r) => [
+      r.date,
+      r.number,
+      state.people.find((p) => p.id === r.personId)?.name ?? "—",
+      formatKg(r.totalKg),
+      formatRs(r.totalAmount),
+    ]),
+    totalRow: ["", "", "Totals", formatKg(data.totalReceivedKg), formatRs(data.totalReceivedAmount)],
+  }), [data, state.people]);
+
   const columns: Column<(typeof data.receipts)[number]>[] = [
     { id: "date", header: "Date", cell: (r) => r.date, sortValue: (r) => r.date },
     { id: "number", header: "Receipt", cell: (r) => r.number },
@@ -55,13 +73,14 @@ export function RawPlasticReportPanel() {
 
   return (
     <ReportShell
-      title="Raw Plastic Reports"
-      description="Posted receipts, material breakdown, and sorted versus unsorted stock."
+      title="Waste Purchase Report"
+      description="Posted plastic/waste receipts, material breakdown, and sorted versus unsorted stock."
       range={range}
       onRangeChange={(value) => {
         setRange(value);
         setPage(1);
       }}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Received KG" value={`${formatKg(data.totalReceivedKg)} KG`} />
@@ -141,6 +160,21 @@ export function SupplierPlasticReportPanel() {
   const totalKg = rowsAll.reduce((sum, row) => sum + row.kg, 0);
   const totalAmount = rowsAll.reduce((sum, row) => sum + row.amount, 0);
 
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "supplier-plastic-summary",
+    title: "Supplier-wise Waste Purchase Summary",
+    headers: ["Supplier", "Receipts", "KG", "Amount (PKR)", "Paid (PKR)", "Outstanding (PKR)"],
+    rows: rowsAll.map((row) => [
+      row.name,
+      String(row.receiptCount),
+      formatKg(row.kg),
+      formatRs(row.amount),
+      formatRs(row.paid),
+      formatRs(row.outstanding),
+    ]),
+    totalRow: ["Totals", "", formatKg(totalKg), formatRs(totalAmount), "", ""],
+  }), [rowsAll, totalKg, totalAmount]);
+
   return (
     <ReportShell
       title="Supplier-wise Plastic Reports"
@@ -151,6 +185,7 @@ export function SupplierPlasticReportPanel() {
         setPage(1);
       }}
       filters={<SearchInput value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Search supplier" />}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Suppliers" value={String(rowsAll.length)} />
@@ -193,12 +228,41 @@ export function DanaProductionReportPanel() {
   const [range, setRange] = useRange();
   const data = useMemo(() => danaProductionReport(state, range), [state, range]);
 
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "dana-production-report",
+    title: "Dana Production Report",
+    headers: ["Date", "Batch", "Hall", "Machine", "Operator", "Input KG", "Good KG", "Scrap KG", "Unaccounted KG"],
+    rows: data.batches.map((batch) => [
+      batch.date,
+      batch.number,
+      state.halls.find((h) => h.id === batch.hallId)?.name ?? batch.hallId,
+      state.machines.find((m) => m.id === batch.machineId)?.name ?? batch.machineId,
+      batch.operator || "—",
+      formatKg(batch.totalInputKg),
+      formatKg(batch.totalGoodOutputKg),
+      formatKg(batch.totalWasteKg),
+      formatKg(batch.unaccountedKg),
+    ]),
+    totalRow: [
+      "",
+      "Totals",
+      "",
+      "",
+      "",
+      formatKg(data.totals.inputKg),
+      formatKg(data.totals.goodKg),
+      formatKg(data.totals.scrapKg),
+      formatKg(data.totals.unaccountedKg),
+    ],
+  }), [data, state.halls, state.machines]);
+
   return (
     <ReportShell
-      title="Dana Production Reports"
+      title="Dana Production Report"
       description="Posted Dana batches by hall, machine and operator."
       range={range}
       onRangeChange={setRange}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Input" value={`${formatKg(data.totals.inputKg)} KG`} />
@@ -291,12 +355,27 @@ export function DanaStockReportPanel() {
     [data.movements, range],
   );
 
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "dana-stock-report",
+    title: "Dana Stock Report",
+    headers: ["Dana type", "Color", "Manufactured KG", "Purchased KG", "Available KG"],
+    rows: data.typeRows.map((row) => [
+      row.type,
+      row.color,
+      formatKg(row.manufacturedKg),
+      formatKg(row.purchasedKg),
+      formatKg(row.availableKg),
+    ]),
+    totalRow: ["", "Total", formatKg(data.manufacturedTotal), formatKg(data.purchasedTotal), formatKg(data.totalAvailable)],
+  }), [data]);
+
   return (
     <ReportShell
-      title="Dana Stock Reports"
+      title="Dana Stock Report"
       description="Current Dana availability, source split, and movement history."
       range={range}
       onRangeChange={setRange}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Available" value={`${formatKg(data.totalAvailable)} KG`} />
@@ -367,13 +446,22 @@ export function WasteReportPanel() {
   const [range, setRange] = useRange();
   const data = useMemo(() => wasteReport(state, range), [state, range]);
 
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "production-scrap-report",
+    title: "Production Scrap / Waste Report",
+    headers: ["Date", "Source", "Category", "Hall", "Machine", "KG"],
+    rows: data.rows.map((row) => [row.date, row.source, row.category, row.hall, row.machine, formatKg(row.kg)]),
+    totalRow: ["", "", "", "", "Total", formatKg(data.totalKg)],
+  }), [data]);
+
   return (
     <ReportShell
-      title="Waste Reports"
+      title="Production Scrap Report"
       description="Scrap recorded on Dana and bag production batches."
       range={range}
       onRangeChange={setRange}
       limitedNote={data.note}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Total scrap" value={`${formatKg(data.totalKg)} KG`} />
@@ -408,12 +496,41 @@ export function BagProductionReportPanel() {
   const [range, setRange] = useRange();
   const data = useMemo(() => bagProductionReport(state, range), [state, range]);
 
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "bag-production-report",
+    title: "Bag Production Report",
+    headers: ["Date", "Batch", "Product", "Hall", "Machine", "Dana KG", "Finished KG", "Waste KG", "Unaccounted KG"],
+    rows: data.batches.map((batch) => [
+      batch.date,
+      batch.number,
+      state.bagProducts.find((p) => p.id === batch.productId)?.name ?? batch.productId,
+      state.halls.find((h) => h.id === batch.hallId)?.name ?? batch.hallId,
+      state.machines.find((m) => m.id === batch.machineId)?.name ?? batch.machineId,
+      formatKg(batch.totalDanaKg),
+      formatKg(batch.finishedKg),
+      formatKg(batch.wasteKg),
+      formatKg(batch.unaccountedKg),
+    ]),
+    totalRow: [
+      "",
+      "Totals",
+      "",
+      "",
+      "",
+      formatKg(data.totals.danaKg),
+      formatKg(data.totals.finishedKg),
+      formatKg(data.totals.wasteKg),
+      formatKg(data.totals.unaccountedKg),
+    ],
+  }), [data, state]);
+
   return (
     <ReportShell
-      title="Bag Production Reports"
+      title="Bag Production Report"
       description="Posted bag batches by product, hall and machine."
       range={range}
       onRangeChange={setRange}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Finished" value={`${formatKg(data.totals.finishedKg)} KG`} tone="emerald" />
@@ -477,13 +594,28 @@ export function FinishedStockReportPanel() {
   const [range, setRange] = useRange();
   const data = useMemo(() => finishedStockReport(state), [state]);
 
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "finished-stock-report",
+    title: "Finished Bag Stock Report",
+    headers: ["Product", "Produced KG", "Sold KG", "Adjustments KG", "Closing KG"],
+    rows: data.rows.map((row) => [
+      row.product,
+      formatKg(row.producedKg),
+      formatKg(row.soldKg),
+      formatKg(row.adjustedKg),
+      formatKg(row.closingKg),
+    ]),
+    totalRow: ["Totals", formatKg(data.totalProduced), formatKg(data.totalSold), "", formatKg(data.totalAvailable)],
+  }), [data]);
+
   return (
     <ReportShell
-      title="Finished Stock Reports"
+      title="Finished Bag Stock Report"
       description="Product-wise finished goods balances from production and sales movements."
       range={range}
       onRangeChange={setRange}
       showDateRange={false}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Available" value={`${formatKg(data.totalAvailable)} KG`} />
@@ -523,15 +655,60 @@ export function KhataReportPanel() {
   );
   const rows = pageSlice(rowsAll, page, PAGE_SIZE);
 
+  const khataExportRows = (list: typeof rowsAll) =>
+    list.map((row) => [row.name, row.roles, formatRs(row.payable), formatRs(row.receivable), formatRs(row.balance)]);
+
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "khata-report",
+    title: "Customer & Supplier Khata Report",
+    headers: ["Person", "Roles", "Payable (PKR)", "Receivable (PKR)", "Net (PKR)"],
+    rows: khataExportRows(rowsAll),
+  }), [rowsAll]);
+
+  const customerKhata = useMemo(
+    () => rowsAll.filter((row) => /customer/i.test(row.roles) || row.receivable !== 0),
+    [rowsAll],
+  );
+  const supplierKhata = useMemo(
+    () => rowsAll.filter((row) => /supplier/i.test(row.roles) || row.payable !== 0),
+    [rowsAll],
+  );
+
+  const extraExports = useMemo(
+    () => [
+      {
+        label: "Customers",
+        payload: {
+          fileName: "customer-khata-report",
+          title: "Customer Khata Report",
+          headers: ["Customer", "Roles", "Receivable (PKR)", "Payable (PKR)", "Net (PKR)"],
+          rows: khataExportRows(customerKhata),
+        } satisfies ReportExportPayload,
+      },
+      {
+        label: "Suppliers",
+        payload: {
+          fileName: "supplier-khata-report",
+          title: "Supplier Khata Report",
+          headers: ["Supplier", "Roles", "Payable (PKR)", "Receivable (PKR)", "Net (PKR)"],
+          rows: khataExportRows(supplierKhata),
+        } satisfies ReportExportPayload,
+      },
+    ],
+    [customerKhata, supplierKhata],
+  );
+
   return (
     <ReportShell
-      title="Customer / Supplier Khata Reports"
+      title="Customer & Supplier Khata Report"
       description="Person-wise ledger balances and period activity."
       range={range}
       onRangeChange={(value) => {
         setRange(value);
         setPage(1);
       }}
+      exportPayload={exportPayload}
+      extraExports={extraExports}
       filters={<SearchInput value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Search person" />}
       summaries={
         <>
@@ -576,12 +753,49 @@ export function PayrollReportPanel() {
   const [range, setRange] = useRange();
   const data = useMemo(() => payrollReport(state, range), [state, range]);
 
+  const exportPayload = useMemo((): ReportExportPayload => {
+    const headers = ["Section", "Date", "Reference", "Worker", "KG", "Rate", "Gross", "Advance", "Paid", "Outstanding", "Status"];
+    const thekaRows = data.theka.map((row) => [
+      "Theka",
+      row.date,
+      row.number,
+      personById(row.personId)?.name ?? row.personId,
+      formatKg(row.productionKg),
+      formatRs(row.ratePerKg),
+      formatRs(row.earningAmount),
+      "",
+      "",
+      "",
+      row.approvalStatus,
+    ]);
+    const payrollRows = data.payrolls.map((row) => [
+      "Payroll",
+      row.periodStart,
+      row.number,
+      personById(row.personId)?.name ?? row.personId,
+      "",
+      "",
+      formatRs(row.grossEarning),
+      formatRs(row.advanceAmount),
+      formatRs(row.paidAmount),
+      formatRs(row.outstandingAmount),
+      row.status,
+    ]);
+    return {
+      fileName: "payroll-report",
+      title: "Payroll Report",
+      headers,
+      rows: [...thekaRows, ...payrollRows],
+    };
+  }, [data, personById]);
+
   return (
     <ReportShell
       title="Payroll Reports"
       description="Theka earnings and payroll payments with outstanding wages."
       range={range}
       onRangeChange={setRange}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Theka earning" value={formatRs(data.thekaEarning)} />
@@ -634,12 +848,28 @@ export function ExpenseReportPanel() {
   const [range, setRange] = useRange();
   const data = useMemo(() => expenseReport(state, range), [state, range]);
 
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "expense-report",
+    title: "Expense Report",
+    headers: ["Date", "Reference", "Category", "Hall", "Amount (PKR)", "Method"],
+    rows: data.expenses.map((row) => [
+      row.date,
+      row.number,
+      state.expenseCategories.find((c) => c.id === row.categoryId)?.name ?? row.categoryId,
+      state.halls.find((h) => h.id === row.hallId)?.name ?? row.hallId,
+      formatRs(row.amount),
+      row.paymentMethod,
+    ]),
+    totalRow: ["", "", "", "Total", formatRs(data.total), ""],
+  }), [data]);
+
   return (
     <ReportShell
-      title="Hall-wise Expense Reports"
+      title="Expense Report"
       description="Posted expenses by category and hall allocation."
       range={range}
       onRangeChange={setRange}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Total expenses" value={formatRs(data.total)} />
@@ -702,14 +932,31 @@ export function FinancialReportPanel() {
   const { state, ready } = useFactoryStore();
   const [range, setRange] = useRange();
   const data = useMemo(() => financialOverview(state, range), [state, range]);
+  const sales = useMemo(() => salesReport(state, range), [state, range]);
+
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "financial-overview-report",
+    title: "Financial Overview Report",
+    headers: ["Metric", "Value (PKR)"],
+    rows: [
+      ["Supplier payables", formatRs(data.supplierPayables)],
+      ["Customer receivables", formatRs(data.customerReceivables)],
+      ["Sales total (period)", formatRs(data.salesTotal)],
+      ["Purchases total (period)", formatRs(data.purchaseTotal)],
+      ["Expenses (period)", formatRs(data.expenseTotal)],
+      ["Payroll paid (period)", formatRs(data.payrollPaid)],
+      ["Payroll outstanding", formatRs(data.payrollOutstanding)],
+    ],
+  }), [data]);
 
   return (
     <ReportShell
-      title="Financial Reports"
+      title="Financial Overview Report"
       description="Operational money totals from posted documents. Not a profit statement."
       range={range}
       onRangeChange={setRange}
       limitedNote={data.note}
+      exportPayload={exportPayload}
       summaries={
         <>
           <SummaryCard label="Supplier payables" value={formatRs(data.supplierPayables)} tone="warning" />
@@ -742,6 +989,203 @@ export function FinancialReportPanel() {
           {!ready ? <p className="mt-3 text-sm text-brand-muted">Loading workspace…</p> : null}
         </ReportSection>
       </div>
+      <ReportSection title="Sales detail (period)">
+        <DataTable
+          columns={[
+            { id: "date", header: "Date", cell: (r) => r.date },
+            { id: "number", header: "Invoice", cell: (r) => r.number },
+            { id: "customer", header: "Customer", cell: (r) => state.people.find((p) => p.id === r.personId)?.name ?? "—" },
+            { id: "kg", header: "KG", align: "right", cell: (r) => formatKg(r.totalKg) },
+            { id: "amt", header: "Total", align: "right", cell: (r) => formatRs(r.totalAmount) },
+            { id: "out", header: "Outstanding", align: "right", cell: (r) => formatRs(r.outstandingAmount) },
+          ]}
+          rows={sales.invoices}
+          rowKey={(r) => r.id}
+          emptyTitle="No posted sales in range"
+        />
+      </ReportSection>
+    </ReportShell>
+  );
+}
+
+export function DanaPurchaseReportPanel() {
+  const { state, ready } = useFactoryStore();
+  const [range, setRange] = useRange();
+  const [page, setPage] = useState(1);
+  const data = useMemo(() => danaPurchaseReport(state, range), [state, range]);
+  const rows = pageSlice(data.purchases, page, PAGE_SIZE);
+
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "dana-purchase-report",
+    title: "Dana Purchase Report",
+    headers: ["Date", "Purchase", "Supplier", "KG", "Amount (PKR)", "Paid (PKR)", "Outstanding (PKR)"],
+    rows: data.purchases.map((row) => [
+      row.date,
+      row.number,
+      state.people.find((p) => p.id === row.personId)?.name ?? "—",
+      formatKg(row.totalKg),
+      formatRs(row.totalAmount),
+      formatRs(row.paidAmount),
+      formatRs(row.outstandingAmount),
+    ]),
+    totalRow: ["", "", "Totals", formatKg(data.totalKg), formatRs(data.totalAmount), "", formatRs(data.totalOutstanding)],
+  }), [data, state.people]);
+
+  return (
+    <ReportShell
+      title="Dana Purchase Report"
+      description="Posted Dana purchases with supplier, KG and payment status."
+      range={range}
+      onRangeChange={(value) => {
+        setRange(value);
+        setPage(1);
+      }}
+      exportPayload={exportPayload}
+      summaries={
+        <>
+          <SummaryCard label="Purchases" value={String(data.purchases.length)} />
+          <SummaryCard label="Total KG" value={`${formatKg(data.totalKg)} KG`} />
+          <SummaryCard label="Amount" value={formatRs(data.totalAmount)} tone="blue" />
+          <SummaryCard label="Outstanding" value={formatRs(data.totalOutstanding)} tone="warning" />
+        </>
+      }
+    >
+      <ReportSection title="Purchase documents">
+        <DataTable
+          columns={[
+            { id: "date", header: "Date", cell: (r) => r.date },
+            { id: "number", header: "Purchase", cell: (r) => r.number },
+            { id: "supplier", header: "Supplier", cell: (r) => state.people.find((p) => p.id === r.personId)?.name ?? "—" },
+            { id: "kg", header: "KG", align: "right", cell: (r) => formatKg(r.totalKg) },
+            { id: "amount", header: "Amount", align: "right", cell: (r) => formatRs(r.totalAmount) },
+            { id: "out", header: "Outstanding", align: "right", cell: (r) => formatRs(r.outstandingAmount) },
+          ]}
+          rows={rows}
+          rowKey={(r) => r.id}
+          loading={!ready}
+          emptyTitle="No Dana purchases in range"
+        />
+        <Pagination className="mt-3" page={page} pageSize={PAGE_SIZE} total={data.purchases.length} onPageChange={setPage} />
+      </ReportSection>
+    </ReportShell>
+  );
+}
+
+export function SalesReportPanel() {
+  const { state, ready } = useFactoryStore();
+  const [range, setRange] = useRange();
+  const [page, setPage] = useState(1);
+  const data = useMemo(() => salesReport(state, range), [state, range]);
+  const rows = pageSlice(data.invoices, page, PAGE_SIZE);
+
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "sales-report",
+    title: "Sales Report",
+    headers: ["Date", "Invoice", "Customer", "KG", "Total (PKR)", "Received (PKR)", "Outstanding (PKR)", "Status"],
+    rows: data.invoices.map((row) => [
+      row.date,
+      row.number,
+      state.people.find((p) => p.id === row.personId)?.name ?? "—",
+      formatKg(row.totalKg),
+      formatRs(row.totalAmount),
+      formatRs(row.receivedAmount),
+      formatRs(row.outstandingAmount),
+      row.paymentStatus,
+    ]),
+    totalRow: [
+      "",
+      "",
+      "Totals",
+      formatKg(data.totalKg),
+      formatRs(data.totalAmount),
+      formatRs(data.totalReceived),
+      formatRs(data.totalOutstanding),
+      "",
+    ],
+  }), [data, state.people]);
+
+  return (
+    <ReportShell
+      title="Sales Report"
+      description="Posted sales invoices with quantities and payment balances."
+      range={range}
+      onRangeChange={(value) => {
+        setRange(value);
+        setPage(1);
+      }}
+      exportPayload={exportPayload}
+      summaries={
+        <>
+          <SummaryCard label="Invoices" value={String(data.invoices.length)} />
+          <SummaryCard label="Total KG" value={`${formatKg(data.totalKg)} KG`} />
+          <SummaryCard label="Sales" value={formatRs(data.totalAmount)} tone="emerald" />
+          <SummaryCard label="Outstanding" value={formatRs(data.totalOutstanding)} tone="warning" />
+        </>
+      }
+    >
+      <ReportSection title="Sales invoices">
+        <DataTable
+          columns={[
+            { id: "date", header: "Date", cell: (r) => r.date },
+            { id: "number", header: "Invoice", cell: (r) => r.number },
+            { id: "customer", header: "Customer", cell: (r) => state.people.find((p) => p.id === r.personId)?.name ?? "—" },
+            { id: "kg", header: "KG", align: "right", cell: (r) => formatKg(r.totalKg) },
+            { id: "total", header: "Total", align: "right", cell: (r) => formatRs(r.totalAmount) },
+            { id: "out", header: "Outstanding", align: "right", cell: (r) => formatRs(r.outstandingAmount) },
+            { id: "status", header: "Payment", cell: (r) => r.paymentStatus },
+          ]}
+          rows={rows}
+          rowKey={(r) => r.id}
+          loading={!ready}
+          emptyTitle="No posted sales in range"
+        />
+        <Pagination className="mt-3" page={page} pageSize={PAGE_SIZE} total={data.invoices.length} onPageChange={setPage} />
+      </ReportSection>
+    </ReportShell>
+  );
+}
+
+export function StockReportPanel() {
+  const { state, ready } = useFactoryStore();
+  const data = useMemo(() => stockReport(state), [state]);
+
+  const exportPayload = useMemo((): ReportExportPayload => ({
+    fileName: "stock-report",
+    title: "Stock Report",
+    headers: ["Section", "Item", "Available KG"],
+    rows: data.rows.map((row) => [row.section, row.name, formatKg(row.availableKg)]),
+    totalRow: ["", "Total Dana + Finished", formatKg(data.totalDanaKg + data.totalFinishedKg)],
+  }), [data]);
+
+  return (
+    <ReportShell
+      title="Stock Report"
+      description="Current Dana and finished bag availability from workspace stock records."
+      range={{ from: "", to: "" }}
+      onRangeChange={() => undefined}
+      showDateRange={false}
+      exportPayload={exportPayload}
+      summaries={
+        <>
+          <SummaryCard label="Dana available" value={`${formatKg(data.totalDanaKg)} KG`} />
+          <SummaryCard label="Finished bags" value={`${formatKg(data.totalFinishedKg)} KG`} tone="emerald" />
+          <SummaryCard label="Line items" value={String(data.rows.length)} />
+        </>
+      }
+    >
+      <ReportSection title="All stock lines">
+        <DataTable
+          columns={[
+            { id: "section", header: "Section", cell: (r) => r.section },
+            { id: "name", header: "Item", cell: (r) => r.name },
+            { id: "kg", header: "Available KG", align: "right", cell: (r) => formatKg(r.availableKg) },
+          ]}
+          rows={data.rows}
+          rowKey={(r) => r.id}
+          loading={!ready}
+          emptyTitle="No stock records"
+        />
+      </ReportSection>
     </ReportShell>
   );
 }

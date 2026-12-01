@@ -4,6 +4,9 @@ namespace App\Services\Mis;
 
 use App\Enums\DocumentStatus;
 use App\Models\Mis\MaterialCategory;
+use App\Models\Mis\MaterialColor;
+use App\Support\Mis\MasterDataCatalog;
+use App\Support\Mis\MaterialLineRules;
 use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\PlasticReceiptLine;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -156,19 +159,29 @@ final class PlasticReceiptService
      */
     private function normalizeLines(array $lines): array
     {
+        MasterDataCatalog::assertReceiptLines($lines);
+
         $categoryIds = collect($lines)->pluck('category_id')->filter()->unique();
+        $colorIds = collect($lines)->pluck('color_id')->filter()->unique();
         $categories = MaterialCategory::query()->whereIn('id', $categoryIds)->get()->keyBy('id');
+        $colors = MaterialColor::query()->whereIn('id', $colorIds)->get()->keyBy('id');
         $normalized = [];
 
         foreach ($lines as $line) {
             $category = $categories->get((int) ($line['category_id'] ?? 0));
-            $sortedState = $category?->is_unsorted_bucket ? 'unsorted' : 'sorted';
+            if (! $category) {
+                throw new \InvalidArgumentException('Please select a valid category.');
+            }
+            $colorId = MaterialLineRules::normalizeColorId($line['color_id'] ?? null);
+            $resolved = MaterialLineRules::resolveReceiptLineColor($category, $colorId);
+            $sortedState = $category->is_unsorted_bucket ? 'unsorted' : 'sorted';
             $qty = (float) ($line['qty_kg'] ?? 0);
             $rate = (float) ($line['rate_per_kg'] ?? 0);
 
             $normalized[] = [
                 'category_id' => (int) $line['category_id'],
-                'color' => trim((string) ($line['color'] ?? '')),
+                'color_id' => $resolved['color_id'],
+                'color' => $resolved['color'],
                 'qty_kg' => $qty,
                 'rate_per_kg' => $rate,
                 'amount' => (float) \App\Support\Mis\MisMath::lineAmount($qty, $rate),

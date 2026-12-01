@@ -6,6 +6,9 @@ use App\Enums\DocumentStatus;
 use App\Models\Mis\SortingBatch;
 use App\Models\Mis\SortingOutputLine;
 use App\Models\Mis\StockLot;
+use App\Models\Mis\MaterialColor;
+use App\Support\Mis\MasterDataCatalog;
+use App\Support\Mis\MaterialLineRules;
 use App\Support\Mis\MisMath;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -180,13 +183,35 @@ final class PlasticSortingService
             if ((float) ($line['qty_kg'] ?? 0) <= 0) {
                 continue;
             }
+            $colorId = MaterialLineRules::normalizeColorId($line['color_id'] ?? null);
+            if ($colorId === null) {
+                throw new \InvalidArgumentException('Please select a color for each classified output line.');
+            }
+
             $normalized[] = [
                 'category_id' => (int) $line['category_id'],
-                'color' => trim((string) ($line['color'] ?? '')),
+                'color_id' => $colorId,
                 'qty_kg' => MisMath::roundKg((float) $line['qty_kg']),
             ];
         }
 
-        return $normalized;
+        if ($normalized === []) {
+            throw new \InvalidArgumentException('Add at least one classified output line with KG.');
+        }
+
+        MasterDataCatalog::assertSortingOutputs($normalized);
+
+        $colors = MaterialColor::query()
+            ->whereIn('id', collect($normalized)->pluck('color_id'))
+            ->get()
+            ->keyBy('id');
+        return array_map(function (array $line) use ($colors) {
+            $color = $colors->get($line['color_id']);
+
+            return [
+                ...$line,
+                'color' => $color?->name ?? '',
+            ];
+        }, $normalized);
     }
 }

@@ -40,7 +40,7 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
   const [notes, setNotes] = useState(existing?.notes ?? "");
   const [paidAmount, setPaidAmount] = useState(String(existing?.paidAmount ?? 0));
   const [lines, setLines] = useState<ReceiptLine[]>(
-    existing?.lines?.length ? existing.lines : [blankReceiptLine(state.categories)],
+    existing?.lines?.length ? existing.lines : [blankReceiptLine(state.categories, [])],
   );
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmPost, setConfirmPost] = useState(false);
@@ -56,7 +56,7 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
         if (line.id !== id) return line;
         const next = { ...line, ...patch };
         if (patch.categoryId) {
-          return applyCategoryToLine(next, state.categories.find((entry) => entry.id === patch.categoryId));
+          return applyCategoryToLine(next, state.categories.find((entry) => entry.id === patch.categoryId), []);
         }
         next.amount = lineAmount(next.qtyKg, next.ratePerKg);
         return next;
@@ -165,7 +165,7 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
           description="Use Mixed / Unsorted for mixed loads. Pre-sorted Colorful, White, or Milky can be received already separated."
           actions={
             locked ? null : (
-              <OutlineButton type="button" size="sm" onClick={() => setLines((current) => [...current, blankReceiptLine(state.categories)])}>
+              <OutlineButton type="button" size="sm" onClick={() => setLines((current) => [...current, blankReceiptLine(state.categories, [])])}>
                 <Plus className="h-4 w-4" aria-hidden />
                 Add line
               </OutlineButton>

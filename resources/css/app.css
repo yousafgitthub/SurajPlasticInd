@@ -800,6 +800,27 @@ a {
   }
 }
 
+/* Consistent workspace content rhythm (list/detail/report pages) */
+.page-title {
+  font-weight: 700;
+  color: var(--text, #102a43);
+  letter-spacing: -0.02em;
+}
+
+.page-accent {
+  margin-top: 6px;
+  height: 3px;
+  width: 48px;
+  border-radius: 999px;
+  background: var(--emerald, #0d9488);
+}
+
+.section-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text, #102a43);
+}
+
 .auth-split {
   min-height: 100vh;
   display: grid;
@@ -967,4 +988,173 @@ a {
     box-shadow: none !important;
     break-inside: avoid;
   }
+
+  body.printing-thermal-receipt section {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+
+  html.printing-thermal-receipt,
+  body.printing-thermal-receipt {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    background: #fff !important;
+  }
+
+  body.printing-thermal-receipt * {
+    visibility: hidden !important;
+  }
+
+  body.printing-thermal-receipt #thermal-receipt-print-mount,
+  body.printing-thermal-receipt #thermal-receipt-print-mount *,
+  body.printing-thermal-receipt .thermal-receipt,
+  body.printing-thermal-receipt .thermal-receipt * {
+    visibility: visible !important;
+  }
+
+  body.printing-thermal-receipt #app-sidebar,
+  body.printing-thermal-receipt .topbar,
+  body.printing-thermal-receipt footer,
+  body.printing-thermal-receipt main,
+  body.printing-thermal-receipt .min-h-screen {
+    display: none !important;
+    min-height: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.printing-thermal-receipt .thermal-receipt-print-mount {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  body.printing-thermal-receipt .thermal-receipt--print-root {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    page-break-before: avoid !important;
+    break-before: avoid-page !important;
+  }
+}
+
+.thermal-receipt {
+  box-sizing: border-box;
+  width: 72mm;
+  max-width: 72mm;
+  margin: 0 auto;
+  padding: 0;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #000;
+  background: #fff;
+  overflow: hidden;
+}
+
+.thermal-receipt__title {
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 4px;
+}
+
+.thermal-receipt__meta {
+  margin: 0 0 2px;
+  text-align: center;
+  font-size: 10px;
+}
+
+.thermal-receipt__rule {
+  border-top: 1px dashed #000;
+  margin: 6px 0;
+}
+
+.thermal-receipt__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 9px;
+}
+
+.thermal-receipt__table th {
+  text-align: left;
+  font-weight: 700;
+  padding: 2px 0;
+  border-bottom: 1px solid #000;
+  vertical-align: bottom;
+}
+
+.thermal-receipt__table td {
+  padding: 3px 0;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.thermal-receipt__table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.thermal-receipt__summary,
+.thermal-receipt__header,
+.thermal-receipt__footer {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.thermal-receipt__col-type {
+  width: 34%;
+  text-align: left;
+}
+
+.thermal-receipt__col-qty {
+  width: 20%;
+  text-align: right;
+}
+
+.thermal-receipt__col-rate {
+  width: 23%;
+  text-align: right;
+}
+
+.thermal-receipt__col-total {
+  width: 23%;
+  text-align: right;
+}
+
+.thermal-receipt__summary {
+  font-size: 10px;
+}
+
+.thermal-receipt__summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0;
+}
+
+.thermal-receipt__summary-row--bold {
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.thermal-receipt__footer {
+  text-align: center;
+  font-size: 10px;
+  margin: 8px 0 0;
 }

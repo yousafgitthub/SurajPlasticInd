@@ -15,11 +15,13 @@ use App\Models\Mis\StockMovement;
 use App\Models\User;
 use Database\Seeders\MisMasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\UsesMaterialColors;
 use Tests\TestCase;
 
 class DanaProductionTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesMaterialColors;
 
     private User $admin;
 
@@ -224,7 +226,7 @@ class DanaProductionTest extends TestCase
             'paid_amount' => 0,
             'lines' => [[
                 'category_id' => $this->category->id,
-                'color' => 'Green',
+                'color_id' => $this->materialColorId('Green'),
                 'qty_kg' => 150,
                 'rate_per_kg' => 50,
             ]],

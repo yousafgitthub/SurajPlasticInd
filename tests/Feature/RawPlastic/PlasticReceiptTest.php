@@ -6,6 +6,7 @@ use App\Enums\DocumentStatus;
 use App\Enums\UserRole;
 use App\Models\Mis\KhataEntry;
 use App\Models\Mis\MaterialCategory;
+use App\Models\Mis\MaterialColor;
 use App\Models\Mis\Person;
 use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\StockLot;
@@ -26,6 +27,11 @@ class PlasticReceiptTest extends TestCase
     private Person $supplier;
 
     private MaterialCategory $category;
+
+    private function colorId(string $name): int
+    {
+        return MaterialColor::query()->where('name', $name)->firstOrFail()->id;
+    }
 
     protected function setUp(): void
     {
@@ -49,13 +55,13 @@ class PlasticReceiptTest extends TestCase
             'lines' => [
                 [
                     'category_id' => $this->category->id,
-                    'color' => 'Green',
+                    'color_id' => $this->colorId('Green'),
                     'qty_kg' => 100,
                     'rate_per_kg' => 50,
                 ],
                 [
                     'category_id' => MaterialCategory::query()->where('name', 'White')->firstOrFail()->id,
-                    'color' => 'Natural',
+                    'color_id' => $this->colorId('Natural'),
                     'qty_kg' => 50,
                     'rate_per_kg' => 40,
                 ],
@@ -111,7 +117,7 @@ class PlasticReceiptTest extends TestCase
             'lines' => [
                 [
                     'category_id' => $this->category->id,
-                    'color' => 'Blue',
+                    'color_id' => $this->colorId('Blue'),
                     'qty_kg' => 10,
                     'rate_per_kg' => 100,
                 ],
@@ -242,7 +248,7 @@ class PlasticReceiptTest extends TestCase
             'lines' => [
                 [
                     'category_id' => $this->category->id,
-                    'color' => 'Sample',
+                    'color_id' => $this->colorId('Colorful'),
                     'qty_kg' => 1,
                     'rate_per_kg' => 0,
                 ],
@@ -290,5 +296,72 @@ class PlasticReceiptTest extends TestCase
         $this->actingAs($this->admin)->post(route('receipts.store'), $this->validPayload(['post' => true]));
 
         return PlasticReceipt::query()->with('lines')->firstOrFail();
+    }
+
+    public function test_unsorted_line_may_omit_color(): void
+    {
+        $unsorted = MaterialCategory::query()->where('is_unsorted_bucket', true)->firstOrFail();
+
+        $response = $this->actingAs($this->admin)->post(route('receipts.store'), $this->validPayload([
+            'lines' => [
+                [
+                    'category_id' => $unsorted->id,
+                    'qty_kg' => 25,
+                    'rate_per_kg' => 40,
+                ],
+            ],
+        ]));
+
+        $response->assertRedirect();
+        $line = PlasticReceipt::query()->firstOrFail()->lines()->first();
+        $this->assertSame('Mixed', $line->color);
+    }
+
+    public function test_sorted_line_requires_color(): void
+    {
+        $response = $this->actingAs($this->admin)->post(route('receipts.store'), $this->validPayload([
+            'lines' => [
+                [
+                    'category_id' => $this->category->id,
+                    'qty_kg' => 10,
+                    'rate_per_kg' => 50,
+                ],
+            ],
+        ]));
+
+        $response->assertSessionHasErrors('lines.0.color_id');
+    }
+
+    public function test_invalid_color_id_is_rejected(): void
+    {
+        $response = $this->actingAs($this->admin)->post(route('receipts.store'), $this->validPayload([
+            'lines' => [
+                [
+                    'category_id' => $this->category->id,
+                    'color_id' => 999999,
+                    'qty_kg' => 10,
+                    'rate_per_kg' => 50,
+                ],
+            ],
+        ]));
+
+        $response->assertSessionHasErrors('lines.0.color_id');
+    }
+
+    public function test_validation_preserves_submitted_receipt_header(): void
+    {
+        $response = $this->actingAs($this->admin)->post(route('receipts.store'), $this->validPayload([
+            'vehicle_ref' => 'KEEP-REF',
+            'lines' => [
+                [
+                    'category_id' => $this->category->id,
+                    'qty_kg' => 10,
+                    'rate_per_kg' => 50,
+                ],
+            ],
+        ]));
+
+        $response->assertSessionHasErrors('lines.0.color_id');
+        $response->assertSessionHasInput('vehicle_ref', 'KEEP-REF');
     }
 }

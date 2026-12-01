@@ -14,7 +14,7 @@ import {
   Textarea,
   useToast,
 } from "@/components/ui";
-import { formatKg, formatPkr } from "@/lib/format";
+import { formatKg, formatKgQty, formatPkr } from "@/lib/format";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import type { OrderDetail, SalesPersonOption, SalesProductOption } from "./salesMysqlTypes";
 
@@ -24,13 +24,14 @@ type Props = {
   order: OrderDetail | null;
   people: SalesPersonOption[];
   products: SalesProductOption[];
+  availableByProduct: Record<number, number>;
 };
 
 function newKey() {
   return `oline_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function OrderFormMysql({ order, people, products }: Props) {
+export function OrderFormMysql({ order, people, products, availableByProduct }: Props) {
   const toast = useToast();
   const locked = order?.status === "posted" || order?.status === "cancelled";
   const [personName, setPersonName] = useState("");
@@ -208,7 +209,7 @@ export function OrderFormMysql({ order, people, products }: Props) {
                       <option value="">Select product</option>
                       {products.map((product) => (
                         <option key={product.id} value={product.id}>
-                          {product.name}
+                          {product.name} ({formatKgQty(availableByProduct[product.id] ?? 0)})
                         </option>
                       ))}
                     </Select>

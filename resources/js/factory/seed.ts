@@ -23,6 +23,7 @@ export function createInitialFactoryState(): FactoryState {
       {
         id: "line_demo_unsorted",
         categoryId: "cat_unsorted",
+        colorId: "",
         color: "Mixed",
         qtyKg: 1000,
         ratePerKg: 85,
@@ -51,6 +52,7 @@ export function createInitialFactoryState(): FactoryState {
       {
         id: "line_sorted_white",
         categoryId: "cat_white",
+        colorId: "",
         color: "White",
         qtyKg: 500,
         ratePerKg: 90,
@@ -60,6 +62,7 @@ export function createInitialFactoryState(): FactoryState {
       {
         id: "line_sorted_colorful",
         categoryId: "cat_colorful",
+        colorId: "",
         color: "Colorful",
         qtyKg: 500,
         ratePerKg: 88,

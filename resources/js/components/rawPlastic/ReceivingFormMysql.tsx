@@ -11,20 +11,27 @@ import {
   OutlineButton,
   PrimaryButton,
   SecondaryButton,
+  SearchableSelect,
   Select,
   Textarea,
   useToast,
 } from "@/components/ui";
 import { formatKg, formatRs } from "@/lib/format";
 import { lineAmount, outstandingOf, sumLines, todayIsoDate } from "@/rawPlastic/utils";
-import { applyCategoryToLine, blankReceiptLine } from "./lineHelpers";
-import type { ServerCategory, ServerPerson, ServerReceiptDetail } from "./receivingServerTypes";
+import {
+  friendlyErrorSummary,
+  lineFieldError,
+  toPositiveIntOrNull,
+} from "@/lib/formErrors";
+import { applyCategoryToLine, blankReceiptLine, categoryRequiresColor, masterSelectOptions } from "./lineHelpers";
+import type { ServerCategory, ServerColor, ServerPerson, ServerReceiptDetail } from "./receivingServerTypes";
 import type { MaterialCategory, ReceiptLine } from "@/rawPlastic/types";
 
 type Props = {
   receipt: ServerReceiptDetail | null;
   people: ServerPerson[];
   categories: ServerCategory[];
+  colors: ServerColor[];
 };
 
 function asCategories(categories: ServerCategory[]): MaterialCategory[] {
@@ -36,7 +43,7 @@ function asCategories(categories: ServerCategory[]): MaterialCategory[] {
   }));
 }
 
-export function ReceivingFormMysql({ receipt, people, categories }: Props) {
+export function ReceivingFormMysql({ receipt, people, categories, colors }: Props) {
   const toast = useToast();
   const cats = asCategories(categories);
   const isEdit = Boolean(receipt?.id);
@@ -45,13 +52,14 @@ export function ReceivingFormMysql({ receipt, people, categories }: Props) {
     ? receipt.lines.map((line) => ({
         id: String(line.id),
         categoryId: String(line.categoryId),
+        colorId: line.colorId ? String(line.colorId) : "",
         color: line.color,
         qtyKg: line.qtyKg,
         ratePerKg: line.ratePerKg,
         amount: line.amount,
         sortedState: line.sortedState as "sorted" | "unsorted",
       }))
-    : [blankReceiptLine(cats)];
+    : [blankReceiptLine(cats, colors)];
 
   const form = useForm({
     receipt_date: receipt?.date ?? todayIsoDate(),
@@ -60,8 +68,8 @@ export function ReceivingFormMysql({ receipt, people, categories }: Props) {
     notes: receipt?.notes ?? "",
     paid_amount: receipt?.paidAmount ?? 0,
     lines: initialLines.map((line) => ({
-      category_id: Number(line.categoryId),
-      color: line.color,
+      category_id: toPositiveIntOrNull(line.categoryId),
+      color_id: toPositiveIntOrNull(line.colorId),
       qty_kg: line.qtyKg,
       rate_per_kg: line.ratePerKg,
     })),
@@ -78,14 +86,16 @@ export function ReceivingFormMysql({ receipt, people, categories }: Props) {
   const outstanding = outstandingOf(totals.totalAmount, paid);
   const locked = receipt?.status === "posted" || receipt?.status === "cancelled";
   const formError = (form.errors as Record<string, string | undefined>).form;
+  const categoryOptions = useMemo(() => masterSelectOptions(categories), [categories]);
+  const colorOptions = useMemo(() => masterSelectOptions(colors), [colors]);
 
   const syncLines = (next: ReceiptLine[]) => {
     setLinesUi(next);
     form.setData(
       "lines",
       next.map((line) => ({
-        category_id: Number(line.categoryId),
-        color: line.color,
+        category_id: toPositiveIntOrNull(line.categoryId),
+        color_id: toPositiveIntOrNull(line.colorId),
         qty_kg: line.qtyKg,
         rate_per_kg: line.ratePerKg,
       })),
@@ -98,7 +108,10 @@ export function ReceivingFormMysql({ receipt, people, categories }: Props) {
         if (line.id !== id) return line;
         let next = { ...line, ...patch };
         if (patch.categoryId) {
-          next = applyCategoryToLine(next, cats.find((entry) => entry.id === patch.categoryId));
+          next = applyCategoryToLine(next, cats.find((entry) => entry.id === patch.categoryId), colors);
+        } else if (patch.colorId) {
+          const color = colors.find((entry) => String(entry.id) === patch.colorId);
+          next = { ...next, colorId: patch.colorId, color: color?.name ?? next.color };
         } else {
           next.amount = lineAmount(next.qtyKg, next.ratePerKg);
         }
@@ -108,13 +121,48 @@ export function ReceivingFormMysql({ receipt, people, categories }: Props) {
   };
 
   const submit = (post: boolean) => {
-    form.transform((data) => ({ ...data, post }));
+    form.clearErrors();
+    let hasClientError = false;
+    const setFieldError = (field: string, message: string) => {
+      (form.setError as (name: string, value: string) => void)(field, message);
+    };
+    linesUi.forEach((line, index) => {
+      const category = cats.find((entry) => entry.id === line.categoryId);
+      if (!line.categoryId) {
+        setFieldError(`lines.${index}.category_id`, "Please select a category.");
+        hasClientError = true;
+      }
+      if (categoryRequiresColor(category) && !line.colorId) {
+        setFieldError(`lines.${index}.color_id`, "Please select a color for this material.");
+        hasClientError = true;
+      }
+    });
+    if (hasClientError) {
+      toast.push({ tone: "danger", title: "Check material lines", description: "Fix the highlighted category or color fields." });
+      return;
+    }
+
+    form.transform((data) => ({
+      ...data,
+      person_id: toPositiveIntOrNull(data.person_id as number | string) ?? data.person_id,
+      lines: data.lines.map((line) => ({
+        ...line,
+        category_id: toPositiveIntOrNull(line.category_id as number | string),
+        color_id: toPositiveIntOrNull(line.color_id as number | string | null),
+      })),
+      post,
+    }));
     const url = isEdit ? `/raw-material/receiving/${receipt!.id}` : "/raw-material/receiving";
     const method = isEdit ? "put" : "post";
     form[method](url, {
+      preserveScroll: true,
       onSuccess: () => toast.push({ tone: "success", title: post ? "Receipt posted" : "Draft saved" }),
-      onError: (errors) =>
-        toast.push({ tone: "danger", title: "Could not save", description: Object.values(errors).join(" ") }),
+      onError: (submitErrors) =>
+        toast.push({
+          tone: "danger",
+          title: "Could not save",
+          description: friendlyErrorSummary(submitErrors as Record<string, string>),
+        }),
     });
   };
 
@@ -212,37 +260,65 @@ export function ReceivingFormMysql({ receipt, people, categories }: Props) {
                 <SecondaryButton
                   type="button"
                   size="sm"
-                  onClick={() => syncLines([...linesUi, { ...blankReceiptLine(cats), id: `line_${Date.now()}` }])}
+                  onClick={() => syncLines([...linesUi, { ...blankReceiptLine(cats, colors), id: `line_${Date.now()}` }])}
                 >
                   <Plus className="h-4 w-4" /> Add line
                 </SecondaryButton>
               }
             >
-              {linesUi.map((line, index) => (
+              {colors.length === 0 ? (
+                <p className="mb-4 text-sm text-brand-muted">
+                  No active material colors. Add colors under Administration → Master data.
+                </p>
+              ) : null}
+              {linesUi.map((line, index) => {
+                const lineCategory = cats.find((entry) => entry.id === line.categoryId);
+                const colorRequired = categoryRequiresColor(lineCategory);
+                const fieldErrors = form.errors as Record<string, string | undefined>;
+
+                return (
                 <div key={line.id} className="mb-4 rounded-card border border-brand-border p-4">
                   <p className="mb-2 text-sm font-semibold">Line {index + 1}</p>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <Field label="Category" htmlFor={`line-${line.id}-category`}>
-                      <Select
+                    <Field
+                      label="Category"
+                      htmlFor={`line-${line.id}-category`}
+                      required
+                      error={lineFieldError(fieldErrors, "lines", index, "category_id")}
+                    >
+                      <SearchableSelect
                         id={`line-${line.id}-category`}
                         value={line.categoryId}
-                        onChange={(e) => updateLine(line.id, { categoryId: e.target.value })}
-                      >
-                        {cats.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
-                    <Field label="Color" htmlFor={`line-${line.id}-color`}>
-                      <Input
-                        id={`line-${line.id}-color`}
-                        value={line.color}
-                        onChange={(e) => updateLine(line.id, { color: e.target.value })}
+                        options={categoryOptions}
+                        placeholder="Select category"
+                        emptyTitle="No categories"
+                        aria-invalid={Boolean(lineFieldError(fieldErrors, "lines", index, "category_id"))}
+                        onChange={(value) => updateLine(line.id, { categoryId: value })}
                       />
                     </Field>
-                    <Field label="KG" htmlFor={`line-${line.id}-qty`}>
+                    <Field
+                      label="Color"
+                      htmlFor={`line-${line.id}-color`}
+                      required={colorRequired}
+                      hint={colorRequired ? undefined : "Optional for unsorted arrivals (defaults to Mixed)."}
+                      error={lineFieldError(fieldErrors, "lines", index, "color_id")}
+                    >
+                      <SearchableSelect
+                        id={`line-${line.id}-color`}
+                        value={line.colorId ?? ""}
+                        options={colorOptions}
+                        placeholder={colorRequired ? "Select color" : "Optional — Mixed if blank"}
+                        emptyTitle="No colors"
+                        aria-invalid={Boolean(lineFieldError(fieldErrors, "lines", index, "color_id"))}
+                        onChange={(value) => updateLine(line.id, { colorId: value })}
+                      />
+                    </Field>
+                    <Field
+                      label="KG"
+                      htmlFor={`line-${line.id}-qty`}
+                      required
+                      error={lineFieldError(fieldErrors, "lines", index, "qty_kg")}
+                    >
                       <Input
                         id={`line-${line.id}-qty`}
                         type="number"
@@ -252,7 +328,12 @@ export function ReceivingFormMysql({ receipt, people, categories }: Props) {
                         onChange={(e) => updateLine(line.id, { qtyKg: Number(e.target.value) })}
                       />
                     </Field>
-                    <Field label="Rate / KG" htmlFor={`line-${line.id}-rate`}>
+                    <Field
+                      label="Rate / KG"
+                      htmlFor={`line-${line.id}-rate`}
+                      required
+                      error={lineFieldError(fieldErrors, "lines", index, "rate_per_kg")}
+                    >
                       <Input
                         id={`line-${line.id}-rate`}
                         type="number"
@@ -272,7 +353,8 @@ export function ReceivingFormMysql({ receipt, people, categories }: Props) {
                     </OutlineButton>
                   ) : null}
                 </div>
-              ))}
+              );
+              })}
             </FormSection>
 
             <div className="grid gap-3 sm:grid-cols-3">

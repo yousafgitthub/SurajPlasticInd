@@ -57,6 +57,6 @@ class InitialSetupController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended('/');
+        return \App\Support\AuthRedirect::afterLogin('/');
     }
 }

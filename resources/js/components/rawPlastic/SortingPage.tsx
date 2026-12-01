@@ -73,9 +73,9 @@ function SortingForm() {
   const [inputKg, setInputKg] = useState("");
   const [remainderKg, setRemainderKg] = useState("0");
   const [outputs, setOutputs] = useState<SortingOutputLine[]>([
-    blankSortingOutput(state.categories),
-    blankSortingOutput(state.categories),
-    blankSortingOutput(state.categories),
+    blankSortingOutput(state.categories, []),
+    blankSortingOutput(state.categories, []),
+    blankSortingOutput(state.categories, []),
   ]);
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmPost, setConfirmPost] = useState(false);
@@ -93,9 +93,9 @@ function SortingForm() {
     setInputKg(String(qty));
     if (qty >= 1000) {
       setOutputs([
-        { id: "ex1", categoryId: "cat_colorful", color: "Colorful", qtyKg: 300 },
-        { id: "ex2", categoryId: "cat_white", color: "White", qtyKg: 400 },
-        { id: "ex3", categoryId: "cat_milky", color: "Milky", qtyKg: 100 },
+        { id: "ex1", categoryId: "cat_colorful", colorId: "", color: "Colorful", qtyKg: 300 },
+        { id: "ex2", categoryId: "cat_white", colorId: "", color: "White", qtyKg: 400 },
+        { id: "ex3", categoryId: "cat_milky", colorId: "", color: "Milky", qtyKg: 100 },
       ]);
       setRemainderKg("200");
     }
@@ -126,7 +126,7 @@ function SortingForm() {
     });
     setInputKg("");
     setRemainderKg("0");
-    setOutputs([blankSortingOutput(state.categories)]);
+    setOutputs([blankSortingOutput(state.categories, [])]);
     setNotes("");
   };
 
@@ -206,7 +206,7 @@ function SortingForm() {
             <OutlineButton
               type="button"
               size="sm"
-              onClick={() => setOutputs((current) => [...current, blankSortingOutput(state.categories)])}
+              onClick={() => setOutputs((current) => [...current, blankSortingOutput(state.categories, [])])}
             >
               <Plus className="h-4 w-4" aria-hidden />
               Add output

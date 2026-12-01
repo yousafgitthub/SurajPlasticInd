@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { router } from "@inertiajs/react";
+import { Printer } from "lucide-react";
 import { DetailPage } from "@/components/patterns/DetailPage";
 import {
   ConfirmationDialog,
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
 import type { InvoiceDetail } from "./salesMysqlTypes";
+import { printInvoiceReceipt, receiptFromInvoiceDetail } from "./salesThermalReceiptPrint";
 
 export function InvoiceDetailMysql({
   invoice,
@@ -25,6 +27,7 @@ export function InvoiceDetailMysql({
 }) {
   const toast = useToast();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const receipt = useMemo(() => receiptFromInvoiceDetail(invoice), [invoice]);
 
   return (
     <>
@@ -39,6 +42,15 @@ export function InvoiceDetailMysql({
         meta={<StatusBadge status={invoice.status as "draft" | "posted" | "cancelled"} />}
         actions={
           <>
+            <OutlineButton
+              type="button"
+              title="Print receipt"
+              aria-label={`Print receipt for ${invoice.number}`}
+              onClick={() => printInvoiceReceipt(receipt)}
+            >
+              <Printer className="h-4 w-4" aria-hidden />
+              Print receipt
+            </OutlineButton>
             {invoice.status === "draft" ? <PrimaryButton href={`/sales/invoices/${invoice.id}/edit`}>Edit draft</PrimaryButton> : null}
             {invoice.status === "draft" ? (
               <PrimaryButton

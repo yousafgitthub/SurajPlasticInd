@@ -1,5 +1,5 @@
 import { Link, router } from "@inertiajs/react";
-import { Plus } from "lucide-react";
+import { Plus, Printer } from "lucide-react";
 import { ListingPage } from "@/components/patterns/ListingPage";
 import {
   DataTable,
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
 import type { InvoicePaginator, InvoiceRow, SalesPersonOption } from "./salesMysqlTypes";
+import { printInvoiceReceipt } from "./salesThermalReceiptPrint";
 
 type Props = {
   invoices: InvoicePaginator;
@@ -46,6 +47,32 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
     { id: "out", header: "Outstanding", align: "right", cell: (row) => formatPkr(row.outstanding_amount) },
     { id: "pay", header: "Payment", cell: (row) => row.payment_status },
     { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: (row) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <OutlineButton
+            type="button"
+            size="sm"
+            title="Print receipt"
+            aria-label={`Print receipt for ${row.number}`}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              printInvoiceReceipt(row.receipt);
+            }}
+          >
+            <Printer className="h-4 w-4" aria-hidden />
+            <span className="sr-only">Print receipt</span>
+            <span className="hidden sm:inline">Print receipt</span>
+          </OutlineButton>
+          <Link href={`/sales/invoices/${row.id}`} className="text-sm font-medium text-brand-emerald hover:underline">
+            View
+          </Link>
+        </div>
+      ),
+    },
   ];
 
   return (

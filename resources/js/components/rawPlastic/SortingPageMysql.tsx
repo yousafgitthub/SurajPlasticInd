@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { friendlyErrorSummary, lineFieldError, toPositiveIntOrNull } from "@/lib/formErrors";
+import { masterSelectOptions } from "./lineHelpers";
 import { router, useForm } from "@inertiajs/react";
 import { Plus, Trash2 } from "lucide-react";
 import { ListingPage } from "@/components/patterns/ListingPage";
@@ -12,6 +14,7 @@ import {
   Pagination,
   PrimaryButton,
   SecondaryButton,
+  SearchableSelect,
   Select,
   StatusBadge,
   Tabs,
@@ -21,7 +24,7 @@ import {
 } from "@/components/ui";
 import { formatKg } from "@/lib/format";
 import { roundKg, todayIsoDate } from "@/rawPlastic/utils";
-import type { LaravelPaginator, ServerCategory } from "./receivingServerTypes";
+import type { LaravelPaginator, ServerCategory, ServerColor } from "./receivingServerTypes";
 
 type UnsortedLot = {
   id: number;
@@ -47,11 +50,12 @@ type HistoryRow = {
 type Props = {
   unsortedLots: UnsortedLot[];
   categories: ServerCategory[];
+  colors: ServerColor[];
   history: LaravelPaginator<HistoryRow>;
   filters: Record<string, string | undefined>;
 };
 
-export function SortingPageMysql({ unsortedLots, categories, history, filters }: Props) {
+export function SortingPageMysql({ unsortedLots, categories, colors, history, filters }: Props) {
   const [tab, setTab] = useState<"new" | "history">("new");
 
   return (
@@ -76,15 +80,26 @@ export function SortingPageMysql({ unsortedLots, categories, history, filters }:
           ]}
         />
       </ListingPage>
-      {tab === "new" ? <SortingFormMysql unsortedLots={unsortedLots} categories={categories} /> : <SortingHistoryMysql history={history} filters={filters} />}
+      {tab === "new" ? <SortingFormMysql unsortedLots={unsortedLots} categories={categories} colors={colors} /> : <SortingHistoryMysql history={history} filters={filters} />}
     </div>
   );
 }
 
-function SortingFormMysql({ unsortedLots, categories }: { unsortedLots: UnsortedLot[]; categories: ServerCategory[] }) {
+function SortingFormMysql({
+  unsortedLots,
+  categories,
+  colors,
+}: {
+  unsortedLots: UnsortedLot[];
+  categories: ServerCategory[];
+  colors: ServerColor[];
+}) {
   const toast = useToast();
   const sortedCategories = useMemo(() => categories.filter((c) => !c.isUnsortedBucket), [categories]);
+  const categoryOptions = useMemo(() => masterSelectOptions(sortedCategories), [sortedCategories]);
+  const colorOptions = useMemo(() => masterSelectOptions(colors), [colors]);
   const [confirmPost, setConfirmPost] = useState(false);
+  const defaultColorId = colors[0]?.id ?? null;
 
   const form = useForm({
     batch_date: todayIsoDate(),
@@ -96,7 +111,7 @@ function SortingFormMysql({ unsortedLots, categories }: { unsortedLots: Unsorted
     unsorted_remainder_kg: 0,
     outputs: sortedCategories.slice(0, 3).map((c) => ({
       category_id: c.id,
-      color: "",
+      color_id: defaultColorId,
       qty_kg: 0,
     })),
     post: false,
@@ -117,11 +132,21 @@ function SortingFormMysql({ unsortedLots, categories }: { unsortedLots: Unsorted
       source_lot_id: Number(data.source_lot_id),
       input_kg: Number(data.input_kg),
       unsorted_remainder_kg: Number(data.unsorted_remainder_kg),
+      outputs: data.outputs.map((line) => ({
+        ...line,
+        color_id: toPositiveIntOrNull(line.color_id as number | string | null),
+      })),
       post,
     }));
     form.post("/raw-material/sorting", {
+      preserveScroll: true,
       onSuccess: () => toast.push({ tone: "success", title: post ? "Sorting posted" : "Draft saved" }),
-      onError: (errors) => toast.push({ tone: "danger", title: "Could not save", description: Object.values(errors).join(" ") }),
+      onError: (errors) =>
+        toast.push({
+          tone: "danger",
+          title: "Could not save",
+          description: friendlyErrorSummary(errors as Record<string, string>),
+        }),
     });
   };
 
@@ -129,6 +154,14 @@ function SortingFormMysql({ unsortedLots, categories }: { unsortedLots: Unsorted
     return (
       <div className="rounded-card border border-brand-border bg-white p-6 text-sm text-brand-muted">
         No unsorted lots with available KG. Post a plastic receipt first.
+      </div>
+    );
+  }
+
+  if (!colors.length || !sortedCategories.length) {
+    return (
+      <div className="rounded-card border border-brand-border bg-white p-6 text-sm text-brand-muted">
+        No active material categories or colors. Add master data under Administration before sorting plastic.
       </div>
     );
   }
@@ -181,39 +214,49 @@ function SortingFormMysql({ unsortedLots, categories }: { unsortedLots: Unsorted
             onClick={() =>
               setOutputs([
                 ...form.data.outputs,
-                { category_id: sortedCategories[0]?.id ?? 0, color: "", qty_kg: 0 },
+                { category_id: sortedCategories[0]?.id ?? 0, color_id: defaultColorId, qty_kg: 0 },
               ])
             }
           >
             <Plus className="h-4 w-4" /> Add line
           </SecondaryButton>
         </div>
-        {form.data.outputs.map((line, index) => (
+        {form.data.outputs.map((line, index) => {
+          const fieldErrors = form.errors as Record<string, string | undefined>;
+          const showColor = Number(line.qty_kg) > 0;
+
+          return (
           <div key={index} className="mt-3 grid gap-3 rounded-card border border-brand-border p-3 sm:grid-cols-4">
-            <Field label="Category" htmlFor={`out-cat-${index}`}>
-              <Select
+            <Field
+              label="Category"
+              htmlFor={`out-cat-${index}`}
+              required={showColor}
+              error={lineFieldError(fieldErrors, "outputs", index, "category_id")}
+            >
+              <SearchableSelect
                 id={`out-cat-${index}`}
                 value={String(line.category_id)}
-                onChange={(e) => {
+                options={categoryOptions}
+                onChange={(value) => {
                   const next = [...form.data.outputs];
-                  next[index] = { ...line, category_id: Number(e.target.value) };
+                  next[index] = { ...line, category_id: Number(value) };
                   setOutputs(next);
                 }}
-              >
-                {sortedCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
+              />
             </Field>
-            <Field label="Color" htmlFor={`out-color-${index}`}>
-              <Input
+            <Field
+              label="Color"
+              htmlFor={`out-color-${index}`}
+              required={showColor}
+              error={lineFieldError(fieldErrors, "outputs", index, "color_id")}
+            >
+              <SearchableSelect
                 id={`out-color-${index}`}
-                value={line.color}
-                onChange={(e) => {
+                value={line.color_id ? String(line.color_id) : ""}
+                options={colorOptions}
+                onChange={(value) => {
                   const next = [...form.data.outputs];
-                  next[index] = { ...line, color: e.target.value };
+                  next[index] = { ...line, color_id: Number(value) };
                   setOutputs(next);
                 }}
               />
@@ -238,7 +281,8 @@ function SortingFormMysql({ unsortedLots, categories }: { unsortedLots: Unsorted
               </OutlineButton>
             ) : null}
           </div>
-        ))}
+        );
+        })}
 
         <p className="mt-4 text-sm text-brand-muted">
           Classified {formatKg(classified)} + remainder {formatKg(remainder)} = {formatKg(classified + remainder)} KG · Input {formatKg(input)} KG · Gap {formatKg(gap)} KG

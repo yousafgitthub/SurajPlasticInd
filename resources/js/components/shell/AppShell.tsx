@@ -40,7 +40,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <main id="main" key={pathname} className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
+        <main id="main" key={pathname} className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
           {children}
         </main>
         <footer className="flex flex-col gap-2 px-4 py-4 text-xs text-brand-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">

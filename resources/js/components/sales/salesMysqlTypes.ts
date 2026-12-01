@@ -3,6 +3,23 @@ import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTy
 export type SalesPersonOption = { id: number; name: string; phone?: string };
 export type SalesProductOption = { id: number; name: string };
 
+export type SalesInvoiceReceiptLine = {
+  productName: string;
+  qtyKg: number;
+  ratePerKg: number;
+  lineTotal: number;
+};
+
+export type SalesInvoiceReceipt = {
+  invoiceNumber: string;
+  invoiceDate: string;
+  customerName: string;
+  subtotal: number;
+  paidAmount: number;
+  remainingBalance: number;
+  lines: SalesInvoiceReceiptLine[];
+};
+
 export type InvoiceRow = {
   id: number;
   number: string;
@@ -14,6 +31,7 @@ export type InvoiceRow = {
   payment_status: string;
   status: string;
   person?: { id: number; name: string } | null;
+  receipt: SalesInvoiceReceipt;
 };
 
 export type InvoiceLine = {

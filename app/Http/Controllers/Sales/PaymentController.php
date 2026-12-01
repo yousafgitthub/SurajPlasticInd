@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Sales;
 
 use App\Http\Controllers\Controller;
+use App\Support\Mis\MisUserMessage;
 use App\Http\Requests\Sales\StorePaymentRequest;
 use App\Models\Mis\KhataEntry;
 use App\Models\Mis\PaymentDocument;
@@ -123,9 +124,9 @@ class PaymentController extends Controller
                 $saved = $this->payments->post($saved->id);
             }
         } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['form' => $e->getMessage()])->withInput();
+            return back()->withErrors(['form' => MisUserMessage::from($e)])->withInput();
         } catch (\Throwable $e) {
-            return back()->withErrors(['form' => $e->getMessage()])->withInput();
+            return back()->withErrors(['form' => MisUserMessage::from($e)])->withInput();
         }
 
         return redirect()

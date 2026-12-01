@@ -4,6 +4,7 @@ namespace Tests\Feature\RawPlastic;
 
 use App\Enums\DocumentStatus;
 use App\Models\Mis\MaterialCategory;
+use App\Models\Mis\MaterialColor;
 use App\Models\Mis\Person;
 use App\Models\Mis\SortingBatch;
 use App\Models\Mis\StockMovement;
@@ -38,7 +39,7 @@ class PlasticSortingTest extends TestCase
             'lines' => [
                 [
                     'category_id' => $unsorted->id,
-                    'color' => 'Mixed',
+                    'color_id' => $this->colorId('Mixed'),
                     'qty_kg' => 100,
                     'rate_per_kg' => 10,
                 ],
@@ -55,6 +56,11 @@ class PlasticSortingTest extends TestCase
 
     private int $colorfulId;
 
+    private function colorId(string $name): int
+    {
+        return MaterialColor::query()->where('name', $name)->firstOrFail()->id;
+    }
+
     private function sortingPayload(array $overrides = []): array
     {
         return array_merge([
@@ -66,7 +72,7 @@ class PlasticSortingTest extends TestCase
             'input_kg' => 100,
             'unsorted_remainder_kg' => 20,
             'outputs' => [
-                ['category_id' => $this->colorfulId, 'color' => 'Green', 'qty_kg' => 80],
+                ['category_id' => $this->colorfulId, 'color_id' => $this->colorId('Green'), 'qty_kg' => 80],
             ],
             'post' => true,
         ], $overrides);
@@ -87,7 +93,7 @@ class PlasticSortingTest extends TestCase
             'input_kg' => 100,
             'unsorted_remainder_kg' => 0,
             'outputs' => [
-                ['category_id' => $this->colorfulId, 'color' => 'Green', 'qty_kg' => 50],
+                ['category_id' => $this->colorfulId, 'color_id' => $this->colorId('Green'), 'qty_kg' => 50],
             ],
         ]));
 

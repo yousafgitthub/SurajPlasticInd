@@ -10,7 +10,7 @@ class SortingOutputLine extends Model
     protected $table = 'mis_sorting_output_lines';
 
     protected $fillable = [
-        'sorting_batch_id', 'category_id', 'color', 'qty_kg', 'line_order',
+        'sorting_batch_id', 'category_id', 'color_id', 'color', 'qty_kg', 'line_order',
     ];
 
     protected function casts(): array
@@ -28,5 +28,10 @@ class SortingOutputLine extends Model
     public function batch(): BelongsTo
     {
         return $this->belongsTo(SortingBatch::class, 'sorting_batch_id');
+    }
+
+    public function materialColor(): BelongsTo
+    {
+        return $this->belongsTo(MaterialColor::class, 'color_id');
     }
 }

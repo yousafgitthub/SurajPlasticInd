@@ -10,7 +10,7 @@ class PlasticReceiptLine extends Model
     protected $table = 'mis_plastic_receipt_lines';
 
     protected $fillable = [
-        'receipt_id', 'category_id', 'color', 'qty_kg', 'rate_per_kg',
+        'receipt_id', 'category_id', 'color_id', 'color', 'qty_kg', 'rate_per_kg',
         'amount', 'sorted_state', 'line_order',
     ];
 
@@ -31,5 +31,10 @@ class PlasticReceiptLine extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(MaterialCategory::class, 'category_id');
+    }
+
+    public function materialColor(): BelongsTo
+    {
+        return $this->belongsTo(MaterialColor::class, 'color_id');
     }
 }

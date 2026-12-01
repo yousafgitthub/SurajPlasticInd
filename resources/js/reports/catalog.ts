@@ -24,6 +24,27 @@ export const REPORT_CARDS: ReportCard[] = [
     group: "stock",
   },
   {
+    id: "dana-purchase",
+    title: "Dana Purchase Report",
+    description: "Posted Dana purchases with KG, amount, paid and outstanding balances.",
+    href: "/reports/dana-purchase",
+    group: "stock",
+  },
+  {
+    id: "stock-report",
+    title: "Stock Report",
+    description: "Combined Dana and finished bag availability by product/type.",
+    href: "/reports/stock-report",
+    group: "stock",
+  },
+  {
+    id: "sales",
+    title: "Sales Report",
+    description: "Posted sales invoices with KG, totals, receipts and outstanding balances.",
+    href: "/reports/sales",
+    group: "financial",
+  },
+  {
     id: "dana-production",
     title: "Dana Production Reports",
     description: "Hall/machine/operator production, White/Colorful/Self-Waste, scrap, unaccounted.",

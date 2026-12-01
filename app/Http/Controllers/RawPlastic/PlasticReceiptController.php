@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\RawPlastic;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RawPlastic\StorePlasticReceiptRequest;
+use App\Support\Mis\MisUserMessage;
 use App\Models\Mis\KhataEntry;
-use App\Models\Mis\MaterialCategory;
 use App\Models\Mis\Person;
+use App\Support\Mis\MasterDataCatalog;
 use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\StockLot;
 use App\Models\Mis\StockMovement;
@@ -27,7 +29,7 @@ class PlasticReceiptController extends Controller
             'receipts' => $this->receipts->paginate($filters),
             'filters' => $filters,
             'people' => $this->supplierOptions(),
-            'categories' => $this->categoryOptions(),
+            'categories' => MasterDataCatalog::categoryOptions(),
             'dataSource' => 'mysql',
         ]);
     }
@@ -37,12 +39,12 @@ class PlasticReceiptController extends Controller
         return Inertia::render('raw-material/receiving/new', [
             'receipt' => null,
             'people' => $this->supplierOptions(),
-            'categories' => $this->categoryOptions(),
+            ...$this->formMasterData(),
             'dataSource' => 'mysql',
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StorePlasticReceiptRequest $request): RedirectResponse
     {
         return $this->persist($request, null);
     }
@@ -86,12 +88,12 @@ class PlasticReceiptController extends Controller
         return Inertia::render('raw-material/receiving/id/edit', [
             'receipt' => $this->transformReceipt($receipt),
             'people' => $this->supplierOptions(),
-            'categories' => $this->categoryOptions(),
+            ...$this->formMasterData($receipt),
             'dataSource' => 'mysql',
         ]);
     }
 
-    public function update(Request $request, PlasticReceipt $receipt): RedirectResponse
+    public function update(StorePlasticReceiptRequest $request, PlasticReceipt $receipt): RedirectResponse
     {
         return $this->persist($request, $receipt);
     }
@@ -101,7 +103,7 @@ class PlasticReceiptController extends Controller
         try {
             $this->receipts->post($receipt->id);
         } catch (\Throwable $e) {
-            return back()->withErrors(['receipt' => $e->getMessage()]);
+            return back()->withErrors(['receipt' => MisUserMessage::from($e)]);
         }
 
         return redirect()->route('receipts.show', $receipt)->with('status', 'Receipt posted.');
@@ -112,7 +114,7 @@ class PlasticReceiptController extends Controller
         try {
             $this->receipts->cancel($receipt->id);
         } catch (\Throwable $e) {
-            return back()->withErrors(['receipt' => $e->getMessage()]);
+            return back()->withErrors(['receipt' => MisUserMessage::from($e)]);
         }
 
         return redirect()->route('receipts.show', $receipt)->with('status', 'Receipt cancelled.');
@@ -133,31 +135,17 @@ class PlasticReceiptController extends Controller
         return back()->with('status', 'Person added.')->with('createdPersonId', $person->id);
     }
 
-    private function persist(Request $request, ?PlasticReceipt $receipt): RedirectResponse
+    private function persist(StorePlasticReceiptRequest $request, ?PlasticReceipt $receipt): RedirectResponse
     {
-        $payload = $request->validate([
-            'receipt_date' => ['required', 'date'],
-            'person_id' => ['required', 'integer', 'exists:mis_people,id'],
-            'vehicle_ref' => ['nullable', 'string', 'max:64'],
-            'notes' => ['nullable', 'string'],
-            'paid_amount' => ['nullable', 'numeric', 'min:0'],
-            'lines' => ['required', 'array', 'min:1'],
-            'lines.*.category_id' => ['required', 'integer', 'exists:mis_material_categories,id'],
-            'lines.*.color' => ['required', 'string', 'max:64'],
-            'lines.*.qty_kg' => ['required', 'numeric', 'min:0.001'],
-            'lines.*.rate_per_kg' => ['required', 'numeric', 'min:0'],
-            'post' => ['sometimes', 'boolean'],
-        ]);
+        $payload = $request->validated();
 
         try {
             $saved = $this->receipts->saveDraft($receipt, $payload, (int) $request->user()->id);
             if ($request->boolean('post')) {
                 $saved = $this->receipts->post($saved->id);
             }
-        } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['form' => $e->getMessage()])->withInput();
         } catch (\Throwable $e) {
-            return back()->withErrors(['form' => $e->getMessage()])->withInput();
+            return back()->withErrors(['form' => MisUserMessage::from($e)])->withInput();
         }
 
         return redirect()->route('receipts.show', $saved)->with('status', $request->boolean('post') ? 'Receipt posted.' : 'Draft saved.');
@@ -178,20 +166,21 @@ class PlasticReceiptController extends Controller
     }
 
     /**
-     * @return array<int, array<string, mixed>>
-   */
-    private function categoryOptions(): array
+     * @return array{categories: array<int, array<string, mixed>>, colors: array<int, array<string, mixed>>}
+     */
+    private function formMasterData(?PlasticReceipt $receipt = null): array
     {
-        return MaterialCategory::query()
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name', 'is_unsorted_bucket'])
-            ->map(fn ($c) => [
-                'id' => $c->id,
-                'name' => $c->name,
-                'isUnsortedBucket' => $c->is_unsorted_bucket,
-            ])
-            ->all();
+        $categoryInclude = [];
+        $colorInclude = [];
+        if ($receipt) {
+            $categoryInclude = $receipt->lines->pluck('category_id')->filter()->map(fn ($id) => (int) $id)->all();
+            $colorInclude = $receipt->lines->pluck('color_id')->filter()->map(fn ($id) => (int) $id)->all();
+        }
+
+        return [
+            'categories' => MasterDataCatalog::categoryOptions(true, $categoryInclude),
+            'colors' => MasterDataCatalog::colorOptions(true, $colorInclude),
+        ];
     }
 
     private function transformReceipt(PlasticReceipt $receipt): array
@@ -214,6 +203,7 @@ class PlasticReceiptController extends Controller
                 'id' => $line->id,
                 'categoryId' => $line->category_id,
                 'categoryName' => $line->category?->name,
+                'colorId' => $line->color_id,
                 'color' => $line->color,
                 'qtyKg' => (float) $line->qty_kg,
                 'ratePerKg' => (float) $line->rate_per_kg,
