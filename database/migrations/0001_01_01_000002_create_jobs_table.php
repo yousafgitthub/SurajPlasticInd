@@ -1,5 +1,6 @@
 <?php
 
+use App\Database\ConfigureSharedMysqlSchema;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -34,11 +35,13 @@ return new class extends Migration
             $table->integer('finished_at')->nullable();
         });
 
-        Schema::create('failed_jobs', function (Blueprint $table) {
+        $indexedVarchar = ConfigureSharedMysqlSchema::indexedStringLength();
+
+        Schema::create('failed_jobs', function (Blueprint $table) use ($indexedVarchar) {
             $table->id();
             $table->string('uuid')->unique();
-            $table->string('connection');
-            $table->string('queue');
+            $table->string('connection', $indexedVarchar);
+            $table->string('queue', $indexedVarchar);
             $table->longText('payload');
             $table->longText('exception');
             $table->timestamp('failed_at')->useCurrent();

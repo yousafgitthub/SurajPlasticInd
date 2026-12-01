@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\Schema;
+use App\Database\ConfigureSharedMysqlSchema;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,7 +20,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Shared MySQL/MariaDB (e.g. Namecheap) often limits index length to 767/1000 bytes under utf8mb4.
-        Schema::defaultStringLength(191);
+        ConfigureSharedMysqlSchema::apply();
     }
 }

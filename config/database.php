@@ -21,6 +21,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Schema / index limits (shared MySQL + utf8mb4)
+    |--------------------------------------------------------------------------
+    |
+    | On many shared hosts, InnoDB index keys are capped around 1000 bytes. With
+    | utf8mb4, each character needs up to 4 bytes in an index. Default 191 keeps
+    | single-column keys under the limit; indexed_string_length is for columns in
+    | composite string indexes (see App\Database\ConfigureSharedMysqlSchema).
+    |
+    */
+
+    'schema' => [
+        'default_string_length' => (int) env('DB_STRING_LENGTH', 191),
+        'indexed_string_length' => (int) env('DB_INDEXED_STRING_LENGTH', 100),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Database Connections
     |--------------------------------------------------------------------------
     |
