@@ -47,6 +47,7 @@ final class DashboardService
             'danaToday' => $this->danaProductionForDate($posted, $today),
             'hallsThisMonth' => $this->hallProduction($posted, $monthStart, $monthEnd),
             'activity' => $this->recentActivity($posted),
+            'weekly' => $this->weeklyTrend($posted, $now),
             'period' => [
                 'timezone' => self::TIMEZONE,
                 'today' => $today,
@@ -427,6 +428,72 @@ final class DashboardService
     private function moneyLabel(float $amount): string
     {
         return 'PKR '.number_format($amount, 2, '.', ',');
+    }
+
+    /**
+     * Posted sales vs purchases for the last 7 factory days (Karachi).
+     *
+     * @return list<array{date: string, label: string, sales: float, purchases: float}>
+     */
+    private function weeklyTrend(string $posted, Carbon $now): array
+    {
+        $start = $now->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
+        $from = $start->toDateString();
+        $to = $start->copy()->addDays(6)->toDateString();
+        $days = [];
+
+        for ($offset = 0; $offset < 7; $offset++) {
+            $date = $start->copy()->addDays($offset);
+            $key = $date->toDateString();
+            $days[$key] = [
+                'date' => $key,
+                'label' => $date->format('D'),
+                'sales' => 0.0,
+                'purchases' => 0.0,
+            ];
+        }
+
+        $apply = function (iterable $rows, string $field) use (&$days): void {
+            foreach ($rows as $row) {
+                $key = Carbon::parse((string) $row->d, self::TIMEZONE)->toDateString();
+                if (! isset($days[$key])) {
+                    continue;
+                }
+                $days[$key][$field] = $this->money($days[$key][$field] + (float) $row->amount);
+            }
+        };
+
+        $apply(
+            SalesInvoice::query()
+                ->where('status', $posted)
+                ->whereBetween('invoice_date', [$from, $to])
+                ->groupBy('invoice_date')
+                ->selectRaw('invoice_date as d, COALESCE(SUM(total_amount), 0) as amount')
+                ->get(),
+            'sales',
+        );
+
+        $apply(
+            PlasticReceipt::query()
+                ->where('status', $posted)
+                ->whereBetween('receipt_date', [$from, $to])
+                ->groupBy('receipt_date')
+                ->selectRaw('receipt_date as d, COALESCE(SUM(total_amount), 0) as amount')
+                ->get(),
+            'purchases',
+        );
+
+        $apply(
+            DanaPurchase::query()
+                ->where('status', $posted)
+                ->whereBetween('purchase_date', [$from, $to])
+                ->groupBy('purchase_date')
+                ->selectRaw('purchase_date as d, COALESCE(SUM(total_amount), 0) as amount')
+                ->get(),
+            'purchases',
+        );
+
+        return array_values($days);
     }
 
     private function float(mixed $value): float

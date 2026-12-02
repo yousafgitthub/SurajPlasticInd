@@ -38,13 +38,11 @@ export function Sidebar() {
         collapsed && "lg:w-[var(--sidebar-collapsed)]",
       )}
     >
-      <div className={cx("flex items-center gap-3 px-4 pb-2 pt-4", collapsed && "lg:justify-center lg:px-2")}>
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-emerald text-[13px] font-bold tracking-wide text-white">
-          NS
-        </div>
+      <div className={cx("sidebar-brand flex items-center gap-3", collapsed && "lg:justify-center lg:px-2")}>
+        <div className="sidebar-logo">NS</div>
         <div className={cx("min-w-0", collapsed && "lg:hidden")}>
-          <p className="truncate text-[13px] font-bold tracking-[0.04em] text-white">NEW SURAJ</p>
-          <p className="truncate text-[11px] text-slate-400">Plastic Industry</p>
+          <p className="sidebar-brand-title truncate">NEW SURAJ</p>
+          <p className="sidebar-brand-sub truncate">Plastic Industry · MIS</p>
         </div>
         <Button
           variant="icon"
@@ -56,7 +54,7 @@ export function Sidebar() {
         </Button>
       </div>
 
-      <nav aria-label="Primary" className="sidebar-scroll flex-1 overflow-y-auto pb-4">
+      <nav aria-label="Primary" className="sidebar-scroll flex-1 overflow-y-auto overscroll-contain pb-2">
         {navGroups.map((group, index) => (
           <div key={group.label}>
             <p className={cx("nav-group", index === 0 && "mt-2", collapsed && "lg:hidden")}>{group.label}</p>
@@ -81,7 +79,8 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="border-t border-white/10 py-3">
+      <div className="sidebar-skyline" aria-hidden />
+      <div className="shrink-0 border-t border-white/10 bg-[rgba(0,0,0,0.12)] py-2">
         <Link
           href={settingsItem.href}
           aria-current={pathname === settingsItem.href ? "page" : undefined}

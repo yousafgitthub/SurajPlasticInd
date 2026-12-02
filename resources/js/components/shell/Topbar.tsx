@@ -115,8 +115,8 @@ export function Topbar() {
   };
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-20 border-b border-brand-border bg-white">
-      <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-5">
+    <header ref={headerRef} className="topbar sticky top-0 z-20">
+      <div className="topbar-inner">
         <Button
           variant="icon"
           aria-label={isDesktop ? (collapsed ? "Expand sidebar" : "Collapse sidebar") : mobileOpen ? "Close menu" : "Open menu"}
@@ -184,6 +184,7 @@ export function Topbar() {
               onClick={() => togglePanel("notifications")}
             >
               <Bell className="h-4 w-4" />
+              <span className="topbar-bell-dot" aria-hidden />
             </Button>
             {panel === "notifications" && (
               <div className="popover right-0 w-72">
@@ -284,7 +285,7 @@ function SearchBox({
         value={query}
         autoFocus={autoFocus}
         autoComplete="off"
-        placeholder="Search..."
+        placeholder="Search anything..."
         aria-label="Search pages"
         aria-expanded={open}
         aria-controls={resultsId}

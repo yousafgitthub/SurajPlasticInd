@@ -25,7 +25,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <div className="flex min-h-screen bg-brand-workspace text-brand-text">
+    <div className="flex h-[100dvh] min-h-[100dvh] overflow-hidden bg-brand-workspace text-brand-text">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -38,18 +38,20 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         />
       )}
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="app-shell-main">
         <Topbar />
-        <main id="main" key={pathname} className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
-          {children}
-        </main>
-        <footer className="flex flex-col gap-2 px-4 py-4 text-xs text-brand-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p>New Suraj Plastic Industry • Factory Management System</p>
-          <p className="inline-flex items-center gap-1.5 font-medium text-brand-emerald">
-            <Leaf className="h-3.5 w-3.5" aria-hidden />
-            Recycle • Produce • Grow
-          </p>
-        </footer>
+        <div className="app-shell-scroll">
+          <main id="main" key={pathname} className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6 lg:px-8">
+            {children}
+          </main>
+          <footer className="mx-auto flex w-full max-w-[1400px] flex-col gap-2 px-4 pb-5 text-xs text-brand-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+            <p>New Suraj Plastic Industry • Factory Management System</p>
+            <p className="inline-flex items-center gap-1.5 font-medium text-brand-emerald">
+              <Leaf className="h-3.5 w-3.5" aria-hidden />
+              Recycle • Produce • Grow
+            </p>
+          </footer>
+        </div>
       </div>
     </div>
   );

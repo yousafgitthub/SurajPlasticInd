@@ -1,16 +1,23 @@
 import { Link, usePage } from "@inertiajs/react";
+import type { LucideIcon } from "lucide-react";
 import {
   Banknote,
   Boxes,
+  CircleDollarSign,
   Factory,
+  Layers,
   Package,
   Recycle,
+  Scale,
   ShoppingBag,
   ShoppingCart,
+  TrendingUp,
+  Truck,
+  Users,
   Wallet,
 } from "lucide-react";
 import { formatDateTime, formatKgQty, formatPkr, greetingFor } from "@/lib/format";
-import { Button, EmptyState, SummaryCard } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 
 export type DashboardActivity = {
   id: string;
@@ -53,6 +60,7 @@ export type DashboardPayload = {
   danaToday: unknown;
   hallsThisMonth: unknown[];
   activity: DashboardActivity[];
+  weekly?: { date: string; label: string; sales: number; purchases: number }[];
   period: {
     timezone: string;
     today: string;
@@ -63,13 +71,15 @@ export type DashboardPayload = {
 
 type AuthUser = { name: string };
 
+type KpiAccent = "teal" | "blue" | "amber" | "violet" | "slate" | "rose" | "cyan";
+
 const quickActions = [
-  { label: "Waste purchase", href: "/raw-material/receiving/new", icon: Recycle },
-  { label: "Dana purchase", href: "/dana/purchases/new", icon: ShoppingCart },
-  { label: "Dana production", href: "/dana/production/new", icon: Factory },
-  { label: "Bag production", href: "/bags/production/new", icon: ShoppingBag },
-  { label: "New sale", href: "/sales/invoices/new", icon: Package },
-  { label: "Add expense", href: "/people/expenses", icon: Wallet },
+  { label: "Waste purchase", href: "/raw-material/receiving/new", icon: Recycle, tone: "teal" },
+  { label: "Dana purchase", href: "/dana/purchases/new", icon: ShoppingCart, tone: "blue" },
+  { label: "Dana production", href: "/dana/production/new", icon: Factory, tone: "violet" },
+  { label: "Bag production", href: "/bags/production/new", icon: ShoppingBag, tone: "teal" },
+  { label: "New sale", href: "/sales/invoices/new", icon: Package, tone: "amber" },
+  { label: "Add expense", href: "/people/expenses", icon: Wallet, tone: "teal" },
 ] as const;
 
 function firstName(name: string) {
@@ -82,78 +92,162 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
   const greeting = `${greetingFor(now)}, ${firstName(user?.name ?? "there")}`;
 
   return (
-    <div className="w-full max-w-[1400px]">
-      <header className="mb-6 rounded-card border border-brand-border bg-white p-5 shadow-card">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="page-title text-[26px] sm:text-[28px]" suppressHydrationWarning>
-              {greeting}
-            </h1>
-            <div className="page-accent" />
-            <p className="mt-2 text-sm text-brand-muted">
-              {dashboard.period.today} · Factory overview from posted MySQL records (Karachi time).
-            </p>
+    <div className="dash-page w-full max-w-[1400px]">
+      <header className="dash-welcome" aria-label="Welcome">
+        <div className="dash-welcome-photo" aria-hidden />
+        <div className="dash-welcome-head">
+          <div className="dash-welcome-copy">
+            <span className="dash-welcome-accent" aria-hidden />
+            <div>
+              <h1 className="dash-welcome-title" suppressHydrationWarning>
+                {greeting}{" "}
+                <span aria-hidden>👋</span>
+              </h1>
+              <p className="dash-welcome-meta">
+                {dashboard.period.today} · Factory overview from posted MySQL records (Karachi time).
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {quickActions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <Link
-                  key={action.href}
-                  href={action.href}
-                  className="inline-flex items-center gap-2 rounded-lg border border-brand-border bg-[#f8fafc] px-3 py-2 text-sm font-semibold text-brand-text hover:border-brand-emerald hover:bg-white"
-                >
-                  <Icon className="h-4 w-4 text-brand-emerald" aria-hidden />
-                  {action.label}
-                </Link>
-              );
-            })}
-          </div>
+        </div>
+        <div className="dash-quick-actions">
+          {quickActions.map((action) => {
+            const Icon = action.icon;
+            return (
+              <Link key={action.href} href={action.href} className="dash-quick-action">
+                <span className={`dash-quick-action-icon dash-kpi-icon--${action.tone}`} aria-hidden>
+                  <Icon className="h-4 w-4" strokeWidth={2} />
+                </span>
+                {action.label}
+              </Link>
+            );
+          })}
         </div>
       </header>
 
-      <section className="mb-4" aria-label="Inventory KPIs">
-        <h2 className="section-title mb-3">Inventory</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard label="Available waste stock" value={formatKgQty(dashboard.stock.wasteKg)} hint="Recorded waste lots" />
-          <SummaryCard label="Available Dana stock" value={formatKgQty(dashboard.stock.danaKg)} hint="Manufactured and purchased" />
-          <SummaryCard label="Finished bag stock" value={formatKgQty(dashboard.stock.finishedKg)} hint="All products" />
-          <SummaryCard label="Raw plastic stock" value={formatKgQty(dashboard.stock.rawPlasticKg)} hint="Sorted and unsorted lots" />
+      <section className="dash-section" aria-label="Inventory KPIs">
+        <div className="dash-section-head">
+          <div>
+            <h2 className="dash-section-title">Inventory</h2>
+            <p className="dash-section-sub">Posted stock balances across factory lots</p>
+          </div>
+          <Link href="/reports" className="dash-panel-link">
+            View all
+          </Link>
+        </div>
+        <div className="dash-kpi-grid dash-kpi-grid-4">
+          <DashboardKpi
+            label="Available waste stock"
+            value={formatKgQty(dashboard.stock.wasteKg)}
+            hint="Recorded waste lots"
+            icon={Recycle}
+            accent="teal"
+            wash="mint"
+          />
+          <DashboardKpi
+            label="Available Dana stock"
+            value={formatKgQty(dashboard.stock.danaKg)}
+            hint="Manufactured and purchased"
+            icon={Layers}
+            accent="blue"
+            wash="sky"
+          />
+          <DashboardKpi
+            label="Finished bag stock"
+            value={formatKgQty(dashboard.stock.finishedKg)}
+            hint="All products"
+            icon={ShoppingBag}
+            accent="violet"
+            wash="lilac"
+          />
+          <DashboardKpi
+            label="Raw plastic stock"
+            value={formatKgQty(dashboard.stock.rawPlasticKg)}
+            hint="Sorted and unsorted lots"
+            icon={Boxes}
+            accent="amber"
+            wash="sand"
+          />
         </div>
       </section>
 
-      <section className="mb-4" aria-label="Today's activity">
-        <h2 className="section-title mb-3">Today&apos;s activity</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <SummaryCard label="Waste purchased today" value={formatKgQty(dashboard.today.wastePurchasedKg)} />
-          <SummaryCard label="Dana produced today" value={formatKgQty(dashboard.today.danaProducedKg)} tone="emerald" />
-          <SummaryCard label="Bags produced today" value={formatKgQty(dashboard.today.bagsProducedKg)} tone="blue" />
-          <SummaryCard label="Sales today" value={formatPkr(dashboard.today.salesAmount)} tone="warning" />
+      <section className="dash-section" aria-label="Today's activity">
+        <div className="dash-section-head">
+          <div>
+            <h2 className="dash-section-title">Today&apos;s activity</h2>
+            <p className="dash-section-sub">Posted movements for the current factory day</p>
+          </div>
+          <Link href="/reports" className="dash-panel-link">
+            View details
+          </Link>
+        </div>
+        <div className="dash-kpi-grid dash-kpi-grid-4">
+          <DashboardKpi
+            label="Waste purchased today"
+            value={formatKgQty(dashboard.today.wastePurchasedKg)}
+            icon={Truck}
+            accent="slate"
+          />
+          <DashboardKpi
+            label="Dana produced today"
+            value={formatKgQty(dashboard.today.danaProducedKg)}
+            icon={Factory}
+            accent="teal"
+          />
+          <DashboardKpi
+            label="Bags produced today"
+            value={formatKgQty(dashboard.today.bagsProducedKg)}
+            icon={Package}
+            accent="blue"
+          />
+          <DashboardKpi
+            label="Sales today"
+            value={formatPkr(dashboard.today.salesAmount)}
+            icon={TrendingUp}
+            accent="amber"
+          />
         </div>
       </section>
 
-      <section className="mb-4" aria-label="Financial overview">
-        <h2 className="section-title mb-3">Financial overview</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <SummaryCard
+      <section className="dash-section" aria-label="Financial overview">
+        <div className="dash-section-head">
+          <div>
+            <h2 className="dash-section-title">Financial overview</h2>
+            <p className="dash-section-sub">Posted receivables, payables, and expenses</p>
+          </div>
+        </div>
+        <div className="dash-finance-grid">
+          <div className="dash-kpi-grid dash-kpi-grid-3">
+          <DashboardKpi
             label="Customer outstanding"
             value={formatPkr(dashboard.finance.customerReceivable)}
             hint={`${dashboard.finance.customerCount} customer(s) with balance`}
+            icon={Users}
+            accent="teal"
           />
-          <SummaryCard
+          <DashboardKpi
             label="Supplier outstanding"
             value={formatPkr(dashboard.finance.supplierPayable)}
             hint={`${dashboard.finance.supplierCount} supplier(s) with balance`}
+            icon={CircleDollarSign}
+            accent="amber"
           />
-          <SummaryCard label="Total expenses (posted)" value={formatPkr(dashboard.finance.expenses)} hint="All posted expense documents" />
+          <DashboardKpi
+            label="Total expenses (posted)"
+            value={formatPkr(dashboard.finance.expenses)}
+            hint="All posted expense documents"
+            icon={Scale}
+            accent="rose"
+          />
+          </div>
+          {dashboard.weekly && dashboard.weekly.length > 0 ? <WeeklyChart points={dashboard.weekly} /> : null}
         </div>
       </section>
 
-      <section className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <article className="rounded-card border border-brand-border bg-white p-4 shadow-card sm:p-5">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <article className="dash-panel">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="section-title">Stock overview</h2>
-            <Link href="/bags/finished" className="text-xs font-semibold text-brand-emerald hover:underline">
+            <h2 className="dash-panel-title">Stock overview</h2>
+            <Link href="/bags/finished" className="dash-panel-link">
               Finished stock
             </Link>
           </div>
@@ -176,11 +270,23 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
           )}
         </article>
 
-        <article className="rounded-card border border-brand-border bg-white p-4 shadow-card sm:p-5">
-          <h2 className="section-title mb-3">Production this month</h2>
+        <article className="dash-panel">
+          <h2 className="dash-panel-title mb-3">Production this month</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <SummaryCard label="Dana output" value={formatKgQty(dashboard.production.danaKgThisMonth)} hint={`${dashboard.production.danaBatchesThisMonth} batch(es)`} />
-            <SummaryCard label="Bag output" value={formatKgQty(dashboard.production.bagKgThisMonth)} hint={`${dashboard.production.bagBatchesThisMonth} batch(es)`} tone="emerald" />
+            <DashboardKpi
+              label="Dana output"
+              value={formatKgQty(dashboard.production.danaKgThisMonth)}
+              hint={`${dashboard.production.danaBatchesThisMonth} batch(es)`}
+              icon={Factory}
+              accent="teal"
+            />
+            <DashboardKpi
+              label="Bag output"
+              value={formatKgQty(dashboard.production.bagKgThisMonth)}
+              hint={`${dashboard.production.bagBatchesThisMonth} batch(es)`}
+              icon={ShoppingBag}
+              accent="blue"
+            />
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button href="/dana/production" size="sm" variant="outline">
@@ -197,10 +303,10 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
         </article>
       </section>
 
-      <article className="rounded-card border border-brand-border bg-white p-4 shadow-card sm:p-5">
+      <article className="dash-panel">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="section-title">Recent transactions</h2>
-          <Link href="/reports" className="text-xs font-semibold text-brand-emerald hover:underline">
+          <h2 className="dash-panel-title">Recent transactions</h2>
+          <Link href="/reports" className="dash-panel-link">
             All reports
           </Link>
         </div>
@@ -210,7 +316,7 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
           <ul className="divide-y divide-brand-border">
             {dashboard.activity.map((item) => (
               <li key={item.id}>
-                <Link href={item.href} className="flex items-start justify-between gap-3 py-2.5 hover:bg-[#f8fafc]">
+                <Link href={item.href} className="dash-activity-link">
                   <span>
                     <span className="block text-sm font-semibold text-brand-text">{item.title}</span>
                     <span className="block text-xs text-brand-muted">{item.detail}</span>
@@ -226,14 +332,78 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
   );
 }
 
+function DashboardKpi({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  accent,
+  wash,
+}: {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  icon: LucideIcon;
+  accent: KpiAccent;
+  wash?: "mint" | "sky" | "lilac" | "sand";
+}) {
+  return (
+    <article className={wash ? `dash-kpi dash-kpi--${wash}` : "dash-kpi"}>
+      <div className="dash-kpi-top">
+        <div>
+          <p className="dash-kpi-label">{label}</p>
+          <p className="dash-kpi-value">{value}</p>
+        </div>
+        <span className={`dash-kpi-icon dash-kpi-icon--round dash-kpi-icon--${accent}`} aria-hidden>
+          <Icon className="h-5 w-5" strokeWidth={1.75} />
+        </span>
+      </div>
+      {hint ? <p className="dash-kpi-hint">{hint}</p> : null}
+    </article>
+  );
+}
+
+function WeeklyChart({ points }: { points: { label: string; sales: number; purchases: number }[] }) {
+  const width = 320;
+  const height = 140;
+  const pad = 16;
+  const max = Math.max(1, ...points.flatMap((point) => [point.sales, point.purchases]));
+  const step = points.length > 1 ? (width - pad * 2) / (points.length - 1) : 0;
+  const y = (value: number) => height - pad - (value / max) * (height - pad * 2);
+  const path = (key: "sales" | "purchases") =>
+    points.map((point, index) => `${index === 0 ? "M" : "L"} ${pad + index * step} ${y(point[key])}`).join(" ");
+
+  return (
+    <article className="dash-chart" aria-label="Sales and purchases, last 7 days">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h3 className="dash-panel-title">Overview (Last 7 Days)</h3>
+        <div className="dash-chart-legend">
+          <span>
+            <i className="dash-dot" style={{ background: "#2563EB" }} /> Sales
+          </span>
+          <span>
+            <i className="dash-dot" style={{ background: "#16A36A" }} /> Purchases
+          </span>
+        </div>
+      </div>
+      <svg className="dash-chart-svg" viewBox={`0 0 ${width} ${height}`} role="img">
+        <path d={path("sales")} fill="none" stroke="#2563EB" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d={path("purchases")} fill="none" stroke="#16A36A" strokeWidth="2.5" strokeLinejoin="round" />
+      </svg>
+      <div className="mt-1 flex justify-between text-[11px] text-brand-muted">
+        {points.map((point) => (
+          <span key={point.label}>{point.label}</span>
+        ))}
+      </div>
+    </article>
+  );
+}
+
 function StockChip({ label, kg, href }: { label: string; kg: number; href: string }) {
   return (
-    <Link
-      href={href}
-      className="rounded-lg border border-brand-border bg-[#f8fafc] px-3 py-3 text-center transition hover:border-brand-emerald hover:bg-white"
-    >
-      <p className="text-xs font-medium text-brand-muted">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums text-brand-text">{formatKgQty(kg)}</p>
+    <Link href={href} className="dash-stock-chip">
+      <p className="text-xs font-semibold uppercase tracking-wide text-brand-muted">{label}</p>
+      <p className="mt-1 text-lg font-bold tabular-nums text-brand-navy">{formatKgQty(kg)}</p>
       <Boxes className="mx-auto mt-2 h-4 w-4 text-brand-emerald" aria-hidden />
     </Link>
   );
