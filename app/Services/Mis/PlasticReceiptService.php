@@ -26,7 +26,7 @@ final class PlasticReceiptService
                 'id', 'number', 'receipt_date', 'person_id', 'vehicle_ref',
                 'total_kg', 'total_amount', 'paid_amount', 'outstanding_amount', 'status',
             ])
-            ->with(['person:id,name', 'lines:id,receipt_id,category_id']);
+            ->with(['person:id,name']);
 
         if (! empty($filters['person_id'])) {
             $query->where('person_id', $filters['person_id']);

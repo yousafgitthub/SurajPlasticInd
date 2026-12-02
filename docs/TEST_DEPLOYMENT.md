@@ -412,3 +412,16 @@ php artisan view:clear
 ```
 
 Upload the new `public/build/` after `npm run build`. Do not run `migrate:fresh`, `migrate:refresh`, or `db:wipe`.
+
+### One-command deploy from Windows (SSH port 21098)
+
+When your machine can reach **`shopoqze@198.54.114.248`** on port **21098** with key **`~/.ssh/deploy_gym_ed25519`** (port 22 often times out from local networks):
+
+```powershell
+cd D:\laragon\www\SurajPlasticInd
+.\scripts\deploy-test-ssh.ps1
+```
+
+Skips `npm run build` if assets are already built: `.\scripts\deploy-test-ssh.ps1 -SkipBuild`.
+
+This script only updates **`~/repos/surajplasticind-test`** and **`test.shopledgerapp.com`**. It does not modify production **`shopledgerapp.com`** or **`public_html`**.

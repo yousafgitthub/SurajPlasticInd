@@ -16,7 +16,22 @@ class PersonKhataController extends Controller
         $role = $request->get('role');
         $personId = $request->get('person');
 
-        $peopleQuery = Person::query()->with('roles')->orderBy('name');
+        $balances = KhataEntry::query()
+            ->select('person_id')
+            ->selectRaw(
+                "COALESCE(SUM(CASE
+                    WHEN entry_type IN ('payable','receivable') THEN amount
+                    WHEN entry_type IN ('payment','receipt') THEN -amount
+                    ELSE 0 END), 0) as balance",
+            )
+            ->groupBy('person_id');
+
+        $peopleQuery = Person::query()
+            ->with('roles')
+            ->leftJoinSub($balances, 'khata_balances', 'khata_balances.person_id', '=', 'mis_people.id')
+            ->select('mis_people.*')
+            ->selectRaw('COALESCE(khata_balances.balance, 0) as khata_balance')
+            ->orderBy('mis_people.name');
         if ($role) {
             $peopleQuery->whereHas('roles', fn ($q) => $q->where('role', $role));
         }
@@ -25,22 +40,12 @@ class PersonKhataController extends Controller
             ->paginate(20)
             ->withQueryString()
             ->through(function (Person $person) {
-                $balance = KhataEntry::query()
-                    ->where('person_id', $person->id)
-                    ->selectRaw(
-                        'COALESCE(SUM(CASE
-                            WHEN entry_type IN ("payable","receivable") THEN amount
-                            WHEN entry_type IN ("payment","receipt") THEN -amount
-                            ELSE 0 END), 0) as balance',
-                    )
-                    ->value('balance');
-
                 return [
                     'id' => $person->id,
                     'name' => $person->name,
                     'phone' => $person->phone,
                     'roles' => $person->roles->pluck('role')->all(),
-                    'balance' => (float) $balance,
+                    'balance' => (float) $person->getAttribute('khata_balance'),
                 ];
             });
 

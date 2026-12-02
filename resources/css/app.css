@@ -741,12 +741,6 @@ a {
   border: 2px solid #fff;
 }
 
-@media (min-width: 1280px) {
-  .dash-quick-actions {
-    flex-wrap: nowrap;
-  }
-}
-
 @media (min-width: 640px) {
   .topbar-inner {
     padding: 0 20px;
@@ -776,9 +770,10 @@ a {
   top: 0;
   right: 0;
   bottom: 0;
+  z-index: 1;
   width: min(48%, 520px);
   background: url("/images/dash-factory-banner.jpg") right center / cover no-repeat;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .dash-welcome-photo::after {
@@ -797,6 +792,8 @@ a {
 }
 
 .dash-welcome-head {
+  position: relative;
+  z-index: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -839,12 +836,21 @@ a {
 }
 
 .dash-quick-actions {
+  position: relative;
+  z-index: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid var(--border);
+}
+
+/* Keep quick actions in the left band; photo uses the right 48% (min 901px — same breakpoint as .dash-welcome-photo) */
+@media (min-width: 901px) {
+  .dash-quick-actions {
+    max-width: calc(100% - min(48%, 520px));
+  }
 }
 
 .dash-quick-action {
