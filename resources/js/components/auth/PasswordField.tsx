@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/controls";
 import { cx } from "@/lib/cx";
@@ -10,6 +10,7 @@ export function PasswordField({
   onChange,
   error,
   autoComplete,
+  authStyle,
 }: {
   id: string;
   label: string;
@@ -17,34 +18,49 @@ export function PasswordField({
   onChange: (value: string) => void;
   error?: string;
   autoComplete?: string;
+  authStyle?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
 
+  const labelClass = authStyle ? "auth-label" : "field-label";
+  const wrapClass = authStyle ? "auth-input-wrap auth-input-wrap--password" : "relative mt-1";
+  const inputClass = cx(authStyle && "auth-input", "pr-11", error && "border-brand-danger");
+  const toggleClass = authStyle
+    ? "auth-password-toggle"
+    : "absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-brand-muted hover:bg-brand-workspace hover:text-brand-text";
+  const errorClass = authStyle ? "auth-error" : "mt-1 text-xs text-brand-danger";
+  const fieldClass = authStyle ? "auth-field" : undefined;
+
   return (
-    <div>
-      <label htmlFor={id} className="field-label">
+    <div className={fieldClass}>
+      <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      <div className="relative mt-1">
+      <div className={wrapClass}>
+        {authStyle ? <Lock className="auth-input-icon" aria-hidden strokeWidth={1.75} /> : null}
         <Input
           id={id}
           type={visible ? "text" : "password"}
           value={value}
           autoComplete={autoComplete}
-          className={cx("pr-11", error && "border-brand-danger")}
+          className={inputClass}
           aria-invalid={error ? true : undefined}
           onChange={(event) => onChange(event.target.value)}
         />
         <button
           type="button"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-brand-muted hover:bg-brand-workspace hover:text-brand-text"
+          className={toggleClass}
           aria-label={visible ? "Hide password" : "Show password"}
           onClick={() => setVisible((open) => !open)}
         >
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
-      {error && <p className="mt-1 text-xs text-brand-danger">{error}</p>}
+      {error && (
+        <p className={errorClass} role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

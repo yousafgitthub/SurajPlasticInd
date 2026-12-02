@@ -46,7 +46,9 @@ return new class extends Migration
             $table->longText('exception');
             $table->timestamp('failed_at')->useCurrent();
 
-            $table->index(['connection', 'queue', 'failed_at']);
+            // No multi-column index: utf8mb4 × 2× varchar on Namecheap exceeds 1000-byte key limit.
+            // `sync` queue on staging rarely uses this table; failed_at alone supports pruning.
+            $table->index('failed_at');
         });
     }
 

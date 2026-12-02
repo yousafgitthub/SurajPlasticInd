@@ -6,14 +6,14 @@ Temporary staging environment for GitHub **`master`**. Production (`shopledgerap
 |------|--------|
 | Repository | https://github.com/yousafgitthub/SurajPlasticInd |
 | Branch | `master` |
-| Latest known `master` commit | `376712d74c4d5e6a5ccb3f97e1a2773648efa507` (“all push”, 2026-12-01) |
+| Deployed `master` commit | `441768b` (`update1`, tracking `origin/master`, verified 2026-12-01) |
 | Testing URL | https://test.shopledgerapp.com |
 | Apex / prod IP (confirmed) | `198.54.114.248` |
 | cPanel user / home | `shopoqze` → `/home/shopoqze` |
 | cPanel host | `server64.web-hosting.com` (Jupiter theme) |
 | Hosting PTR | `server64-1.web-hosting.com` |
 | Production apex SSL | Active (AutoSSL on primary domain) |
-| Test DNS (as of audit) | **Does not resolve** — subdomain not created yet |
+| Test DNS | Resolves to `198.54.114.248`. HTTPS is live. |
 
 ---
 
@@ -328,11 +328,15 @@ Production `shopledgerapp.com` paths, DB, and SSL remain untouched.
 |-------|--------|
 | cPanel user | `shopoqze` |
 | Home directory | `/home/shopoqze` |
-| Git clone path (recommended) | `/home/shopoqze/repos/surajplasticind-test` |
-| Document root (Laravel `public`) | `/home/shopoqze/repos/surajplasticind-test/public` |
-| Test DB name | e.g. `shopoqze_suraj_test` |
-| SSL method | cPanel AutoSSL (after subdomain resolves) |
-| Last deployed commit | `376712d` or newer on `master` |
+| Git clone path | `/home/shopoqze/repos/surajplasticind-test` |
+| Document root | `/home/shopoqze/test.shopledgerapp.com` (bootstrap `index.php` loads the repo; do not point this at `/public_html`) |
+| Laravel `public/` | `/home/shopoqze/repos/surajplasticind-test/public` (`public/build` and `public/storage` symlink are in place) |
+| Test DB name | `shopoqze_suraj_test` on `127.0.0.1` (not `shopoqze_shopledger`) |
+| SSL | Certificate CN `test.shopledgerapp.com`, issuer SSL.com, valid through 2027-06-17. HTTP redirects to HTTPS. |
+| Last deployed commit | `441768b` on `master` |
+| PHP | 8.3.37 (CLI and web) |
+| Laravel | 13.44.1 |
+| Migrations | 12 ran, 0 pending |
 
 ---
 
@@ -372,3 +376,39 @@ Cursor **Browser** does not share cookies with your normal Chrome/Edge session. 
 | Vite build | 6.4.6 — output in `public/build/` (upload if server has no npm) |
 | PHP (local) | 8.5.4 |
 | Staging env template | `.env.staging.example` |
+
+The table above is the earlier audit. The live check below replaces it.
+
+## Verified live (2026-12-01)
+
+Checked from the logged-in cPanel Terminal and from outside the server.
+
+| Check | Result |
+|-------|--------|
+| URL | https://test.shopledgerapp.com |
+| Commit | `441768b` on `master` (`origin/master`) |
+| PHP | 8.3.37, extensions include mbstring, openssl, pdo_mysql, tokenizer, xml, ctype, bcmath, fileinfo, curl |
+| Laravel | 13.44.1 |
+| `.env` | `APP_ENV=staging`, `APP_DEBUG=false`, `APP_URL=https://test.shopledgerapp.com`, `SESSION_SECURE_COOKIE=true`, `APP_KEY` set, database `shopoqze_suraj_test` |
+| Migrations | 12 ran, 0 pending. No fresh/wipe/refresh was run. |
+| Document root | `/home/shopoqze/test.shopledgerapp.com` |
+| Assets | `public/build` present; CSS and JS return 200 |
+| Storage | `public/storage` symlink exists; `storage` and `bootstrap/cache` are writable |
+| HTTPS | Cert CN `test.shopledgerapp.com` (SSL.com), through 2027-06-17. HTTP returns 301 to HTTPS. |
+| App | `/` and `/login` redirect to `/setup` because no administrator exists yet. `/setup` renders `Auth/Setup`. `/up` reports the application up. |
+| Production | https://shopledgerapp.com still serves the existing marketing site (unchanged). |
+
+### Update from `master`
+
+The server has no `npm`. Build assets locally, then on the server:
+
+```bash
+cd ~/repos/surajplasticind-test
+git pull origin master
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan config:clear
+php artisan view:clear
+```
+
+Upload the new `public/build/` after `npm run build`. Do not run `migrate:fresh`, `migrate:refresh`, or `db:wipe`.

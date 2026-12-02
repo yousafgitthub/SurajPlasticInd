@@ -33,7 +33,7 @@ return [
 
     'schema' => [
         'default_string_length' => (int) env('DB_STRING_LENGTH', 191),
-        'indexed_string_length' => (int) env('DB_INDEXED_STRING_LENGTH', 100),
+        'indexed_string_length' => (int) env('DB_INDEXED_STRING_LENGTH', 64),
     ],
 
     /*

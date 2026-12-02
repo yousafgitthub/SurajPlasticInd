@@ -22,6 +22,7 @@ export default function Setup() {
 
   return (
     <AuthShell
+      headerIcon="shield"
       title="Initial administrator setup"
       subtitle="No administrator exists yet. Create the first account to activate the factory MIS. Public registration is not enabled."
     >

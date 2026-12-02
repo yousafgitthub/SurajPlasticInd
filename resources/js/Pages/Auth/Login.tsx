@@ -1,9 +1,10 @@
 import type { FormEvent } from "react";
 import { Head, Link, useForm } from "@inertiajs/react";
+import { LogIn, Mail } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { PasswordField } from "@/components/auth/PasswordField";
-import { PrimaryButton } from "@/components/ui/Button";
 import { Input } from "@/components/ui/controls";
+import { cx } from "@/lib/cx";
 
 export default function Login({ canResetPassword, status }: { canResetPassword: boolean; status?: string }) {
   const form = useForm({
@@ -23,57 +24,66 @@ export default function Login({ canResetPassword, status }: { canResetPassword: 
     <AuthShell title="Sign in" subtitle="Use your factory account to open the MIS workspace.">
       <Head title="Sign in" />
       {status && (
-        <p className="mb-4 rounded-lg border border-brand-success/30 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">
+        <p className="auth-status" role="status">
           {status}
         </p>
       )}
-      <form className="space-y-4" onSubmit={submit} noValidate>
-        <div>
-          <label htmlFor="email" className="field-label">
+      <form className="auth-form" onSubmit={submit} noValidate>
+        <div className="auth-field">
+          <label htmlFor="email" className="auth-label">
             Email
           </label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="username"
-            value={form.data.email}
-            className={form.errors.email ? "border-brand-danger" : undefined}
-            aria-invalid={form.errors.email ? true : undefined}
-            onChange={(e) => form.setData("email", e.target.value)}
-          />
+          <div className="auth-input-wrap">
+            <Mail className="auth-input-icon" aria-hidden strokeWidth={1.75} />
+            <Input
+              id="email"
+              type="email"
+              autoComplete="username"
+              placeholder="suraj@email.com"
+              value={form.data.email}
+              className={cx("auth-input", form.errors.email && "border-brand-danger")}
+              aria-invalid={form.errors.email ? true : undefined}
+              onChange={(e) => form.setData("email", e.target.value)}
+            />
+          </div>
           {form.errors.email && (
-            <p className="mt-1 text-xs text-brand-danger" role="alert">
+            <p className="auth-error" role="alert">
               {form.errors.email}
             </p>
           )}
         </div>
+
         <PasswordField
           id="password"
           label="Password"
           value={form.data.password}
           autoComplete="current-password"
           error={form.errors.password}
+          authStyle
           onChange={(value) => form.setData("password", value)}
         />
-        <div className="flex items-center justify-between gap-3">
-          <label className="flex items-center gap-2 text-sm text-brand-text">
+
+        <div className="auth-form-row">
+          <label className="auth-remember">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-brand-border text-brand-emerald focus:ring-brand-emerald"
+              className="auth-checkbox"
               checked={form.data.remember}
               onChange={(e) => form.setData("remember", e.target.checked)}
             />
             Remember me
           </label>
           {canResetPassword && (
-            <Link href="/forgot-password" className="text-sm font-medium text-brand-emerald hover:underline">
+            <Link href="/forgot-password" className="auth-forgot-link">
               Forgot password?
             </Link>
           )}
         </div>
-        <PrimaryButton type="submit" className="w-full justify-center" disabled={form.processing}>
-          {form.processing ? "Signing in…" : "Sign in"}
-        </PrimaryButton>
+
+        <button type="submit" className="auth-sign-in-btn" disabled={form.processing}>
+          <LogIn className="auth-sign-in-icon" aria-hidden strokeWidth={2.25} />
+          <span>{form.processing ? "Signing in…" : "Sign in"}</span>
+        </button>
       </form>
     </AuthShell>
   );
