@@ -8,7 +8,7 @@ class MaterialColor extends Model
 {
     protected $table = 'mis_material_colors';
 
-    protected $fillable = ['legacy_id', 'name', 'is_active'];
+    protected $fillable = ['legacy_id', 'name', 'color_code', 'description', 'is_active'];
 
     protected function casts(): array
     {

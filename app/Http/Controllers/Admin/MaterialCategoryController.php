@@ -17,10 +17,11 @@ class MaterialCategoryController extends Controller
     {
         $categories = MaterialCategory::query()
             ->orderBy('name')
-            ->get(['id', 'name', 'is_unsorted_bucket', 'is_active', 'created_at'])
+            ->get(['id', 'name', 'description', 'is_unsorted_bucket', 'is_active', 'created_at'])
             ->map(fn (MaterialCategory $category) => [
                 'id' => $category->id,
                 'name' => $category->name,
+                'description' => $category->description,
                 'is_unsorted_bucket' => $category->is_unsorted_bucket,
                 'is_active' => $category->is_active,
                 'in_use' => MasterDataCatalog::categoryInUse($category->id),
@@ -40,6 +41,7 @@ class MaterialCategoryController extends Controller
     {
         MaterialCategory::query()->create([
             'name' => $request->string('name')->toString(),
+            'description' => $request->string('description')->toString() ?: null,
             'is_unsorted_bucket' => $request->boolean('is_unsorted_bucket'),
             'is_active' => $request->boolean('is_active', true),
         ]);
@@ -53,6 +55,7 @@ class MaterialCategoryController extends Controller
             'category' => [
                 'id' => $category->id,
                 'name' => $category->name,
+                'description' => $category->description,
                 'is_unsorted_bucket' => $category->is_unsorted_bucket,
                 'is_active' => $category->is_active,
                 'in_use' => MasterDataCatalog::categoryInUse($category->id),
@@ -63,6 +66,7 @@ class MaterialCategoryController extends Controller
     public function update(UpdateMaterialCategoryRequest $request, MaterialCategory $category): RedirectResponse
     {
         $category->name = $request->string('name')->toString();
+        $category->description = $request->string('description')->toString() ?: null;
         $category->is_unsorted_bucket = $request->boolean('is_unsorted_bucket');
         $category->is_active = $request->boolean('is_active', true);
         $category->save();

@@ -1,4 +1,15 @@
 import { useMemo, useState } from "react";
+import { MasterDataEmptyHint } from "@/components/admin/MasterDataEmptyHint";
+import {
+  ErpLineTableWrap,
+  ErpLineThead,
+  ErpLineTh,
+  ErpLineTbody,
+  ErpLineTr,
+  ErpLineTd,
+} from "@/components/patterns/ErpLineTable";
+import { QuickAddCategoryModal } from "@/components/masters/QuickAddCategoryModal";
+import { QuickAddColorModal } from "@/components/masters/QuickAddColorModal";
 import { friendlyErrorSummary, lineFieldError, toPositiveIntOrNull } from "@/lib/formErrors";
 import { masterSelectOptions } from "./lineHelpers";
 import { router, useForm } from "@inertiajs/react";
@@ -99,6 +110,8 @@ function SortingFormMysql({
   const categoryOptions = useMemo(() => masterSelectOptions(sortedCategories), [sortedCategories]);
   const colorOptions = useMemo(() => masterSelectOptions(colors), [colors]);
   const [confirmPost, setConfirmPost] = useState(false);
+  const [categoryModalIndex, setCategoryModalIndex] = useState<number | null>(null);
+  const [colorModalIndex, setColorModalIndex] = useState<number | null>(null);
   const defaultColorId = colors[0]?.id ?? null;
 
   const form = useForm({
@@ -160,16 +173,43 @@ function SortingFormMysql({
 
   if (!colors.length || !sortedCategories.length) {
     return (
-      <div className="rounded-card border border-brand-border bg-white p-6 text-sm text-brand-muted">
-        No active material categories or colors. Add master data under Administration before sorting plastic.
+      <div className="rounded-card border border-brand-border bg-white p-6">
+        {!sortedCategories.length ? <MasterDataEmptyHint kind="categories" /> : null}
+        {!colors.length ? <MasterDataEmptyHint kind="colors" /> : null}
       </div>
     );
   }
 
   return (
-    <>
-      <FormSection title="New sorting batch" className="rounded-card border border-brand-border bg-white p-6">
-        <div className="grid gap-4 sm:grid-cols-2">
+  <>
+      <QuickAddCategoryModal
+        open={categoryModalIndex !== null}
+        onClose={() => setCategoryModalIndex(null)}
+        onCreated={(id) => {
+          const index = categoryModalIndex;
+          setCategoryModalIndex(null);
+          if (index === null) return;
+          const next = [...form.data.outputs];
+          next[index] = { ...next[index], category_id: id };
+          setOutputs(next);
+          toast.push({ tone: "success", title: "Category added" });
+        }}
+      />
+      <QuickAddColorModal
+        open={colorModalIndex !== null}
+        onClose={() => setColorModalIndex(null)}
+        onCreated={(id) => {
+          const index = colorModalIndex;
+          setColorModalIndex(null);
+          if (index === null) return;
+          const next = [...form.data.outputs];
+          next[index] = { ...next[index], color_id: id };
+          setOutputs(next);
+          toast.push({ tone: "success", title: "Color added" });
+        }}
+      />
+      <FormSection layout="stack" title="New sorting batch" className="rounded-card border border-brand-border bg-white p-6">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Date" htmlFor="sort-date">
             <Input id="sort-date" type="date" value={form.data.batch_date} onChange={(e) => form.setData("batch_date", e.target.value)} />
           </Field>
@@ -206,83 +246,131 @@ function SortingFormMysql({
           <Textarea id="sort-notes" rows={2} value={form.data.notes} onChange={(e) => form.setData("notes", e.target.value)} />
         </Field>
 
-        <div className="mt-6 flex items-center justify-between">
-          <p className="text-sm font-semibold">Classified outputs</p>
-          <SecondaryButton
-            type="button"
-            size="sm"
-            onClick={() =>
-              setOutputs([
-                ...form.data.outputs,
-                { category_id: sortedCategories[0]?.id ?? 0, color_id: defaultColorId, qty_kg: 0 },
-              ])
-            }
-          >
-            <Plus className="h-4 w-4" /> Add line
-          </SecondaryButton>
-        </div>
-        {form.data.outputs.map((line, index) => {
-          const fieldErrors = form.errors as Record<string, string | undefined>;
-          const showColor = Number(line.qty_kg) > 0;
-
-          return (
-          <div key={index} className="mt-3 grid gap-3 rounded-card border border-brand-border p-3 sm:grid-cols-4">
-            <Field
-              label="Category"
-              htmlFor={`out-cat-${index}`}
-              required={showColor}
-              error={lineFieldError(fieldErrors, "outputs", index, "category_id")}
+        <div className="mt-2">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="section-title text-base">Classified outputs</p>
+            <SecondaryButton
+              type="button"
+              size="sm"
+              onClick={() =>
+                setOutputs([
+                  ...form.data.outputs,
+                  { category_id: sortedCategories[0]?.id ?? 0, color_id: defaultColorId, qty_kg: 0 },
+                ])
+              }
             >
-              <SearchableSelect
-                id={`out-cat-${index}`}
-                value={String(line.category_id)}
-                options={categoryOptions}
-                onChange={(value) => {
-                  const next = [...form.data.outputs];
-                  next[index] = { ...line, category_id: Number(value) };
-                  setOutputs(next);
-                }}
-              />
-            </Field>
-            <Field
-              label="Color"
-              htmlFor={`out-color-${index}`}
-              required={showColor}
-              error={lineFieldError(fieldErrors, "outputs", index, "color_id")}
-            >
-              <SearchableSelect
-                id={`out-color-${index}`}
-                value={line.color_id ? String(line.color_id) : ""}
-                options={colorOptions}
-                onChange={(value) => {
-                  const next = [...form.data.outputs];
-                  next[index] = { ...line, color_id: Number(value) };
-                  setOutputs(next);
-                }}
-              />
-            </Field>
-            <Field label="KG" htmlFor={`out-qty-${index}`}>
-              <Input
-                id={`out-qty-${index}`}
-                type="number"
-                step="0.001"
-                min={0}
-                value={line.qty_kg || ""}
-                onChange={(e) => {
-                  const next = [...form.data.outputs];
-                  next[index] = { ...line, qty_kg: Number(e.target.value) };
-                  setOutputs(next);
-                }}
-              />
-            </Field>
-            {form.data.outputs.length > 1 ? (
-              <OutlineButton type="button" className="self-end" onClick={() => setOutputs(form.data.outputs.filter((_, i) => i !== index))}>
-                <Trash2 className="h-4 w-4" />
-              </OutlineButton>
-            ) : null}
+              <Plus className="h-4 w-4" /> Add line
+            </SecondaryButton>
           </div>
-        );
-        })}
+          <ErpLineTableWrap minWidth="44rem">
+            <ErpLineThead>
+              <tr>
+                <ErpLineTh>Category</ErpLineTh>
+                <ErpLineTh>Color</ErpLineTh>
+                <ErpLineTh>KG</ErpLineTh>
+                <ErpLineTh align="center">Actions</ErpLineTh>
+              </tr>
+            </ErpLineThead>
+            <ErpLineTbody>
+              {form.data.outputs.map((line, index) => {
+                const fieldErrors = form.errors as Record<string, string | undefined>;
+                const showColor = Number(line.qty_kg) > 0;
+                const categoryError = lineFieldError(fieldErrors, "outputs", index, "category_id");
+                const colorError = lineFieldError(fieldErrors, "outputs", index, "color_id");
+
+                return (
+                  <ErpLineTr key={index}>
+                    <ErpLineTd label={`Output ${index + 1} · Category`}>
+                      <div className="flex gap-2">
+                        <SearchableSelect
+                          id={`out-cat-${index}`}
+                          className="min-w-[10rem] flex-1 md:min-w-0"
+                          truncateSelection={false}
+                          value={String(line.category_id)}
+                          options={categoryOptions}
+                          emptyTitle="No categories"
+                          emptyDescription="Use + beside this field or Administration."
+                          aria-invalid={Boolean(categoryError)}
+                          onChange={(value) => {
+                            const next = [...form.data.outputs];
+                            next[index] = { ...line, category_id: Number(value) };
+                            setOutputs(next);
+                          }}
+                        />
+                        <OutlineButton
+                          type="button"
+                          className="shrink-0"
+                          title="Add Category"
+                          aria-label="Add Category"
+                          onClick={() => setCategoryModalIndex(index)}
+                        >
+                          <Plus className="h-4 w-4" aria-hidden />
+                        </OutlineButton>
+                      </div>
+                      {categoryError ? <p className="mt-1 text-xs text-brand-danger">{categoryError}</p> : null}
+                    </ErpLineTd>
+                    <ErpLineTd label="Color">
+                      <div className="flex gap-2">
+                        <SearchableSelect
+                          id={`out-color-${index}`}
+                          className="min-w-[10rem] flex-1 md:min-w-0"
+                          truncateSelection={false}
+                          value={line.color_id ? String(line.color_id) : ""}
+                          options={colorOptions}
+                          emptyTitle="No colors"
+                          emptyDescription="Use + beside this field or Administration."
+                          aria-invalid={Boolean(colorError)}
+                          onChange={(value) => {
+                            const next = [...form.data.outputs];
+                            next[index] = { ...line, color_id: Number(value) };
+                            setOutputs(next);
+                          }}
+                        />
+                        <OutlineButton
+                          type="button"
+                          className="shrink-0"
+                          title="Add Color"
+                          aria-label="Add Color"
+                          onClick={() => setColorModalIndex(index)}
+                        >
+                          <Plus className="h-4 w-4" aria-hidden />
+                        </OutlineButton>
+                      </div>
+                      {colorError ? <p className="mt-1 text-xs text-brand-danger">{colorError}</p> : null}
+                    </ErpLineTd>
+                    <ErpLineTd label="KG">
+                      <Input
+                        id={`out-qty-${index}`}
+                        type="number"
+                        step="0.001"
+                        min={0}
+                        className="w-full md:max-w-[7.5rem]"
+                        value={line.qty_kg || ""}
+                        onChange={(e) => {
+                          const next = [...form.data.outputs];
+                          next[index] = { ...line, qty_kg: Number(e.target.value) };
+                          setOutputs(next);
+                        }}
+                      />
+                    </ErpLineTd>
+                    <ErpLineTd label="Actions" align="center">
+                      <OutlineButton
+                        type="button"
+                        size="sm"
+                        className="w-full md:w-auto"
+                        disabled={form.data.outputs.length === 1}
+                        aria-label={`Remove output ${index + 1}`}
+                        onClick={() => setOutputs(form.data.outputs.filter((_, i) => i !== index))}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </OutlineButton>
+                    </ErpLineTd>
+                  </ErpLineTr>
+                );
+              })}
+            </ErpLineTbody>
+          </ErpLineTableWrap>
+        </div>
 
         <p className="mt-4 text-sm text-brand-muted">
           Classified {formatKg(classified)} + remainder {formatKg(remainder)} = {formatKg(classified + remainder)} KG · Input {formatKg(input)} KG · Gap {formatKg(gap)} KG

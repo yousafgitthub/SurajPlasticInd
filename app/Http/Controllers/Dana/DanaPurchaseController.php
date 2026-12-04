@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dana;
 
 use App\Http\Controllers\Controller;
+use App\Support\Mis\MasterDataCatalog;
 use App\Support\Mis\MisUserMessage;
 use App\Http\Requests\Dana\StoreDanaPurchaseRequest;
 use App\Models\Mis\DanaCategory;
@@ -38,6 +39,7 @@ class DanaPurchaseController extends Controller
             'purchase' => null,
             'people' => $this->supplierOptions(),
             'categories' => $this->categoryOptions(),
+            'colors' => MasterDataCatalog::colorOptions(),
         ]);
     }
 
@@ -81,6 +83,7 @@ class DanaPurchaseController extends Controller
             'purchase' => $this->purchases->transform($purchase),
             'people' => $this->supplierOptions(),
             'categories' => $this->categoryOptions(),
+            'colors' => MasterDataCatalog::colorOptions(),
         ]);
     }
 

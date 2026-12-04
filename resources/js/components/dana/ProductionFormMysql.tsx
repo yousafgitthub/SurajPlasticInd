@@ -7,6 +7,7 @@ import {
   Field,
   FormField,
   FormSection,
+  Input,
   OutlineButton,
   PrimaryButton,
   SecondaryButton,
@@ -16,11 +17,22 @@ import {
 } from "@/components/ui";
 import { formatKg } from "@/lib/format";
 import { todayIsoDate } from "@/rawPlastic/utils";
+import { QuickAddColorModal } from "@/components/masters/QuickAddColorModal";
+import { QuickAddDanaCategoryModal } from "@/components/masters/QuickAddDanaCategoryModal";
+import {
+  ErpLineTableWrap,
+  ErpLineThead,
+  ErpLineTh,
+  ErpLineTbody,
+  ErpLineTr,
+  ErpLineTd,
+} from "@/components/patterns/ErpLineTable";
 import type {
   DanaBatchDetail,
   DanaCategoryOption,
   DanaHallOption,
   DanaMachineOption,
+  DanaMaterialColorOption,
   DanaRawLotOption,
 } from "./danaProductionTypes";
 
@@ -30,12 +42,15 @@ type InputLine = { key: LineKey; raw_lot_id: number | ""; qty_kg: number };
 type OutputLine = { key: LineKey; category_id: number | ""; color: string; qty_kg: number };
 type WasteLine = { key: LineKey; category_id: number | ""; qty_kg: number; note: string };
 
+type DanaCategoryModalTarget = { lineKey: string; purpose: "good" | "scrap" };
+
 type Props = {
   batch: DanaBatchDetail | null;
   rawLots: DanaRawLotOption[];
   halls: DanaHallOption[];
   machines: DanaMachineOption[];
   categories: DanaCategoryOption[];
+  colors: DanaMaterialColorOption[];
 };
 
 function newKey() {
@@ -50,7 +65,12 @@ function scrapCategories(categories: DanaCategoryOption[]) {
   return categories.filter((entry) => entry.kind === "scrap");
 }
 
-export function ProductionFormMysql({ batch, rawLots, halls, machines, categories }: Props) {
+function colorSelectValue(colorName: string, colors: DanaMaterialColorOption[]) {
+  const match = colors.find((entry) => entry.name === colorName);
+  return match ? String(match.id) : "";
+}
+
+export function ProductionFormMysql({ batch, rawLots, halls, machines, categories, colors }: Props) {
   const toast = useToast();
   const locked = batch?.status === "posted" || batch?.status === "cancelled";
   const goods = goodCategories(categories);
@@ -82,6 +102,8 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
       : [{ key: newKey(), category_id: scraps[0]?.id ?? "", qty_kg: 0, note: "" }],
   );
   const [confirmPost, setConfirmPost] = useState(false);
+  const [danaCategoryModal, setDanaCategoryModal] = useState<DanaCategoryModalTarget | null>(null);
+  const [colorModalLineKey, setColorModalLineKey] = useState<string | null>(null);
 
   const form = useForm({
     batch_date: batch?.date ?? todayIsoDate(),
@@ -231,6 +253,7 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
         </FormSection>
 
         <FormSection
+          layout="stack"
           title="Raw plastic inputs"
           description="Consumes available raw plastic lots when the batch is posted."
           actions={
@@ -242,73 +265,83 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
             )
           }
         >
-          <div className="sm:col-span-2 space-y-3">
+          <>
             {rawLots.length === 0 ? (
               <p className="rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-3 py-2 text-sm text-[#9a3412]">
                 No raw plastic stock available. Post a receipt first.
               </p>
             ) : null}
-            {inputs.map((line, index) => (
-              <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
-                <div className="md:col-span-8">
-                  <Field label={`Input ${index + 1}`} htmlFor={`in-lot-${line.key}`} required>
-                    <Select
-                      id={`in-lot-${line.key}`}
-                      value={line.raw_lot_id}
-                      disabled={locked}
-                      onChange={(event) =>
-                        setInputs((current) =>
-                          current.map((entry) =>
-                            entry.key === line.key ? { ...entry, raw_lot_id: event.target.value ? Number(event.target.value) : "" } : entry,
-                          ),
-                        )
-                      }
-                    >
-                      <option value="">Select raw lot</option>
-                      {rawLots.map((lot) => (
-                        <option key={lot.id} value={lot.id}>
-                          {lot.categoryName} / {lot.color} · {lot.sortedState ?? "unsorted"} · {formatKg(lot.availableKg)} KG
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                </div>
-                <div className="md:col-span-3">
-                  <FormField
-                    id={`in-qty-${line.key}`}
-                    label="Consumed KG"
-                    type="number"
-                    min="0"
-                    step="0.001"
-                    required
-                    disabled={locked}
-                    value={line.qty_kg || ""}
-                    onChange={(event) =>
-                      setInputs((current) =>
-                        current.map((entry) =>
-                          entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="flex items-end md:col-span-1">
-                  <OutlineButton
-                    type="button"
-                    className="w-full"
-                    disabled={locked || inputs.length === 1}
-                    aria-label={`Remove input ${index + 1}`}
-                    onClick={() => setInputs((current) => current.filter((entry) => entry.key !== line.key))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </OutlineButton>
-                </div>
-              </div>
-            ))}
-          </div>
+            <ErpLineTableWrap minWidth="40rem">
+              <ErpLineThead>
+                <tr>
+                  <ErpLineTh>Raw lot</ErpLineTh>
+                  <ErpLineTh>Consumed KG</ErpLineTh>
+                  <ErpLineTh align="center">Actions</ErpLineTh>
+                </tr>
+              </ErpLineThead>
+              <ErpLineTbody>
+                {inputs.map((line, index) => (
+                  <ErpLineTr key={line.key}>
+                    <ErpLineTd label={`Input ${index + 1} · Raw lot`}>
+                      <Select
+                        id={`in-lot-${line.key}`}
+                        className="w-full"
+                        value={line.raw_lot_id}
+                        disabled={locked}
+                        onChange={(event) =>
+                          setInputs((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key ? { ...entry, raw_lot_id: event.target.value ? Number(event.target.value) : "" } : entry,
+                            ),
+                          )
+                        }
+                      >
+                        <option value="">Select raw lot</option>
+                        {rawLots.map((lot) => (
+                          <option key={lot.id} value={lot.id}>
+                            {lot.categoryName} / {lot.color} · {lot.sortedState ?? "unsorted"} · {formatKg(lot.availableKg)} KG
+                          </option>
+                        ))}
+                      </Select>
+                    </ErpLineTd>
+                    <ErpLineTd label="Consumed KG">
+                      <Input
+                        id={`in-qty-${line.key}`}
+                        type="number"
+                        min={0}
+                        step="0.001"
+                        className="w-full md:max-w-[8rem]"
+                        disabled={locked}
+                        value={line.qty_kg || ""}
+                        onChange={(event) =>
+                          setInputs((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
+                            ),
+                          )
+                        }
+                      />
+                    </ErpLineTd>
+                    <ErpLineTd label="Actions" align="center">
+                      <OutlineButton
+                        type="button"
+                        size="sm"
+                        disabled={locked || inputs.length === 1}
+                        aria-label={`Remove input ${index + 1}`}
+                        onClick={() => setInputs((current) => current.filter((entry) => entry.key !== line.key))}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </OutlineButton>
+                    </ErpLineTd>
+                  </ErpLineTr>
+                ))}
+              </ErpLineTbody>
+            </ErpLineTableWrap>
+          </>
         </FormSection>
 
         <FormSection
+          layout="stack"
           title="Good Dana outputs"
           description="Washing Dana and Self-Waste Dana. Scrap does not belong here."
           actions={
@@ -329,87 +362,131 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
             )
           }
         >
-          <div className="sm:col-span-2 space-y-3">
-            {outputs.map((line, index) => (
-              <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
-                <div className="md:col-span-4">
-                  <Field label={`Output ${index + 1}`} htmlFor={`out-cat-${line.key}`} required>
-                    <Select
-                      id={`out-cat-${line.key}`}
-                      value={line.category_id}
+          <ErpLineTableWrap minWidth="48rem">
+            <ErpLineThead>
+              <tr>
+                <ErpLineTh>Data type</ErpLineTh>
+                <ErpLineTh>Color</ErpLineTh>
+                <ErpLineTh>KG</ErpLineTh>
+                <ErpLineTh align="center">Actions</ErpLineTh>
+              </tr>
+            </ErpLineThead>
+            <ErpLineTbody>
+              {outputs.map((line, index) => (
+                <ErpLineTr key={line.key}>
+                  <ErpLineTd label={`Output ${index + 1} · Data type`}>
+                    <div className="flex gap-2">
+                      <Select
+                        id={`out-cat-${line.key}`}
+                        className="min-w-0 flex-1"
+                        value={line.category_id}
+                        disabled={locked}
+                        onChange={(event) => {
+                          const category = categories.find((entry) => String(entry.id) === event.target.value);
+                          setOutputs((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key
+                                ? {
+                                    ...entry,
+                                    category_id: event.target.value ? Number(event.target.value) : "",
+                                    color: category?.defaultColor ?? entry.color,
+                                  }
+                                : entry,
+                            ),
+                          );
+                        }}
+                      >
+                        <option value="">Select data type</option>
+                        {goods.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <OutlineButton
+                        type="button"
+                        className="shrink-0"
+                        disabled={locked}
+                        title="Add Data Type"
+                        aria-label="Add Data Type"
+                        onClick={() => setDanaCategoryModal({ lineKey: line.key, purpose: "good" })}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden />
+                      </OutlineButton>
+                    </div>
+                  </ErpLineTd>
+                  <ErpLineTd label="Color">
+                    <div className="flex gap-2">
+                      <Select
+                        id={`out-color-${line.key}`}
+                        className="min-w-0 flex-1"
+                        value={colorSelectValue(line.color, colors)}
+                        disabled={locked}
+                        onChange={(event) => {
+                          const color = colors.find((entry) => String(entry.id) === event.target.value);
+                          setOutputs((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key ? { ...entry, color: color?.name ?? "" } : entry,
+                            ),
+                          );
+                        }}
+                      >
+                        <option value="">Select color</option>
+                        {colors.map((color) => (
+                          <option key={color.id} value={color.id}>
+                            {color.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <OutlineButton
+                        type="button"
+                        className="shrink-0"
+                        disabled={locked}
+                        title="Add Color"
+                        aria-label="Add Color"
+                        onClick={() => setColorModalLineKey(line.key)}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden />
+                      </OutlineButton>
+                    </div>
+                  </ErpLineTd>
+                  <ErpLineTd label="KG">
+                    <Input
+                      id={`out-qty-${line.key}`}
+                      type="number"
+                      min={0}
+                      step="0.001"
+                      className="w-full md:max-w-[8rem]"
                       disabled={locked}
-                      onChange={(event) => {
-                        const category = categories.find((entry) => String(entry.id) === event.target.value);
+                      value={line.qty_kg || ""}
+                      onChange={(event) =>
                         setOutputs((current) =>
                           current.map((entry) =>
-                            entry.key === line.key
-                              ? {
-                                  ...entry,
-                                  category_id: event.target.value ? Number(event.target.value) : "",
-                                  color: category?.defaultColor ?? entry.color,
-                                }
-                              : entry,
+                            entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
                           ),
-                        );
-                      }}
+                        )
+                      }
+                    />
+                  </ErpLineTd>
+                  <ErpLineTd label="Actions" align="center">
+                    <OutlineButton
+                      type="button"
+                      size="sm"
+                      disabled={locked || outputs.length === 1}
+                      aria-label={`Remove output ${index + 1}`}
+                      onClick={() => setOutputs((current) => current.filter((entry) => entry.key !== line.key))}
                     >
-                      <option value="">Select Dana type</option>
-                      {goods.map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                </div>
-                <div className="md:col-span-4">
-                  <FormField
-                    id={`out-color-${line.key}`}
-                    label="Color"
-                    disabled={locked}
-                    value={line.color}
-                    onChange={(event) =>
-                      setOutputs((current) =>
-                        current.map((entry) => (entry.key === line.key ? { ...entry, color: event.target.value } : entry)),
-                      )
-                    }
-                  />
-                </div>
-                <div className="md:col-span-3">
-                  <FormField
-                    id={`out-qty-${line.key}`}
-                    label="KG"
-                    type="number"
-                    min="0"
-                    step="0.001"
-                    disabled={locked}
-                    value={line.qty_kg || ""}
-                    onChange={(event) =>
-                      setOutputs((current) =>
-                        current.map((entry) =>
-                          entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="flex items-end md:col-span-1">
-                  <OutlineButton
-                    type="button"
-                    className="w-full"
-                    disabled={locked || outputs.length === 1}
-                    aria-label={`Remove output ${index + 1}`}
-                    onClick={() => setOutputs((current) => current.filter((entry) => entry.key !== line.key))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </OutlineButton>
-                </div>
-              </div>
-            ))}
-          </div>
+                      <Trash2 className="h-4 w-4" />
+                    </OutlineButton>
+                  </ErpLineTd>
+                </ErpLineTr>
+              ))}
+            </ErpLineTbody>
+          </ErpLineTableWrap>
         </FormSection>
 
         <FormSection
+          layout="stack"
           title="Scrap / waste"
           description="Scrap is recorded on the batch only. It is not Dana inventory and not unaccounted KG."
           actions={
@@ -427,79 +504,99 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
             )
           }
         >
-          <div className="sm:col-span-2 space-y-3">
-            {wastes.map((line, index) => (
-              <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
-                <div className="md:col-span-4">
-                  <Field label={`Scrap ${index + 1}`} htmlFor={`w-cat-${line.key}`}>
-                    <Select
-                      id={`w-cat-${line.key}`}
-                      value={line.category_id}
+          <ErpLineTableWrap minWidth="48rem">
+            <ErpLineThead>
+              <tr>
+                <ErpLineTh>Scrap / waste type</ErpLineTh>
+                <ErpLineTh>KG</ErpLineTh>
+                <ErpLineTh>Note</ErpLineTh>
+                <ErpLineTh align="center">Actions</ErpLineTh>
+              </tr>
+            </ErpLineThead>
+            <ErpLineTbody>
+              {wastes.map((line, index) => (
+                <ErpLineTr key={line.key}>
+                  <ErpLineTd label={`Scrap ${index + 1} · Type`}>
+                    <div className="flex gap-2">
+                      <Select
+                        id={`w-cat-${line.key}`}
+                        className="min-w-0 flex-1"
+                        value={line.category_id}
+                        disabled={locked}
+                        onChange={(event) =>
+                          setWastes((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key
+                                ? { ...entry, category_id: event.target.value ? Number(event.target.value) : "" }
+                                : entry,
+                            ),
+                          )
+                        }
+                      >
+                        <option value="">Select scrap type</option>
+                        {scraps.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <OutlineButton
+                        type="button"
+                        className="shrink-0"
+                        disabled={locked}
+                        title="Add Scrap Type"
+                        aria-label="Add Scrap Type"
+                        onClick={() => setDanaCategoryModal({ lineKey: line.key, purpose: "scrap" })}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden />
+                      </OutlineButton>
+                    </div>
+                  </ErpLineTd>
+                  <ErpLineTd label="KG">
+                    <Input
+                      id={`w-qty-${line.key}`}
+                      type="number"
+                      min={0}
+                      step="0.001"
+                      className="w-full md:max-w-[8rem]"
                       disabled={locked}
+                      value={line.qty_kg || ""}
                       onChange={(event) =>
                         setWastes((current) =>
                           current.map((entry) =>
-                            entry.key === line.key
-                              ? { ...entry, category_id: event.target.value ? Number(event.target.value) : "" }
-                              : entry,
+                            entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
                           ),
                         )
                       }
+                    />
+                  </ErpLineTd>
+                  <ErpLineTd label="Note">
+                    <Input
+                      id={`w-note-${line.key}`}
+                      disabled={locked}
+                      value={line.note}
+                      onChange={(event) =>
+                        setWastes((current) =>
+                          current.map((entry) => (entry.key === line.key ? { ...entry, note: event.target.value } : entry)),
+                        )
+                      }
+                    />
+                  </ErpLineTd>
+                  <ErpLineTd label="Actions" align="center">
+                    <OutlineButton
+                      type="button"
+                      size="sm"
+                      disabled={locked}
+                      aria-label={`Remove scrap ${index + 1}`}
+                      onClick={() => setWastes((current) => current.filter((entry) => entry.key !== line.key))}
                     >
-                      <option value="">Select scrap type</option>
-                      {scraps.map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                </div>
-                <div className="md:col-span-3">
-                  <FormField
-                    id={`w-qty-${line.key}`}
-                    label="KG"
-                    type="number"
-                    min="0"
-                    step="0.001"
-                    disabled={locked}
-                    value={line.qty_kg || ""}
-                    onChange={(event) =>
-                      setWastes((current) =>
-                        current.map((entry) =>
-                          entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="md:col-span-4">
-                  <FormField
-                    id={`w-note-${line.key}`}
-                    label="Note"
-                    disabled={locked}
-                    value={line.note}
-                    onChange={(event) =>
-                      setWastes((current) =>
-                        current.map((entry) => (entry.key === line.key ? { ...entry, note: event.target.value } : entry)),
-                      )
-                    }
-                  />
-                </div>
-                <div className="flex items-end md:col-span-1">
-                  <OutlineButton
-                    type="button"
-                    className="w-full"
-                    disabled={locked}
-                    aria-label={`Remove scrap ${index + 1}`}
-                    onClick={() => setWastes((current) => current.filter((entry) => entry.key !== line.key))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </OutlineButton>
-                </div>
-              </div>
-            ))}
-          </div>
+                      <Trash2 className="h-4 w-4" />
+                    </OutlineButton>
+                  </ErpLineTd>
+                </ErpLineTr>
+              ))}
+            </ErpLineTbody>
+          </ErpLineTableWrap>
         </FormSection>
 
         <div className="grid gap-3 rounded-lg border border-brand-border bg-white p-4 sm:grid-cols-4">
@@ -528,6 +625,58 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
         onConfirm={() => {
           setConfirmPost(false);
           submit(true);
+        }}
+      />
+
+      <QuickAddDanaCategoryModal
+        open={danaCategoryModal !== null}
+        purpose={danaCategoryModal?.purpose ?? "good"}
+        inertiaOnly={["categories", "flash"]}
+        onClose={() => setDanaCategoryModal(null)}
+        onCreated={(id, nextCategories) => {
+          const target = danaCategoryModal;
+          setDanaCategoryModal(null);
+          if (!target) return;
+          const palette = nextCategories ?? categories;
+          const created = palette.find((entry) => entry.id === id);
+          if (target.purpose === "good") {
+            setOutputs((current) =>
+              current.map((entry) =>
+                entry.key === target.lineKey
+                  ? {
+                      ...entry,
+                      category_id: id,
+                      color: created?.defaultColor ?? entry.color,
+                    }
+                  : entry,
+              ),
+            );
+            toast.push({ tone: "success", title: "Data type added" });
+          } else {
+            setWastes((current) =>
+              current.map((entry) => (entry.key === target.lineKey ? { ...entry, category_id: id } : entry)),
+            );
+            toast.push({ tone: "success", title: "Scrap type added" });
+          }
+        }}
+      />
+
+      <QuickAddColorModal
+        open={colorModalLineKey !== null}
+        inertiaOnly={["colors", "flash"]}
+        onClose={() => setColorModalLineKey(null)}
+        onCreated={(id, nextColors) => {
+          const lineKey = colorModalLineKey;
+          setColorModalLineKey(null);
+          if (!lineKey) return;
+          const palette = nextColors ?? colors;
+          const created = palette.find((entry) => entry.id === id);
+          setOutputs((current) =>
+            current.map((entry) =>
+              entry.key === lineKey ? { ...entry, color: created?.name ?? entry.color } : entry,
+            ),
+          );
+          toast.push({ tone: "success", title: "Color added" });
         }}
       />
     </>

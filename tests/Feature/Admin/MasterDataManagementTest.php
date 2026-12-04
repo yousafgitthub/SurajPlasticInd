@@ -47,6 +47,30 @@ class MasterDataManagementTest extends TestCase
             ->assertSessionHasErrors('name');
     }
 
+    public function test_duplicate_color_name_is_rejected_case_insensitively(): void
+    {
+        $this->actingAs($this->admin)
+            ->post('/admin/material-colors', ['name' => 'white', 'is_active' => true])
+            ->assertSessionHasErrors('name');
+    }
+
+    public function test_admin_can_create_category_with_description(): void
+    {
+        $this->actingAs($this->admin)
+            ->post('/admin/material-categories', [
+                'name' => 'Test category',
+                'description' => 'For QA',
+                'is_unsorted_bucket' => false,
+                'is_active' => true,
+            ])
+            ->assertRedirect(route('admin.material-categories.index'));
+
+        $this->assertDatabaseHas('mis_material_categories', [
+            'name' => 'Test category',
+            'description' => 'For QA',
+        ]);
+    }
+
     public function test_admin_can_deactivate_category(): void
     {
         $category = MaterialCategory::query()->where('name', 'Other')->firstOrFail();

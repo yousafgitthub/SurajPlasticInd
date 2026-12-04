@@ -1,7 +1,7 @@
 import type { MaterialCategory, ReceiptLine, SortingOutputLine } from "@/rawPlastic/types";
 import { lineAmount, newId } from "@/rawPlastic/utils";
 
-type MasterColor = { id: number | string; name: string };
+type MasterColor = { id: number | string; name: string; colorCode?: string | null; isActive?: boolean };
 
 function colorByName(colors: MasterColor[], name: string): MasterColor | undefined {
   const needle = name.trim().toLowerCase();
@@ -71,13 +71,14 @@ export function categoryRequiresColor(category: MaterialCategory | undefined): b
   return !category.isUnsortedBucket;
 }
 
-export function masterSelectOptions<T extends { id: number; name: string; isActive?: boolean }>(
+export function masterSelectOptions<T extends { id: number; name: string; isActive?: boolean; colorCode?: string | null }>(
   items: T[],
-): { value: string; label: string; disabled?: boolean; hint?: string }[] {
+): { value: string; label: string; disabled?: boolean; hint?: string; colorCode?: string | null }[] {
   return items.map((item) => ({
     value: String(item.id),
     label: item.name,
     disabled: item.isActive === false,
     hint: item.isActive === false ? "inactive" : undefined,
+    colorCode: item.colorCode ?? null,
   }));
 }

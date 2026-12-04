@@ -23,6 +23,17 @@ import {
   lineFieldError,
   toPositiveIntOrNull,
 } from "@/lib/formErrors";
+import { MasterDataEmptyHint } from "@/components/admin/MasterDataEmptyHint";
+import {
+  ErpLineTableWrap,
+  ErpLineThead,
+  ErpLineTh,
+  ErpLineTbody,
+  ErpLineTr,
+  ErpLineTd,
+} from "@/components/patterns/ErpLineTable";
+import { QuickAddCategoryModal } from "@/components/masters/QuickAddCategoryModal";
+import { QuickAddColorModal } from "@/components/masters/QuickAddColorModal";
 import { applyCategoryToLine, blankReceiptLine, categoryRequiresColor, masterSelectOptions } from "./lineHelpers";
 import type { ServerCategory, ServerColor, ServerPerson, ServerReceiptDetail } from "./receivingServerTypes";
 import type { MaterialCategory, ReceiptLine } from "@/rawPlastic/types";
@@ -39,7 +50,7 @@ function asCategories(categories: ServerCategory[]): MaterialCategory[] {
     id: String(c.id),
     name: c.name,
     isUnsortedBucket: c.isUnsortedBucket,
-    active: true,
+    active: c.isActive !== false,
   }));
 }
 
@@ -80,6 +91,8 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
   const [confirmPost, setConfirmPost] = useState(false);
   const [personModal, setPersonModal] = useState(false);
   const [newPerson, setNewPerson] = useState({ name: "", phone: "" });
+  const [categoryModalLineId, setCategoryModalLineId] = useState<string | null>(null);
+  const [colorModalLineId, setColorModalLineId] = useState<string | null>(null);
 
   const totals = useMemo(() => sumLines(linesUi), [linesUi]);
   const paid = Number(form.data.paid_amount) || 0;
@@ -219,6 +232,7 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                   <div className="flex gap-2">
                     <Select
                       id="person_id"
+                      className="min-w-0 flex-1"
                       value={String(form.data.person_id)}
                       onChange={(e) => form.setData("person_id", Number(e.target.value))}
                     >
@@ -230,8 +244,14 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                         </option>
                       ))}
                     </Select>
-                    <OutlineButton type="button" onClick={() => setPersonModal(true)}>
-                      <Plus className="h-4 w-4" />
+                    <OutlineButton
+                      type="button"
+                      className="shrink-0"
+                      title="Add Person"
+                      aria-label="Add Person"
+                      onClick={() => setPersonModal(true)}
+                    >
+                      <Plus className="h-4 w-4" aria-hidden />
                     </OutlineButton>
                   </div>
                 </Field>
@@ -255,6 +275,7 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
             </FormSection>
 
             <FormSection
+              layout="stack"
               title="Material lines"
               actions={
                 <SecondaryButton
@@ -266,95 +287,160 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                 </SecondaryButton>
               }
             >
-              {colors.length === 0 ? (
-                <p className="mb-4 text-sm text-brand-muted">
-                  No active material colors. Add colors under Administration → Master data.
-                </p>
-              ) : null}
-              {linesUi.map((line, index) => {
-                const lineCategory = cats.find((entry) => entry.id === line.categoryId);
-                const colorRequired = categoryRequiresColor(lineCategory);
-                const fieldErrors = form.errors as Record<string, string | undefined>;
+              <>
+                {categories.length === 0 ? <MasterDataEmptyHint kind="categories" /> : null}
+                {colors.length === 0 ? <MasterDataEmptyHint kind="colors" /> : null}
+                <ErpLineTableWrap>
+                  <colgroup>
+                    <col style={{ width: "26%" }} />
+                    <col style={{ width: "24%" }} />
+                    <col style={{ width: "11%" }} />
+                    <col style={{ width: "13%" }} />
+                    <col style={{ width: "16%" }} />
+                    <col style={{ width: "10%" }} />
+                  </colgroup>
+                  <ErpLineThead>
+                    <tr>
+                      <ErpLineTh>Category</ErpLineTh>
+                      <ErpLineTh>Color</ErpLineTh>
+                      <ErpLineTh>KG</ErpLineTh>
+                      <ErpLineTh>Rate / KG</ErpLineTh>
+                      <ErpLineTh align="right">Line amount</ErpLineTh>
+                      <ErpLineTh align="center">Actions</ErpLineTh>
+                    </tr>
+                  </ErpLineThead>
+                  <ErpLineTbody>
+                      {linesUi.map((line, index) => {
+                        const lineCategory = cats.find((entry) => entry.id === line.categoryId);
+                        const colorRequired = categoryRequiresColor(lineCategory);
+                        const fieldErrors = form.errors as Record<string, string | undefined>;
+                        const categoryError = lineFieldError(fieldErrors, "lines", index, "category_id");
+                        const colorError = lineFieldError(fieldErrors, "lines", index, "color_id");
+                        const qtyError = lineFieldError(fieldErrors, "lines", index, "qty_kg");
+                        const rateError = lineFieldError(fieldErrors, "lines", index, "rate_per_kg");
 
-                return (
-                <div key={line.id} className="mb-4 rounded-card border border-brand-border p-4">
-                  <p className="mb-2 text-sm font-semibold">Line {index + 1}</p>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <Field
-                      label="Category"
-                      htmlFor={`line-${line.id}-category`}
-                      required
-                      error={lineFieldError(fieldErrors, "lines", index, "category_id")}
-                    >
-                      <SearchableSelect
-                        id={`line-${line.id}-category`}
-                        value={line.categoryId}
-                        options={categoryOptions}
-                        placeholder="Select category"
-                        emptyTitle="No categories"
-                        aria-invalid={Boolean(lineFieldError(fieldErrors, "lines", index, "category_id"))}
-                        onChange={(value) => updateLine(line.id, { categoryId: value })}
-                      />
-                    </Field>
-                    <Field
-                      label="Color"
-                      htmlFor={`line-${line.id}-color`}
-                      required={colorRequired}
-                      hint={colorRequired ? undefined : "Optional for unsorted arrivals (defaults to Mixed)."}
-                      error={lineFieldError(fieldErrors, "lines", index, "color_id")}
-                    >
-                      <SearchableSelect
-                        id={`line-${line.id}-color`}
-                        value={line.colorId ?? ""}
-                        options={colorOptions}
-                        placeholder={colorRequired ? "Select color" : "Optional — Mixed if blank"}
-                        emptyTitle="No colors"
-                        aria-invalid={Boolean(lineFieldError(fieldErrors, "lines", index, "color_id"))}
-                        onChange={(value) => updateLine(line.id, { colorId: value })}
-                      />
-                    </Field>
-                    <Field
-                      label="KG"
-                      htmlFor={`line-${line.id}-qty`}
-                      required
-                      error={lineFieldError(fieldErrors, "lines", index, "qty_kg")}
-                    >
-                      <Input
-                        id={`line-${line.id}-qty`}
-                        type="number"
-                        min={0}
-                        step="0.001"
-                        value={line.qtyKg || ""}
-                        onChange={(e) => updateLine(line.id, { qtyKg: Number(e.target.value) })}
-                      />
-                    </Field>
-                    <Field
-                      label="Rate / KG"
-                      htmlFor={`line-${line.id}-rate`}
-                      required
-                      error={lineFieldError(fieldErrors, "lines", index, "rate_per_kg")}
-                    >
-                      <Input
-                        id={`line-${line.id}-rate`}
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        value={line.ratePerKg || ""}
-                        onChange={(e) => updateLine(line.id, { ratePerKg: Number(e.target.value) })}
-                      />
-                    </Field>
-                  </div>
-                  <p className="mt-2 text-sm text-brand-muted">
-                    {line.sortedState} · Line amount {formatRs(line.amount)}
-                  </p>
-                  {linesUi.length > 1 ? (
-                    <OutlineButton type="button" size="sm" className="mt-2" onClick={() => syncLines(linesUi.filter((l) => l.id !== line.id))}>
-                      <Trash2 className="h-4 w-4" /> Remove
-                    </OutlineButton>
-                  ) : null}
-                </div>
-              );
-              })}
+                        return (
+                          <ErpLineTr key={line.id}>
+                            <ErpLineTd label={`Line ${index + 1} · Category`}>
+                              <div className="flex gap-2">
+                                <SearchableSelect
+                                  id={`line-${line.id}-category`}
+                                  className="min-w-[10rem] flex-1 md:min-w-0"
+                                  truncateSelection={false}
+                                  value={line.categoryId}
+                                  options={categoryOptions}
+                                  placeholder="Select category"
+                                  emptyTitle="No categories"
+                                  emptyDescription="Use + beside this field or Administration."
+                                  aria-invalid={Boolean(categoryError)}
+                                  onChange={(value) => updateLine(line.id, { categoryId: value })}
+                                />
+                                <OutlineButton
+                                  type="button"
+                                  className="shrink-0"
+                                  title="Add Category"
+                                  aria-label="Add Category"
+                                  onClick={() => setCategoryModalLineId(line.id)}
+                                >
+                                  <Plus className="h-4 w-4" aria-hidden />
+                                </OutlineButton>
+                              </div>
+                              {categoryError ? (
+                                <p className="mt-1 text-xs text-brand-danger" role="alert">
+                                  {categoryError}
+                                </p>
+                              ) : null}
+                            </ErpLineTd>
+                            <ErpLineTd label="Color">
+                              <div className="flex gap-2">
+                                <SearchableSelect
+                                  id={`line-${line.id}-color`}
+                                  className="min-w-[10rem] flex-1 md:min-w-0"
+                                  truncateSelection={false}
+                                  value={line.colorId ?? ""}
+                                  options={colorOptions}
+                                  placeholder={colorRequired ? "Select color" : "Optional — Mixed if blank"}
+                                  emptyTitle="No colors"
+                                  emptyDescription="Use + beside this field or Administration."
+                                  aria-invalid={Boolean(colorError)}
+                                  onChange={(value) => updateLine(line.id, { colorId: value })}
+                                />
+                                <OutlineButton
+                                  type="button"
+                                  className="shrink-0"
+                                  title="Add Color"
+                                  aria-label="Add Color"
+                                  onClick={() => setColorModalLineId(line.id)}
+                                >
+                                  <Plus className="h-4 w-4" aria-hidden />
+                                </OutlineButton>
+                              </div>
+                              {!colorRequired ? (
+                                <p className="mt-1 text-xs text-brand-muted">Optional for unsorted (defaults to Mixed).</p>
+                              ) : null}
+                              {colorError ? (
+                                <p className="mt-1 text-xs text-brand-danger" role="alert">
+                                  {colorError}
+                                </p>
+                              ) : null}
+                            </ErpLineTd>
+                            <ErpLineTd label="KG">
+                              <Input
+                                id={`line-${line.id}-qty`}
+                                type="number"
+                                min={0}
+                                step="0.001"
+                                className="w-full min-w-[5rem] md:max-w-[7.5rem]"
+                                aria-invalid={Boolean(qtyError)}
+                                value={line.qtyKg || ""}
+                                onChange={(e) => updateLine(line.id, { qtyKg: Number(e.target.value) })}
+                              />
+                              {qtyError ? (
+                                <p className="mt-1 text-xs text-brand-danger" role="alert">
+                                  {qtyError}
+                                </p>
+                              ) : null}
+                            </ErpLineTd>
+                            <ErpLineTd label="Rate / KG">
+                              <Input
+                                id={`line-${line.id}-rate`}
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                className="w-full min-w-[5rem] md:max-w-[8rem]"
+                                aria-invalid={Boolean(rateError)}
+                                value={line.ratePerKg || ""}
+                                onChange={(e) => updateLine(line.id, { ratePerKg: Number(e.target.value) })}
+                              />
+                              {rateError ? (
+                                <p className="mt-1 text-xs text-brand-danger" role="alert">
+                                  {rateError}
+                                </p>
+                              ) : null}
+                            </ErpLineTd>
+                            <ErpLineTd label="Line amount" align="right">
+                              <p className="font-semibold tabular-nums text-brand-text">{formatRs(line.amount)}</p>
+                              <p className="mt-0.5 text-xs capitalize text-brand-muted">{line.sortedState}</p>
+                            </ErpLineTd>
+                            <ErpLineTd label="Actions" align="center">
+                              <OutlineButton
+                                type="button"
+                                size="sm"
+                                className="w-full md:w-auto"
+                                disabled={linesUi.length === 1}
+                                aria-label={`Remove line ${index + 1}`}
+                                onClick={() => syncLines(linesUi.filter((l) => l.id !== line.id))}
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden />
+                                <span className="sr-only">Remove</span>
+                              </OutlineButton>
+                            </ErpLineTd>
+                          </ErpLineTr>
+                        );
+                      })}
+                  </ErpLineTbody>
+                </ErpLineTableWrap>
+              </>
             </FormSection>
 
             <div className="grid gap-3 sm:grid-cols-3">
@@ -386,6 +472,41 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
           submit(true);
         }}
         onCancel={() => setConfirmPost(false)}
+      />
+
+      <QuickAddCategoryModal
+        open={categoryModalLineId !== null}
+        onClose={() => setCategoryModalLineId(null)}
+        onCreated={(id, nextCategories) => {
+          const lineId = categoryModalLineId;
+          setCategoryModalLineId(null);
+          if (!lineId) return;
+          const palette = nextCategories ?? categories;
+          const cat = asCategories(palette).find((entry) => entry.id === String(id));
+          syncLines(
+            linesUi.map((line) => {
+              if (line.id !== lineId) return line;
+              return applyCategoryToLine({ ...line, categoryId: String(id) }, cat, nextCategories ?? colors);
+            }),
+          );
+          toast.push({ tone: "success", title: "Category added" });
+        }}
+      />
+      <QuickAddColorModal
+        open={colorModalLineId !== null}
+        onClose={() => setColorModalLineId(null)}
+        onCreated={(id, nextColors) => {
+          const lineId = colorModalLineId;
+          setColorModalLineId(null);
+          if (!lineId) return;
+          const palette = nextColors ?? colors;
+          const color = palette.find((entry) => entry.id === id);
+          updateLine(lineId, {
+            colorId: String(id),
+            color: color?.name ?? "",
+          });
+          toast.push({ tone: "success", title: "Color added" });
+        }}
       />
 
       {personModal ? (

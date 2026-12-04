@@ -9,6 +9,11 @@ export type DanaCategoryOption = {
   defaultColor: string;
   createsDanaStock: boolean;
 };
+export type DanaMaterialColorOption = {
+  id: number;
+  name: string;
+  colorCode?: string | null;
+};
 export type DanaRawLotOption = {
   id: number;
   categoryName?: string;

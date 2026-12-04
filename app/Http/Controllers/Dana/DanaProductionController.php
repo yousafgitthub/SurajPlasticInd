@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dana;
 
 use App\Http\Controllers\Controller;
+use App\Support\Mis\MasterDataCatalog;
 use App\Support\Mis\MisUserMessage;
 use App\Http\Requests\Dana\StoreDanaProductionRequest;
 use App\Models\Mis\DanaCategory;
@@ -42,6 +43,7 @@ class DanaProductionController extends Controller
             'halls' => $this->hallOptions(),
             'machines' => $this->machineOptions(),
             'categories' => $this->categoryOptions(),
+            'colors' => MasterDataCatalog::colorOptions(),
         ]);
     }
 
@@ -85,6 +87,7 @@ class DanaProductionController extends Controller
             'halls' => $this->hallOptions(),
             'machines' => $this->machineOptions(),
             'categories' => $this->categoryOptions(),
+            'colors' => MasterDataCatalog::colorOptions(),
         ]);
     }
 

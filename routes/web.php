@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 require __DIR__.'/auth.php';
+require __DIR__.'/website.php';
 
 // Legacy browsers may request /sw.js; serve a no-op worker (no navigation, no auth redirect target).
 Route::get('/sw.js', static fn () => response(
@@ -14,6 +15,13 @@ Route::get('/sw.js', static fn () => response(
 ));
 
 Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
+    Route::post('/mis/quick-master/material-categories', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeMaterialCategory'])
+        ->name('mis.quick-master.category.store');
+    Route::post('/mis/quick-master/material-colors', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeMaterialColor'])
+        ->name('mis.quick-master.color.store');
+    Route::post('/mis/quick-master/dana-categories', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeDanaCategory'])
+        ->name('mis.quick-master.dana-category.store');
+
     Route::get('/', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
     Route::get('/settings', [PageController::class, 'show'])->defaults('page', 'settings');
     Route::get('/waste/register', [PageController::class, 'show'])->defaults('page', 'waste/register');

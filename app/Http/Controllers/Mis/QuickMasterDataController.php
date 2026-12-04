@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Http\Controllers\Mis;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Mis\QuickStoreDanaCategoryRequest;
+use App\Http\Requests\Mis\QuickStoreMaterialCategoryRequest;
+use App\Http\Requests\Mis\QuickStoreMaterialColorRequest;
+use App\Models\Mis\DanaCategory;
+use App\Models\Mis\MaterialCategory;
+use App\Models\Mis\MaterialColor;
+use App\Support\Mis\MaterialColorCode;
+use Illuminate\Http\RedirectResponse;
+
+class QuickMasterDataController extends Controller
+{
+    public function storeMaterialCategory(QuickStoreMaterialCategoryRequest $request): RedirectResponse
+    {
+        $category = MaterialCategory::query()->create([
+            'name' => $request->string('name')->toString(),
+            'description' => $request->string('description')->toString() ?: null,
+            'is_unsorted_bucket' => $request->boolean('is_unsorted_bucket'),
+            'is_active' => true,
+        ]);
+
+        return back()
+            ->with('status', 'Category added.')
+            ->with('createdCategoryId', $category->id);
+    }
+
+    public function storeMaterialColor(QuickStoreMaterialColorRequest $request): RedirectResponse
+    {
+        $color = MaterialColor::query()->create([
+            'name' => $request->string('name')->toString(),
+            'color_code' => MaterialColorCode::normalize($request->input('color_code')),
+            'description' => $request->string('description')->toString() ?: null,
+            'is_active' => true,
+        ]);
+
+        return back()
+            ->with('status', 'Color added.')
+            ->with('createdColorId', $color->id);
+    }
+
+    public function storeDanaCategory(QuickStoreDanaCategoryRequest $request): RedirectResponse
+    {
+        $isScrap = $request->string('purpose')->toString() === 'scrap';
+
+        $category = DanaCategory::query()->create([
+            'name' => $request->string('name')->toString(),
+            'kind' => $isScrap ? 'scrap' : 'washing',
+            'default_color' => $isScrap ? 'Scrap' : $request->string('default_color')->toString(),
+            'creates_dana_stock' => ! $isScrap,
+            'is_active' => true,
+        ]);
+
+        return back()
+            ->with('status', $isScrap ? 'Scrap type added.' : 'Data type added.')
+            ->with('createdDanaCategoryId', $category->id);
+    }
+}

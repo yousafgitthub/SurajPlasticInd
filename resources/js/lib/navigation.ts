@@ -7,6 +7,7 @@ import {
   FileText,
   Filter,
   HardHat,
+  Globe,
   LayoutDashboard,
   LineChart,
   Package,
@@ -31,6 +32,8 @@ export type NavItem = {
   group: string;
   /** True when the screen is only a shell placeholder. The route is real; the workflow is not. */
   pending: boolean;
+  /** Open in a new browser tab (public website, external links). */
+  openInNewTab?: boolean;
 };
 
 export type NavGroup = {
@@ -44,14 +47,18 @@ function item(
   href: string,
   icon: LucideIcon,
   pending = true,
+  openInNewTab = false,
 ): NavItem {
-  return { group, label, href, icon, pending };
+  return { group, label, href, icon, pending, openInNewTab };
 }
 
 export const navGroups: NavGroup[] = [
   {
     label: "Overview",
-    items: [item("Overview", "Dashboard", "/", LayoutDashboard, false)],
+    items: [
+      item("Overview", "Dashboard", "/", LayoutDashboard, false),
+      item("Overview", "Frontend Website", "/website", Globe, false, true),
+    ],
   },
   {
     label: "Raw Material",

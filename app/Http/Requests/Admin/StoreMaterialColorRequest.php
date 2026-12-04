@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Rules\UniqueMaterialColorName;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreMaterialColorRequest extends FormRequest
 {
@@ -15,7 +15,9 @@ class StoreMaterialColorRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:128', Rule::unique('mis_material_colors', 'name')],
+            'name' => ['required', 'string', 'max:128', new UniqueMaterialColorName],
+            'color_code' => ['nullable', 'string', 'max:7', 'regex:/^#?[0-9A-Fa-f]{6}$/'],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['boolean'],
         ];
     }

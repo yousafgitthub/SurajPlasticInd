@@ -1,12 +1,16 @@
+import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
 import { router, useForm } from "@inertiajs/react";
 import { Plus, Trash2 } from "lucide-react";
+import { QuickAddColorModal } from "@/components/masters/QuickAddColorModal";
+import { QuickAddDanaCategoryModal } from "@/components/masters/QuickAddDanaCategoryModal";
 import { FormPage } from "@/components/patterns/FormPage";
 import {
   ConfirmationDialog,
   Field,
   FormField,
   FormSection,
+  Input,
   OutlineButton,
   PrimaryButton,
   SecondaryButton,
@@ -16,7 +20,7 @@ import {
 } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
 import { todayIsoDate } from "@/rawPlastic/utils";
-import type { DanaCategoryOption } from "./danaProductionTypes";
+import type { DanaCategoryOption, DanaMaterialColorOption } from "./danaProductionTypes";
 
 type PurchaseDetail = {
   id: number;
@@ -35,13 +39,19 @@ type Props = {
   purchase: PurchaseDetail | null;
   people: { id: number; name: string; phone?: string }[];
   categories: DanaCategoryOption[];
+  colors: DanaMaterialColorOption[];
 };
+
+function colorSelectValue(colorName: string, colors: DanaMaterialColorOption[]) {
+  const match = colors.find((entry) => entry.name === colorName);
+  return match ? String(match.id) : "";
+}
 
 function newKey() {
   return `pline_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function PurchaseFormMysql({ purchase, people, categories }: Props) {
+export function PurchaseFormMysql({ purchase, people, categories, colors }: Props) {
   const toast = useToast();
   const locked = purchase?.status === "posted" || purchase?.status === "cancelled";
   const goods = categories.filter((entry) => entry.createsDanaStock);
@@ -57,7 +67,10 @@ export function PurchaseFormMysql({ purchase, people, categories }: Props) {
       : [{ key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_kg: 0, rate_per_kg: 0 }],
   );
   const [confirmPost, setConfirmPost] = useState(false);
-  const [personName, setPersonName] = useState("");
+  const [personModal, setPersonModal] = useState(false);
+  const [newPerson, setNewPerson] = useState({ name: "", phone: "" });
+  const [danaCategoryModalLineKey, setDanaCategoryModalLineKey] = useState<string | null>(null);
+  const [colorModalLineKey, setColorModalLineKey] = useState<string | null>(null);
 
   const form = useForm({
     purchase_date: purchase?.date ?? todayIsoDate(),
@@ -96,14 +109,23 @@ export function PurchaseFormMysql({ purchase, people, categories }: Props) {
     }
   };
 
-  const addSupplier = () => {
-    if (!personName.trim()) return;
+  const addSupplier = (event: FormEvent) => {
+    event.preventDefault();
     router.post(
       "/dana/purchases/person",
-      { name: personName.trim() },
+      { name: newPerson.name, phone: newPerson.phone },
       {
+        preserveState: true,
         preserveScroll: true,
-        onSuccess: () => setPersonName(""),
+        only: ["people", "flash"],
+        onSuccess: (page) => {
+          const flash = (page.props as { flash?: { createdPersonId?: number } }).flash;
+          const id = flash?.createdPersonId;
+          if (id) form.setData("person_id", String(id));
+          setPersonModal(false);
+          setNewPerson({ name: "", phone: "" });
+          toast.push({ tone: "success", title: "Supplier added" });
+        },
       },
     );
   };
@@ -146,33 +168,34 @@ export function PurchaseFormMysql({ purchase, people, categories }: Props) {
             onChange={(event) => form.setData("purchase_date", event.target.value)}
           />
           <Field label="Supplier" htmlFor="person" required>
-            <Select
-              id="person"
-              value={form.data.person_id}
-              disabled={locked}
-              onChange={(event) => form.setData("person_id", event.target.value)}
-            >
-              <option value="">Select supplier</option>
-              {people.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {!locked ? (
-            <div className="flex items-end gap-2">
-              <FormField
-                id="new-supplier"
-                label="Add supplier"
-                value={personName}
-                onChange={(event) => setPersonName(event.target.value)}
-              />
-              <OutlineButton type="button" onClick={addSupplier}>
-                Add
-              </OutlineButton>
+            <div className="flex gap-2">
+              <Select
+                id="person"
+                className="min-w-0 flex-1"
+                value={form.data.person_id}
+                disabled={locked}
+                onChange={(event) => form.setData("person_id", event.target.value)}
+              >
+                <option value="">Select supplier</option>
+                {people.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </Select>
+              {locked ? null : (
+                <OutlineButton
+                  type="button"
+                  className="shrink-0"
+                  title="Add Person"
+                  aria-label="Add Person"
+                  onClick={() => setPersonModal(true)}
+                >
+                  <Plus className="h-4 w-4" aria-hidden />
+                </OutlineButton>
+              )}
             </div>
-          ) : null}
+          </Field>
           <FormField
             id="paid"
             label="Paid now"
@@ -219,47 +242,84 @@ export function PurchaseFormMysql({ purchase, people, categories }: Props) {
             {lines.map((line, index) => (
               <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
                 <div className="md:col-span-4">
-                  <Field label={`Line ${index + 1}`} htmlFor={`p-cat-${line.key}`} required>
-                    <Select
-                      id={`p-cat-${line.key}`}
-                      value={line.category_id}
-                      disabled={locked}
-                      onChange={(event) => {
-                        const category = goods.find((entry) => String(entry.id) === event.target.value);
-                        setLines((current) =>
-                          current.map((entry) =>
-                            entry.key === line.key
-                              ? {
-                                  ...entry,
-                                  category_id: event.target.value ? Number(event.target.value) : "",
-                                  color: category?.defaultColor ?? entry.color,
-                                }
-                              : entry,
-                          ),
-                        );
-                      }}
-                    >
-                      <option value="">Dana type</option>
-                      {goods.map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.name}
-                        </option>
-                      ))}
-                    </Select>
+                  <Field label="Data type" htmlFor={`p-cat-${line.key}`} required hint={`Line ${index + 1}`}>
+                    <div className="flex gap-2">
+                      <Select
+                        id={`p-cat-${line.key}`}
+                        className="min-w-0 flex-1"
+                        value={line.category_id}
+                        disabled={locked}
+                        onChange={(event) => {
+                          const category = goods.find((entry) => String(entry.id) === event.target.value);
+                          setLines((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key
+                                ? {
+                                    ...entry,
+                                    category_id: event.target.value ? Number(event.target.value) : "",
+                                    color: category?.defaultColor ?? entry.color,
+                                  }
+                                : entry,
+                            ),
+                          );
+                        }}
+                      >
+                        <option value="">Select data type</option>
+                        {goods.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <OutlineButton
+                        type="button"
+                        className="shrink-0"
+                        disabled={locked}
+                        title="Add Data Type"
+                        aria-label="Add Data Type"
+                        onClick={() => setDanaCategoryModalLineKey(line.key)}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden />
+                      </OutlineButton>
+                    </div>
                   </Field>
                 </div>
                 <div className="md:col-span-2">
-                  <FormField
-                    id={`p-color-${line.key}`}
-                    label="Color"
-                    disabled={locked}
-                    value={line.color}
-                    onChange={(event) =>
-                      setLines((current) =>
-                        current.map((entry) => (entry.key === line.key ? { ...entry, color: event.target.value } : entry)),
-                      )
-                    }
-                  />
+                  <Field label="Color" htmlFor={`p-color-${line.key}`} required>
+                    <div className="flex gap-2">
+                      <Select
+                        id={`p-color-${line.key}`}
+                        className="min-w-0 flex-1"
+                        value={colorSelectValue(line.color, colors)}
+                        disabled={locked}
+                        onChange={(event) => {
+                          const color = colors.find((entry) => String(entry.id) === event.target.value);
+                          setLines((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key ? { ...entry, color: color?.name ?? "" } : entry,
+                            ),
+                          );
+                        }}
+                      >
+                        <option value="">Select color</option>
+                        {colors.map((color) => (
+                          <option key={color.id} value={color.id}>
+                            {color.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <OutlineButton
+                        type="button"
+                        className="shrink-0"
+                        disabled={locked}
+                        title="Add Color"
+                        aria-label="Add Color"
+                        onClick={() => setColorModalLineKey(line.key)}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden />
+                      </OutlineButton>
+                    </div>
+                  </Field>
                 </div>
                 <div className="md:col-span-2">
                   <FormField
@@ -338,6 +398,75 @@ export function PurchaseFormMysql({ purchase, people, categories }: Props) {
           submit(true);
         }}
       />
+
+      <QuickAddDanaCategoryModal
+        open={danaCategoryModalLineKey !== null}
+        purpose="good"
+        inertiaOnly={["categories", "flash"]}
+        onClose={() => setDanaCategoryModalLineKey(null)}
+        onCreated={(id, nextCategories) => {
+          const lineKey = danaCategoryModalLineKey;
+          setDanaCategoryModalLineKey(null);
+          if (!lineKey) return;
+          const palette = nextCategories ?? categories;
+          const created = palette.find((entry) => entry.id === id);
+          setLines((current) =>
+            current.map((entry) =>
+              entry.key === lineKey
+                ? { ...entry, category_id: id, color: created?.defaultColor ?? entry.color }
+                : entry,
+            ),
+          );
+          toast.push({ tone: "success", title: "Data type added" });
+        }}
+      />
+
+      <QuickAddColorModal
+        open={colorModalLineKey !== null}
+        inertiaOnly={["colors", "flash"]}
+        onClose={() => setColorModalLineKey(null)}
+        onCreated={(id, nextColors) => {
+          const lineKey = colorModalLineKey;
+          setColorModalLineKey(null);
+          if (!lineKey) return;
+          const palette = nextColors ?? colors;
+          const created = palette.find((entry) => entry.id === id);
+          setLines((current) =>
+            current.map((entry) => (entry.key === lineKey ? { ...entry, color: created?.name ?? entry.color } : entry)),
+          );
+          toast.push({ tone: "success", title: "Color added" });
+        }}
+      />
+
+      {personModal ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#102A43]/55 p-4">
+          <form className="w-full max-w-md rounded-card bg-white p-6 shadow-pop" onSubmit={addSupplier}>
+            <h3 className="text-lg font-semibold">New supplier</h3>
+            <Field label="Name" htmlFor="purchase-new-person-name" className="mt-4">
+              <Input
+                id="purchase-new-person-name"
+                value={newPerson.name}
+                onChange={(e) => setNewPerson({ ...newPerson, name: e.target.value })}
+                required
+                autoFocus
+              />
+            </Field>
+            <Field label="Phone" htmlFor="purchase-new-person-phone" className="mt-2">
+              <Input
+                id="purchase-new-person-phone"
+                value={newPerson.phone}
+                onChange={(e) => setNewPerson({ ...newPerson, phone: e.target.value })}
+              />
+            </Field>
+            <div className="mt-4 flex justify-end gap-2">
+              <OutlineButton type="button" onClick={() => setPersonModal(false)}>
+                Cancel
+              </OutlineButton>
+              <PrimaryButton type="submit">Save person</PrimaryButton>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </>
   );
 }

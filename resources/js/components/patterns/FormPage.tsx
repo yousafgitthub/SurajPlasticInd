@@ -26,7 +26,7 @@ export function FormPage({
   onSubmit,
 }: FormPageProps) {
   return (
-    <div className={cx("w-full max-w-5xl", className)}>
+    <div className={cx("w-full max-w-[1280px]", className)}>
       <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} />
       <form
         className="space-y-4"

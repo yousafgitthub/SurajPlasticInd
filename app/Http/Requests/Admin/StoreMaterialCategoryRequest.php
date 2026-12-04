@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Rules\UniqueMaterialCategoryName;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreMaterialCategoryRequest extends FormRequest
 {
@@ -15,7 +15,8 @@ class StoreMaterialCategoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:128', Rule::unique('mis_material_categories', 'name')],
+            'name' => ['required', 'string', 'max:128', new UniqueMaterialCategoryName],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_unsorted_bucket' => ['boolean'],
             'is_active' => ['boolean'],
         ];

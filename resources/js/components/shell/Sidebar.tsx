@@ -59,8 +59,25 @@ export function Sidebar() {
           <div key={group.label}>
             <p className={cx("nav-group", index === 0 && "mt-2", collapsed && "lg:hidden")}>{group.label}</p>
             {group.items.map((entry) => {
-              const active = pathname === entry.href;
+              const active = !entry.openInNewTab && pathname === entry.href;
               const Icon = entry.icon;
+              const className = cx("nav-link", active && "nav-link-active", collapsed && "lg:justify-center lg:px-2");
+              if (entry.openInNewTab) {
+                return (
+                  <a
+                    key={entry.href}
+                    href={entry.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={collapsed ? entry.label : undefined}
+                    aria-label={entry.label}
+                    className={className}
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+                    <span className={cx("truncate", collapsed && "lg:hidden")}>{entry.label}</span>
+                  </a>
+                );
+              }
               return (
                 <Link
                   key={entry.href}
@@ -68,7 +85,7 @@ export function Sidebar() {
                   aria-current={active ? "page" : undefined}
                   title={collapsed ? entry.label : undefined}
                   aria-label={entry.label}
-                  className={cx("nav-link", active && "nav-link-active", collapsed && "lg:justify-center lg:px-2")}
+                  className={className}
                 >
                   <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
                   <span className={cx("truncate", collapsed && "lg:hidden")}>{entry.label}</span>

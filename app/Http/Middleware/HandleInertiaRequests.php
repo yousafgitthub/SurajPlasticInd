@@ -45,6 +45,9 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'createdPersonId' => fn () => $request->session()->get('createdPersonId'),
+                'createdCategoryId' => fn () => $request->session()->get('createdCategoryId'),
+                'createdColorId' => fn () => $request->session()->get('createdColorId'),
+                'createdDanaCategoryId' => fn () => $request->session()->get('createdDanaCategoryId'),
             ],
         ];
     }

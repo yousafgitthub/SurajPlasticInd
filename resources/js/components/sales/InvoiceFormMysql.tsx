@@ -1,3 +1,4 @@
+import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
 import { router, useForm } from "@inertiajs/react";
 import { Plus, Trash2 } from "lucide-react";
@@ -7,6 +8,7 @@ import {
   Field,
   FormField,
   FormSection,
+  Input,
   OutlineButton,
   PrimaryButton,
   SecondaryButton,
@@ -40,7 +42,8 @@ function newKey() {
 export function InvoiceFormMysql({ invoice, fromOrder, people, products, availableByProduct }: Props) {
   const toast = useToast();
   const locked = invoice?.status === "posted" || invoice?.status === "cancelled";
-  const [personName, setPersonName] = useState("");
+  const [personModal, setPersonModal] = useState(false);
+  const [newPerson, setNewPerson] = useState({ name: "", phone: "" });
   const [confirmPost, setConfirmPost] = useState(false);
   const sourceLines: Line[] = invoice?.lines.length
     ? invoice.lines.map((line) => ({
@@ -103,11 +106,6 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
     }
   };
 
-  const addCustomer = () => {
-    if (!personName.trim()) return;
-    router.post("/sales/invoices/person", { name: personName.trim() }, { preserveScroll: true, onSuccess: () => setPersonName("") });
-  };
-
   return (
     <>
       <FormPage
@@ -146,37 +144,35 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
             onChange={(event) => form.setData("invoice_date", event.target.value)}
           />
           <Field label="Customer" htmlFor="person" required>
-            <Select
-              id="person"
-              value={form.data.person_id}
-              disabled={locked}
-              onChange={(event) => form.setData("person_id", event.target.value)}
-            >
-              <option value="">Select customer</option>
-              {people.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                  {person.phone ? ` · ${person.phone}` : ""}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {locked ? null : (
-            <div className="sm:col-span-2 flex gap-2">
-              <FormField
-                id="new-customer"
-                label="Add customer"
-                value={personName}
-                onChange={(event) => setPersonName(event.target.value)}
-                placeholder="Name"
-              />
-              <div className="flex items-end">
-                <OutlineButton type="button" onClick={addCustomer}>
-                  Add
+            <div className="flex gap-2">
+              <Select
+                id="person"
+                className="min-w-0 flex-1"
+                value={form.data.person_id}
+                disabled={locked}
+                onChange={(event) => form.setData("person_id", event.target.value)}
+              >
+                <option value="">Select customer</option>
+                {people.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                    {person.phone ? ` · ${person.phone}` : ""}
+                  </option>
+                ))}
+              </Select>
+              {locked ? null : (
+                <OutlineButton
+                  type="button"
+                  className="shrink-0"
+                  title="Add Person"
+                  aria-label="Add Person"
+                  onClick={() => setPersonModal(true)}
+                >
+                  <Plus className="h-4 w-4" aria-hidden />
                 </OutlineButton>
-              </div>
+              )}
             </div>
-          )}
+          </Field>
           <div className="sm:col-span-2">
             <Field label="Notes" htmlFor="inv-notes">
               <Textarea
@@ -335,6 +331,58 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           submit(true);
         }}
       />
+
+      {personModal ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#102A43]/55 p-4">
+          <form
+            className="w-full max-w-md rounded-card bg-white p-6 shadow-pop"
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              router.post(
+                "/sales/invoices/person",
+                { name: newPerson.name, phone: newPerson.phone },
+                {
+                  preserveState: true,
+                  preserveScroll: true,
+                  only: ["people", "flash"],
+                  onSuccess: (page) => {
+                    const flash = (page.props as { flash?: { createdPersonId?: number } }).flash;
+                    const id = flash?.createdPersonId;
+                    if (id) form.setData("person_id", String(id));
+                    setPersonModal(false);
+                    setNewPerson({ name: "", phone: "" });
+                    toast.push({ tone: "success", title: "Customer added" });
+                  },
+                },
+              );
+            }}
+          >
+            <h3 className="text-lg font-semibold">New customer</h3>
+            <Field label="Name" htmlFor="invoice-new-person-name" className="mt-4">
+              <Input
+                id="invoice-new-person-name"
+                value={newPerson.name}
+                onChange={(e) => setNewPerson({ ...newPerson, name: e.target.value })}
+                required
+                autoFocus
+              />
+            </Field>
+            <Field label="Phone" htmlFor="invoice-new-person-phone" className="mt-2">
+              <Input
+                id="invoice-new-person-phone"
+                value={newPerson.phone}
+                onChange={(e) => setNewPerson({ ...newPerson, phone: e.target.value })}
+              />
+            </Field>
+            <div className="mt-4 flex justify-end gap-2">
+              <OutlineButton type="button" onClick={() => setPersonModal(false)}>
+                Cancel
+              </OutlineButton>
+              <PrimaryButton type="submit">Save person</PrimaryButton>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </>
   );
 }

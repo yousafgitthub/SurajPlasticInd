@@ -29,8 +29,8 @@ export function ListingPage({
     <div className={cx("w-full", className)}>
       <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} />
       {summaries ? <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{summaries}</div> : null}
-      {filters ? <div className="mb-4">{filters}</div> : null}
-      {children}
+      {filters ? <div className="listing-toolbar mb-4">{filters}</div> : null}
+      <div className="listing-surface">{children}</div>
       {footer ? <div className="mt-3">{footer}</div> : null}
     </div>
   );

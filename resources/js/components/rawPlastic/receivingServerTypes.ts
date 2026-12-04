@@ -1,5 +1,5 @@
 export type ServerCategory = { id: number; name: string; isUnsortedBucket: boolean; isActive?: boolean };
-export type ServerColor = { id: number; name: string; isActive?: boolean };
+export type ServerColor = { id: number; name: string; colorCode?: string | null; isActive?: boolean };
 export type ServerPerson = { id: number; name: string; phone: string };
 
 export type ServerReceiptRow = {

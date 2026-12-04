@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\InitialSetupRequest;
 use App\Models\User;
 use App\Support\SetupState;
+use Database\Seeders\MisMasterDataSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -50,6 +51,8 @@ class InitialSetupController extends Controller
                 SetupState::forgetCachedState();
 
                 Auth::login($user);
+
+                (new MisMasterDataSeeder)->run();
             });
         } finally {
             $lock->release();

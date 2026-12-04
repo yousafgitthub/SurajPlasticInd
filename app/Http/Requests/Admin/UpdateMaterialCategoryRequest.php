@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Mis\MaterialCategory;
+use App\Rules\UniqueMaterialCategoryName;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateMaterialCategoryRequest extends FormRequest
 {
@@ -19,7 +19,8 @@ class UpdateMaterialCategoryRequest extends FormRequest
         $category = $this->route('category');
 
         return [
-            'name' => ['required', 'string', 'max:128', Rule::unique('mis_material_categories', 'name')->ignore($category->id)],
+            'name' => ['required', 'string', 'max:128', new UniqueMaterialCategoryName($category->id)],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_unsorted_bucket' => ['boolean'],
             'is_active' => ['boolean'],
         ];

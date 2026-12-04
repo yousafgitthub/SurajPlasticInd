@@ -53,10 +53,11 @@ final class MasterDataCatalog
         }
 
         return $query
-            ->get(['id', 'name', 'is_active'])
+            ->get(['id', 'name', 'color_code', 'is_active'])
             ->map(fn (MaterialColor $color) => [
                 'id' => $color->id,
                 'name' => $color->name,
+                'colorCode' => $color->color_code,
                 'isActive' => $color->is_active,
             ])
             ->all();

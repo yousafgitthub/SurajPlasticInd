@@ -27,19 +27,26 @@ export function Modal({ open, title, description, onClose, children, footer, siz
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const previouslyFocused = document.activeElement as HTMLElement | null;
-    const focusable = panelRef.current?.querySelector<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    );
-    focusable?.focus();
+
+    const initialFocus =
+      panelRef.current?.querySelector<HTMLElement>(
+        '.modal-body input:not([disabled]), .modal-body select:not([disabled]), .modal-body textarea:not([disabled])',
+      ) ??
+      panelRef.current?.querySelector<HTMLElement>(
+        '.modal-footer button:not([disabled]), .modal-body button:not([disabled])',
+      );
+    initialFocus?.focus();
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
       if (event.key !== "Tab" || !panelRef.current) return;
       const nodes = panelRef.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -62,7 +69,7 @@ export function Modal({ open, title, description, onClose, children, footer, siz
       window.removeEventListener("keydown", onKey);
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || typeof document === "undefined") return null;
 
