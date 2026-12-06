@@ -52,12 +52,6 @@ export function validateBagProduction(input: {
     }
   }
 
-  const totals = bagProductionTotals(input.inputs, input.finishedKg, input.wasteKg);
-  if (totals.finishedKg + totals.wasteKg - totals.totalDanaKg > KG_EPS) {
-    errors.push(
-      `Finished (${totals.finishedKg} KG) + waste (${totals.wasteKg} KG) exceeds Dana consumed (${totals.totalDanaKg} KG).`,
-    );
-  }
   return errors;
 }
 

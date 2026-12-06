@@ -105,14 +105,16 @@ import {
   validatePaymentDoc,
 } from "@/sales/utils";
 
-const STORAGE_KEY = "suraj-plastic.factory.v6";
+function keepNotes(incoming: string | undefined, existing?: string): string {
+  return incoming !== undefined ? incoming.trim() : (existing ?? "");
+}
 
 type SaveReceiptInput = {
   id?: string;
   date: string;
   personId: string;
   vehicleRef: string;
-  notes: string;
+  notes?: string;
   lines: ReceiptLine[];
   paidAmount: number;
   status: "draft" | "posted";
@@ -124,7 +126,7 @@ type SaveSortingInput = {
   sourceLotId: string;
   hall: string;
   operator: string;
-  notes: string;
+  notes?: string;
   inputKg: number;
   outputs: SortingOutputLine[];
   unsortedRemainderKg: number;
@@ -146,7 +148,7 @@ type SaveDanaProductionInput = {
   machineId: string;
   operator: string;
   shift: string;
-  notes: string;
+  notes?: string;
   inputs: DanaProductionInput[];
   outputs: DanaProductionOutput[];
   wastes: DanaProductionWaste[];
@@ -157,7 +159,7 @@ type SaveDanaPurchaseInput = {
   id?: string;
   date: string;
   personId: string;
-  notes: string;
+  notes?: string;
   lines: DanaPurchaseLine[];
   paidAmount: number;
   status: "draft" | "posted";
@@ -171,7 +173,7 @@ type SaveBagProductionInput = {
   machineId: string;
   operator: string;
   shift: string;
-  notes: string;
+  notes?: string;
   inputs: BagProductionInput[];
   finishedKg: number;
   wasteKg: number;
@@ -182,7 +184,7 @@ type SaveCustomerOrderInput = {
   id?: string;
   date: string;
   personId: string;
-  notes: string;
+  notes?: string;
   lines: OrderLine[];
   discount: number;
   status: "draft" | "posted";
@@ -193,7 +195,7 @@ type SaveSalesInvoiceInput = {
   date: string;
   personId: string;
   orderId?: string;
-  notes: string;
+  notes?: string;
   lines: InvoiceLine[];
   discount: number;
   receivedAmount: number;
@@ -208,7 +210,7 @@ type SavePaymentDocumentInput = {
   amount: number;
   method: PaymentMethod;
   reference: string;
-  notes: string;
+  notes?: string;
   allocations: PaymentAllocation[];
   status: "draft" | "posted";
 };
@@ -221,7 +223,7 @@ type SaveOperatorInput = {
   perKgRate: number;
   paymentMethod: OperatorPayMethod;
   active: boolean;
-  notes: string;
+  notes?: string;
 };
 
 type SaveThekaInput = {
@@ -231,7 +233,7 @@ type SaveThekaInput = {
   productionKg: number;
   ratePerKg?: number;
   danaBatchId?: string;
-  notes: string;
+  notes?: string;
   approvalStatus: "draft" | "approved" | "rejected";
 };
 
@@ -246,7 +248,7 @@ type SavePayrollInput = {
   deductionAmount: number;
   paidAmount: number;
   paymentMethod: OperatorPayMethod;
-  notes: string;
+  notes?: string;
   status: "draft" | "posted";
 };
 
@@ -568,22 +570,8 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as FactoryState;
-        if (isFactoryState(parsed)) setState(parsed);
-      }
-    } catch {
-      // Keep seed state if storage is corrupt.
-    }
     setReady(true);
   }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state, ready]);
 
   const upsertPerson = useCallback((input: UpsertPersonInput): { ok: true; person: Person } | { ok: false; errors: string[] } => {
     const name = input.name.trim();
@@ -621,7 +609,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         existing.name = name;
         existing.phone = phone;
         existing.roles = input.roles;
-        existing.notes = input.notes?.trim() ?? "";
+        existing.notes = keepNotes(input.notes, existing.notes);
         result = { ok: true, person: existing };
         return next;
       }
@@ -630,7 +618,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         name,
         phone,
         roles: input.roles,
-        notes: input.notes?.trim() ?? "",
+        notes: keepNotes(input.notes),
         createdAt: nowIso(),
       };
       next.people.unshift(person);
@@ -703,7 +691,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         date: input.date,
         personId: input.personId,
         vehicleRef: input.vehicleRef.trim(),
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         lines,
         totalKg: totals.totalKg,
         totalAmount: totals.totalAmount,
@@ -821,7 +809,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         sourceLotId: source.id,
         hall: input.hall.trim(),
         operator: input.operator.trim(),
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         inputKg,
         outputs,
         unsortedRemainderKg,
@@ -934,7 +922,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         machineId: input.machineId,
         operator: input.operator.trim(),
         shift: input.shift.trim(),
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         inputs,
         outputs,
         wastes,
@@ -1037,7 +1025,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
           nextDocNumber("DX", yearFromDate(input.date), ++next.counters.danaPurchase),
         date: input.date,
         personId: input.personId,
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         lines,
         totalKg: totals.totalKg,
         totalAmount: totals.totalAmount,
@@ -1148,7 +1136,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         machineId: input.machineId,
         operator: input.operator.trim(),
         shift: input.shift.trim(),
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         inputs,
         finishedKg: totals.finishedKg,
         wasteKg: totals.wasteKg,
@@ -1231,7 +1219,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
           nextDocNumber("CO", yearFromDate(input.date), ++next.counters.customerOrder),
         date: input.date,
         personId: input.personId,
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         lines,
         subtotal: totals.subtotal,
         discount: totals.discount,
@@ -1356,7 +1344,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         date: input.date,
         personId: input.personId,
         orderId: input.orderId || undefined,
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         lines,
         subtotal: totals.subtotal,
         discount: totals.discount,
@@ -1509,7 +1497,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         amount,
         method: input.method,
         reference: input.reference.trim(),
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         allocations,
         unallocatedAmount,
         status: input.status,
@@ -1589,7 +1577,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         perKgRate: roundMoney(input.perKgRate),
         paymentMethod: input.paymentMethod,
         active: input.active,
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         createdAt: existing?.createdAt ?? stamp,
         updatedAt: stamp,
       };
@@ -1668,7 +1656,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         ratePerKg,
         earningAmount,
         danaBatchId: input.danaBatchId || undefined,
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         approvalStatus: input.approvalStatus,
         payrollId: existing?.payrollId,
         createdAt: existing?.createdAt ?? stamp,
@@ -1781,7 +1769,7 @@ export function FactoryStoreProvider({ children }: { children: React.ReactNode }
         paidAmount: totals.paidAmount,
         outstandingAmount: totals.outstandingAmount,
         paymentMethod: input.paymentMethod,
-        notes: input.notes.trim(),
+        notes: keepNotes(input.notes, existing?.notes),
         status: input.status,
         createdAt: existing?.createdAt ?? stamp,
         updatedAt: stamp,

@@ -9,6 +9,7 @@ use App\Models\Mis\SalesInvoice;
 use App\Models\Mis\StockLot;
 use App\Services\Mis\DocumentNumberService;
 use App\Support\Mis\MisMath;
+use App\Support\Mis\OrderFulfilment;
 use App\Support\Mis\SalesMoney;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ final class SalesInvoiceService
     public function __construct(
         private readonly DocumentNumberService $numbers,
         private readonly SalesInvoicePostingService $posting,
+        private readonly OrderInvoiceProgress $progress,
     ) {}
 
     /**
@@ -98,17 +100,20 @@ final class SalesInvoiceService
             throw new \InvalidArgumentException(implode(' ', $errors));
         }
 
-        if (! empty($payload['order_id'])) {
-            $order = SalesCustomerOrder::query()->find((int) $payload['order_id']);
-            if (! $order || $order->status === DocumentStatus::Cancelled) {
-                throw new \InvalidArgumentException('Linked order is not available.');
-            }
-            if ((int) $order->person_id !== (int) $payload['person_id']) {
-                throw new \InvalidArgumentException('Invoice customer must match the linked order.');
-            }
-        }
-
         return DB::transaction(function () use ($existing, $payload, $lines, $userId) {
+            $normalized = $lines;
+            if (! empty($payload['order_id'])) {
+                $order = SalesCustomerOrder::query()->lockForUpdate()->with('lines')->find((int) $payload['order_id']);
+                if (! $order || $order->status !== DocumentStatus::Posted) {
+                    throw new \InvalidArgumentException('Invoices can only be created from a posted order.');
+                }
+                if ((int) $order->person_id !== (int) $payload['person_id']) {
+                    throw new \InvalidArgumentException('Invoice customer must match the linked order.');
+                }
+                $normalized = $this->attachOrderLineIds($order, $normalized);
+                $this->progress->assertWithinRemaining($order, $normalized, $existing?->id);
+            }
+
             if ($existing) {
                 $locked = SalesInvoice::query()->lockForUpdate()->findOrFail($existing->id);
                 if ($locked->status !== DocumentStatus::Draft) {
@@ -123,12 +128,11 @@ final class SalesInvoiceService
                 $invoice->created_by = $userId;
             }
 
-            $totals = $this->totals($lines, (float) ($payload['discount'] ?? 0), (float) ($payload['received_amount'] ?? 0));
+            $totals = $this->totals($normalized, (float) ($payload['discount'] ?? 0), (float) ($payload['received_amount'] ?? 0));
             $invoice->fill([
                 'invoice_date' => $payload['invoice_date'],
                 'person_id' => $payload['person_id'],
                 'order_id' => ! empty($payload['order_id']) ? $payload['order_id'] : null,
-                'notes' => trim((string) ($payload['notes'] ?? '')),
                 'subtotal' => $totals['subtotal'],
                 'discount' => $totals['discount'],
                 'total_amount' => $totals['total_amount'],
@@ -142,7 +146,7 @@ final class SalesInvoiceService
             $invoice->save();
 
             $invoice->lines()->delete();
-            foreach ($lines as $index => $line) {
+            foreach ($normalized as $index => $line) {
                 $invoice->lines()->create([...$line, 'line_order' => $index]);
             }
 
@@ -187,10 +191,12 @@ final class SalesInvoiceService
             'receivedAmount' => (float) $invoice->received_amount,
             'outstandingAmount' => (float) $invoice->outstanding_amount,
             'paymentStatus' => $invoice->payment_status,
+            'paymentLabel' => OrderFulfilment::paymentLabel((string) $invoice->payment_status),
             'status' => $invoice->status->value,
             'postedAt' => $invoice->posted_at?->toIso8601String(),
             'lines' => $invoice->lines->map(fn ($line) => [
                 'id' => $line->id,
+                'orderLineId' => $line->order_line_id,
                 'productId' => $line->product_id,
                 'productName' => $line->product?->name,
                 'qtyKg' => (float) $line->qty_kg,
@@ -203,12 +209,13 @@ final class SalesInvoiceService
     /**
      * @return array<string, mixed>|null
      */
-    public function transformOrderForInvoice(?SalesCustomerOrder $order): ?array
+    public function transformOrderForInvoice(?SalesCustomerOrder $order, ?int $exceptInvoiceId = null): ?array
     {
         if (! $order) {
             return null;
         }
-        $order->loadMissing('lines');
+        $order->loadMissing('lines.product');
+        $posted = $this->progress->postedKgByOrderLine($order, $exceptInvoiceId);
 
         return [
             'id' => $order->id,
@@ -217,11 +224,22 @@ final class SalesInvoiceService
             'personId' => $order->person_id,
             'notes' => $order->notes,
             'discount' => (float) $order->discount,
-            'lines' => $order->lines->map(fn ($line) => [
-                'productId' => $line->product_id,
-                'qtyKg' => (float) $line->qty_kg,
-                'ratePerKg' => (float) $line->rate_per_kg,
-            ])->values()->all(),
+            'lines' => $order->lines->map(function ($line) use ($posted) {
+                $ordered = (float) $line->qty_kg;
+                $invoiced = (float) ($posted[(int) $line->id] ?? 0);
+                $remaining = max($ordered - $invoiced, 0);
+
+                return [
+                    'orderLineId' => $line->id,
+                    'productId' => $line->product_id,
+                    'productName' => $line->product?->name,
+                    'orderedKg' => $ordered,
+                    'invoicedKg' => round($invoiced, 3),
+                    'remainingKg' => round($remaining, 3),
+                    'qtyKg' => round($remaining, 3),
+                    'ratePerKg' => (float) $line->rate_per_kg,
+                ];
+            })->filter(fn ($line) => $line['remainingKg'] > MisMath::KG_EPS)->values()->all(),
         ];
     }
 
@@ -237,6 +255,8 @@ final class SalesInvoiceService
             'invoiceDate' => $invoice->invoice_date->format('Y-m-d'),
             'customerName' => $invoice->person?->name ?? '—',
             'subtotal' => (float) $invoice->subtotal,
+            'discount' => (float) $invoice->discount,
+            'totalAmount' => (float) $invoice->total_amount,
             'paidAmount' => (float) $invoice->received_amount,
             'remainingBalance' => (float) $invoice->outstanding_amount,
             'lines' => $invoice->lines->map(fn ($line) => [
@@ -274,6 +294,7 @@ final class SalesInvoiceService
             'received_amount' => (float) $invoice->received_amount,
             'outstanding_amount' => (float) $invoice->outstanding_amount,
             'payment_status' => $invoice->payment_status,
+            'payment_label' => OrderFulfilment::paymentLabel((string) $invoice->payment_status),
             'status' => $invoice->status->value,
             'person' => $invoice->person ? ['id' => $invoice->person->id, 'name' => $invoice->person->name] : null,
             'receipt' => $this->transformForReceipt($invoice),
@@ -317,6 +338,7 @@ final class SalesInvoiceService
             $rate = (float) ($line['rate_per_kg'] ?? 0);
             $out[] = [
                 'product_id' => (int) ($line['product_id'] ?? 0),
+                'order_line_id' => ! empty($line['order_line_id']) ? (int) $line['order_line_id'] : null,
                 'qty_kg' => MisMath::roundKg($qty),
                 'rate_per_kg' => MisMath::roundMoney($rate),
                 'amount' => MisMath::lineAmount($qty, $rate),
@@ -324,5 +346,32 @@ final class SalesInvoiceService
         }
 
         return $out;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    private function attachOrderLineIds(SalesCustomerOrder $order, array $lines): array
+    {
+        $used = [];
+        foreach ($lines as $index => $line) {
+            $orderLineId = (int) ($line['order_line_id'] ?? 0);
+            if ($orderLineId > 0) {
+                $used[$orderLineId] = true;
+
+                continue;
+            }
+            $match = $order->lines->first(function ($orderLine) use ($line, $used) {
+                return (int) $orderLine->product_id === (int) ($line['product_id'] ?? 0)
+                    && empty($used[(int) $orderLine->id]);
+            });
+            if ($match) {
+                $lines[$index]['order_line_id'] = (int) $match->id;
+                $used[(int) $match->id] = true;
+            }
+        }
+
+        return $lines;
     }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/lib/inertia-navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { PersonPicker } from "@/components/people/PersonPicker";
 import { FormPage } from "@/components/patterns/FormPage";
@@ -15,7 +15,6 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
   useToast,
 } from "@/components/ui";
 import { formatKg, formatRs } from "@/lib/format";
@@ -37,10 +36,9 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
   const [date, setDate] = useState(existing?.date ?? todayIsoDate());
   const [personId, setPersonId] = useState(existing?.personId ?? "");
   const [vehicleRef, setVehicleRef] = useState(existing?.vehicleRef ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
   const [paidAmount, setPaidAmount] = useState(String(existing?.paidAmount ?? 0));
   const [lines, setLines] = useState<ReceiptLine[]>(
-    existing?.lines?.length ? existing.lines : [blankReceiptLine(state.categories)],
+    existing?.lines?.length ? existing.lines : [blankReceiptLine(state.categories, [])],
   );
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmPost, setConfirmPost] = useState(false);
@@ -56,7 +54,7 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
         if (line.id !== id) return line;
         const next = { ...line, ...patch };
         if (patch.categoryId) {
-          return applyCategoryToLine(next, state.categories.find((entry) => entry.id === patch.categoryId));
+          return applyCategoryToLine(next, state.categories.find((entry) => entry.id === patch.categoryId), []);
         }
         next.amount = lineAmount(next.qtyKg, next.ratePerKg);
         return next;
@@ -70,7 +68,6 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
       date,
       personId,
       vehicleRef,
-      notes,
       lines,
       paidAmount: paid,
       status,
@@ -153,11 +150,6 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
             onChange={(event) => setVehicleRef(event.target.value)}
             placeholder="Optional"
           />
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="receipt-notes">
-              <Textarea id="receipt-notes" value={notes} disabled={locked} onChange={(event) => setNotes(event.target.value)} />
-            </Field>
-          </div>
         </FormSection>
 
         <FormSection
@@ -165,7 +157,7 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
           description="Use Mixed / Unsorted for mixed loads. Pre-sorted Colorful, White, or Milky can be received already separated."
           actions={
             locked ? null : (
-              <OutlineButton type="button" size="sm" onClick={() => setLines((current) => [...current, blankReceiptLine(state.categories)])}>
+              <OutlineButton type="button" size="sm" onClick={() => setLines((current) => [...current, blankReceiptLine(state.categories, [])])}>
                 <Plus className="h-4 w-4" aria-hidden />
                 Add line
               </OutlineButton>
@@ -205,7 +197,7 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
                   <FormField
                     id={`qty-${line.id}`}
                     label="Qty KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     required
@@ -218,7 +210,7 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
                   <FormField
                     id={`rate-${line.id}`}
                     label="Rate / KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.01"
                     value={line.ratePerKg || ""}
@@ -260,7 +252,7 @@ export function ReceivingFormPage({ receiptId }: ReceivingFormPageProps) {
           <FormField
             id="paid-amt"
             label="Paid amount"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.01"
             value={paidAmount}

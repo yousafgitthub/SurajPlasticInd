@@ -18,7 +18,6 @@ import {
   Select,
   StatusBadge,
   SummaryCard,
-  Textarea,
   useToast,
   type Column,
 } from "@/components/ui";
@@ -26,10 +25,12 @@ import type { OperatorPayMethod, PayrollDocument, PayrollLine, PayrollPeriodType
 import { blankPayrollLine, payrollTotals } from "@/payroll/utils";
 import { formatRs } from "@/lib/format";
 import { todayIsoDate } from "@/rawPlastic/utils";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 import { useFactoryStore } from "@/store/FactoryStore";
 
 export function PayrollPage() {
   const toast = useToast();
+  const { busy, run } = useSubmitLock();
   const { state, personById, savePayroll, ready, persistenceNote } = useFactoryStore();
   const [personId, setPersonId] = useState("");
   const [periodType, setPeriodType] = useState<PayrollPeriodType>("weekly");
@@ -39,7 +40,6 @@ export function PayrollPage() {
   const [deductionAmount, setDeductionAmount] = useState("0");
   const [paidAmount, setPaidAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<OperatorPayMethod>("cash");
-  const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<PayrollLine[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmPost, setConfirmPost] = useState(false);
@@ -100,13 +100,12 @@ export function PayrollPage() {
       deductionAmount: Number(deductionAmount) || 0,
       paidAmount: Number(paidAmount) || 0,
       paymentMethod,
-      notes,
       status,
     });
     if (!result.ok) {
       setErrors(result.errors);
       toast.push({ tone: "danger", title: "Could not save payroll", description: result.errors[0] });
-      return;
+      return false;
     }
     setErrors([]);
     toast.push({
@@ -189,9 +188,9 @@ export function PayrollPage() {
         </Field>
         <FormField id="pr-start" label="Period start" type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
         <FormField id="pr-end" label="Period end" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
-        <FormField id="pr-adv" label="Advance" type="number" min="0" step="0.01" value={advanceAmount} onChange={(e) => setAdvanceAmount(e.target.value)} />
-        <FormField id="pr-ded" label="Other deductions" type="number" min="0" step="0.01" value={deductionAmount} onChange={(e) => setDeductionAmount(e.target.value)} />
-        <FormField id="pr-paid" label="Paid amount" type="number" min="0" step="0.01" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} hint="Partial payments allowed." />
+        <FormField id="pr-adv" label="Advance" type="text" inputMode="decimal" min="0" step="0.01" value={advanceAmount} onChange={(e) => setAdvanceAmount(e.target.value)} />
+        <FormField id="pr-ded" label="Other deductions" type="text" inputMode="decimal" min="0" step="0.01" value={deductionAmount} onChange={(e) => setDeductionAmount(e.target.value)} />
+        <FormField id="pr-paid" label="Paid amount" type="text" inputMode="decimal" min="0" step="0.01" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} hint="Partial payments allowed." />
         <Field label="Payment method" htmlFor="pr-method">
           <Select id="pr-method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as OperatorPayMethod)}>
             <option value="cash">Cash</option>
@@ -232,7 +231,7 @@ export function PayrollPage() {
                 <FormField
                   id={`la-${line.id}`}
                   label="Amount"
-                  type="number"
+                  type="text" inputMode="decimal"
                   min="0"
                   step="0.01"
                   value={line.amount || ""}
@@ -256,14 +255,9 @@ export function PayrollPage() {
         <FormField id="pr-gross" label="Gross" readOnly value={formatRs(totals.grossEarning)} />
         <FormField id="pr-net" label="Net payable" readOnly value={formatRs(totals.netPayable)} />
         <FormField id="pr-out" label="Outstanding" readOnly value={formatRs(totals.outstandingAmount)} />
-        <div className="sm:col-span-2">
-          <Field label="Notes" htmlFor="pr-notes">
-            <Textarea id="pr-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </Field>
-        </div>
         <div className="sm:col-span-2 flex justify-end gap-2">
-          <SecondaryButton type="button" onClick={() => persist("draft")}>Save draft</SecondaryButton>
-          <PrimaryButton type="button" onClick={() => setConfirmPost(true)}>Post payroll</PrimaryButton>
+          <SecondaryButton type="button" processing={busy} onClick={() => run(() => persist("draft"))}>Save draft</SecondaryButton>
+          <PrimaryButton type="button" processing={busy} onClick={() => setConfirmPost(true)}>Post payroll</PrimaryButton>
         </div>
       </FormSection>
 
@@ -284,11 +278,9 @@ export function PayrollPage() {
         description={`Pays ${formatRs(totals.paidAmount)} with ${formatRs(totals.outstandingAmount)} outstanding. Posts one Khata payment row — Theka payables are not recalculated.`}
         confirmLabel="Post payroll"
         tone="primary"
+        busy={busy}
         onCancel={() => setConfirmPost(false)}
-        onConfirm={() => {
-          setConfirmPost(false);
-          persist("posted");
-        }}
+        onConfirm={() => run(() => persist("posted"))}
       />
     </ListingPage>
   );

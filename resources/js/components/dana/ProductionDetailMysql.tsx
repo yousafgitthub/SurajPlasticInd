@@ -12,10 +12,12 @@ import {
   useToast,
 } from "@/components/ui";
 import { formatKg } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { DanaBatchDetail, DanaMovementRow } from "./danaProductionTypes";
 
 export function ProductionDetailMysql({ batch, movements }: { batch: DanaBatchDetail; movements: DanaMovementRow[] }) {
   const toast = useToast();
+  const busy = useMutationBusy();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const formError = undefined;
 
@@ -36,7 +38,7 @@ export function ProductionDetailMysql({ batch, movements }: { batch: DanaBatchDe
     <>
       <DetailPage
         title={batch.number}
-        description="Inputs, good Dana, scrap, and unaccounted difference for this machine batch."
+        description="Inputs, good Dana, scrap, and unaccounted difference for this batch."
         breadcrumbs={[
           { label: "Home", href: "/" },
           { label: "Dana Production", href: "/dana/production" },
@@ -49,6 +51,7 @@ export function ProductionDetailMysql({ batch, movements }: { batch: DanaBatchDe
             {batch.status === "draft" ? (
               <PrimaryButton
                 type="button"
+                processing={busy}
                 onClick={() =>
                   router.post(`/dana/production/${batch.id}/post`, {}, { onError: (errors) => toast.push({ tone: "danger", title: typeof errors.batch === "string" ? errors.batch : "Post failed." }) })
                 }
@@ -72,10 +75,8 @@ export function ProductionDetailMysql({ batch, movements }: { batch: DanaBatchDe
               items={[
                 { label: "Date", value: batch.date },
                 { label: "Hall", value: batch.hallName ?? "—" },
-                { label: "Machine", value: batch.machineName ?? "—" },
                 { label: "Operator", value: batch.operator || "—" },
                 { label: "Shift", value: batch.shift || "—" },
-                { label: "Notes", value: batch.notes || "—" },
               ]}
             />
           </DetailPanel>
@@ -135,7 +136,6 @@ export function ProductionDetailMysql({ batch, movements }: { batch: DanaBatchDe
                 <thead>
                   <tr>
                     <th>Type</th>
-                    <th>Note</th>
                     <th className="text-right">KG</th>
                   </tr>
                 </thead>
@@ -143,7 +143,6 @@ export function ProductionDetailMysql({ batch, movements }: { batch: DanaBatchDe
                   {batch.wastes.map((line) => (
                     <tr key={line.id}>
                       <td>{line.categoryName}</td>
-                      <td>{line.note || "—"}</td>
                       <td className="text-right tabular-nums">{formatKg(line.qtyKg)}</td>
                     </tr>
                   ))}
@@ -183,11 +182,9 @@ export function ProductionDetailMysql({ batch, movements }: { batch: DanaBatchDe
         description="Posted stock movements will be reversed. This cannot be used if bag production has already consumed the Dana lots."
         confirmLabel="Cancel batch"
         tone="danger"
+        busy={busy}
         onCancel={() => setConfirmCancel(false)}
-        onConfirm={() => {
-          setConfirmCancel(false);
-          cancel();
-        }}
+        onConfirm={cancel}
       />
     </>
   );

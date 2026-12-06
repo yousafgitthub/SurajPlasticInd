@@ -15,6 +15,8 @@ export type SalesInvoiceReceipt = {
   invoiceDate: string;
   customerName: string;
   subtotal: number;
+  discount: number;
+  totalAmount: number;
   paidAmount: number;
   remainingBalance: number;
   lines: SalesInvoiceReceiptLine[];
@@ -29,6 +31,7 @@ export type InvoiceRow = {
   received_amount: number;
   outstanding_amount: number;
   payment_status: string;
+  payment_label?: string;
   status: string;
   person?: { id: number; name: string } | null;
   receipt: SalesInvoiceReceipt;
@@ -36,9 +39,12 @@ export type InvoiceRow = {
 
 export type InvoiceLine = {
   id?: number;
+  orderLineId?: number | null;
   productId: number;
   productName?: string;
   qtyKg: number;
+  invoicedKg?: number;
+  remainingKg?: number;
   ratePerKg: number;
   amount?: number;
 };
@@ -59,6 +65,7 @@ export type InvoiceDetail = {
   receivedAmount: number;
   outstandingAmount: number;
   paymentStatus: string;
+  paymentLabel?: string;
   status: string;
   lines: InvoiceLine[];
 };
@@ -70,7 +77,27 @@ export type OrderFromInvoice = {
   personId: number;
   notes: string | null;
   discount: number;
-  lines: { productId: number; qtyKg: number; ratePerKg: number }[];
+  lines: {
+    orderLineId: number;
+    productId: number;
+    productName?: string;
+    orderedKg: number;
+    invoicedKg: number;
+    remainingKg: number;
+    qtyKg: number;
+    ratePerKg: number;
+  }[];
+};
+
+export type OrderInvoiceHistoryRow = {
+  id: number;
+  number: string;
+  date: string;
+  qtyKg: number;
+  amount: number;
+  paymentStatus: string;
+  paymentLabel: string;
+  status: string;
 };
 
 export type OrderRow = {
@@ -78,8 +105,11 @@ export type OrderRow = {
   number: string;
   order_date: string;
   total_kg: number;
+  invoiced_kg?: number;
+  remaining_kg?: number;
   total_amount: number;
   fulfilment_status: string;
+  fulfilment_label?: string;
   payment_status: string;
   status: string;
   person?: { id: number; name: string } | null;
@@ -89,6 +119,7 @@ export type OrderDetail = {
   id: number;
   number: string;
   date: string;
+  expectedDeliveryDate?: string | null;
   personId: number;
   personName?: string;
   notes: string | null;
@@ -96,9 +127,14 @@ export type OrderDetail = {
   discount: number;
   totalAmount: number;
   totalKg: number;
+  invoicedKg?: number;
+  remainingKg?: number;
   fulfilmentStatus: string;
+  fulfilmentLabel?: string;
   paymentStatus: string;
   status: string;
+  canInvoice?: boolean;
+  invoices?: OrderInvoiceHistoryRow[];
   lines: InvoiceLine[];
 };
 

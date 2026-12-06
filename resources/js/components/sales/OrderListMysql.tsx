@@ -41,9 +41,16 @@ export function OrderListMysql({ orders, summaries, filters, people }: Props) {
     },
     { id: "date", header: "Date", cell: (row) => row.order_date },
     { id: "person", header: "Customer", cell: (row) => row.person?.name ?? "—" },
-    { id: "kg", header: "KG", align: "right", cell: (row) => formatKg(row.total_kg) },
+    { id: "kg", header: "Ordered", align: "right", cell: (row) => formatKg(row.total_kg) },
+    { id: "remaining", header: "Remaining", align: "right", cell: (row) => formatKg(row.remaining_kg ?? 0) },
     { id: "amount", header: "Total", align: "right", cell: (row) => formatPkr(row.total_amount) },
-    { id: "fulfil", header: "Fulfilment", cell: (row) => row.fulfilment_status },
+    {
+      id: "fulfil",
+      header: "Order status",
+      cell: (row) => (
+        <StatusBadge status={row.fulfilment_status} label={row.fulfilment_label ?? row.fulfilment_status} />
+      ),
+    },
     { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
   ];
 

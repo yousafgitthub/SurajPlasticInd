@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "@inertiajs/react";
 import { Plus, Trash2 } from "lucide-react";
 import { FormPage } from "@/components/patterns/FormPage";
@@ -12,13 +12,15 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
+  SelectWithAdd,
   useToast,
 } from "@/components/ui";
 import { formatKg } from "@/lib/format";
-import { todayIsoDate } from "@/rawPlastic/utils";
+import { roundKg, todayIsoDate } from "@/rawPlastic/utils";
 import { QuickAddColorModal } from "@/components/masters/QuickAddColorModal";
 import { QuickAddDanaCategoryModal } from "@/components/masters/QuickAddDanaCategoryModal";
+import { QuickAddHallModal } from "@/components/masters/QuickAddHallModal";
+import { QuickAddOperatorModal } from "@/components/masters/QuickAddOperatorModal";
 import {
   ErpLineTableWrap,
   ErpLineThead,
@@ -31,16 +33,16 @@ import type {
   DanaBatchDetail,
   DanaCategoryOption,
   DanaHallOption,
-  DanaMachineOption,
   DanaMaterialColorOption,
+  DanaOperatorOption,
   DanaRawLotOption,
 } from "./danaProductionTypes";
 
 type LineKey = string;
 
-type InputLine = { key: LineKey; raw_lot_id: number | ""; qty_kg: number };
-type OutputLine = { key: LineKey; category_id: number | ""; color: string; qty_kg: number };
-type WasteLine = { key: LineKey; category_id: number | ""; qty_kg: number; note: string };
+type InputLine = { key: LineKey; group_key: string; qty_kg: number | string };
+type OutputLine = { key: LineKey; category_id: number | ""; color: string; qty_kg: number | string };
+type WasteLine = { key: LineKey; category_id: number | ""; qty_kg: number | string };
 
 type DanaCategoryModalTarget = { lineKey: string; purpose: "good" | "scrap" };
 
@@ -48,7 +50,7 @@ type Props = {
   batch: DanaBatchDetail | null;
   rawLots: DanaRawLotOption[];
   halls: DanaHallOption[];
-  machines: DanaMachineOption[];
+  operators: DanaOperatorOption[];
   categories: DanaCategoryOption[];
   colors: DanaMaterialColorOption[];
 };
@@ -70,17 +72,40 @@ function colorSelectValue(colorName: string, colors: DanaMaterialColorOption[]) 
   return match ? String(match.id) : "";
 }
 
-export function ProductionFormMysql({ batch, rawLots, halls, machines, categories, colors }: Props) {
+function defaultHallId(halls: DanaHallOption[], batchHallId?: number) {
+  if (batchHallId) return String(batchHallId);
+  return halls[0] ? String(halls[0].id) : "";
+}
+
+function defaultOperatorId(operators: DanaOperatorOption[], operatorName?: string) {
+  if (!operatorName) return "";
+  const match = operators.find((entry) => entry.name === operatorName);
+  return match ? String(match.id) : "";
+}
+
+function groupedInputLines(batch: DanaBatchDetail | null): InputLine[] {
+  if (!batch?.inputs.length) {
+    return [{ key: newKey(), group_key: "", qty_kg: "" }];
+  }
+  const grouped = new Map<string, number>();
+  for (const line of batch.inputs) {
+    const key = line.groupKey || `${line.categoryId ?? ""}|${(line.color ?? "").toLowerCase()}`;
+    grouped.set(key, (grouped.get(key) ?? 0) + line.qtyKg);
+  }
+  return [...grouped.entries()].map(([group_key, qty_kg]) => ({
+    key: newKey(),
+    group_key,
+    qty_kg,
+  }));
+}
+
+export function ProductionFormMysql({ batch, rawLots, halls, operators, categories, colors }: Props) {
   const toast = useToast();
   const locked = batch?.status === "posted" || batch?.status === "cancelled";
   const goods = goodCategories(categories);
   const scraps = scrapCategories(categories);
 
-  const [inputs, setInputs] = useState<InputLine[]>(
-    batch?.inputs.length
-      ? batch.inputs.map((line) => ({ key: String(line.id), raw_lot_id: line.rawLotId, qty_kg: line.qtyKg }))
-      : [{ key: newKey(), raw_lot_id: "", qty_kg: 0 }],
-  );
+  const [inputs, setInputs] = useState<InputLine[]>(groupedInputLines(batch));
   const [outputs, setOutputs] = useState<OutputLine[]>(
     batch?.outputs.length
       ? batch.outputs.map((line) => ({
@@ -89,7 +114,7 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
           color: line.color,
           qty_kg: line.qtyKg,
         }))
-      : [{ key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_kg: 0 }],
+      : [{ key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_kg: "" }],
   );
   const [wastes, setWastes] = useState<WasteLine[]>(
     batch?.wastes.length
@@ -97,49 +122,60 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
           key: String(line.id),
           category_id: line.categoryId,
           qty_kg: line.qtyKg,
-          note: line.note,
         }))
-      : [{ key: newKey(), category_id: scraps[0]?.id ?? "", qty_kg: 0, note: "" }],
+      : [{ key: newKey(), category_id: scraps[0]?.id ?? "", qty_kg: "" }],
   );
   const [confirmPost, setConfirmPost] = useState(false);
   const [danaCategoryModal, setDanaCategoryModal] = useState<DanaCategoryModalTarget | null>(null);
   const [colorModalLineKey, setColorModalLineKey] = useState<string | null>(null);
+  const [hallModalOpen, setHallModalOpen] = useState(false);
+  const [operatorModalOpen, setOperatorModalOpen] = useState(false);
 
   const form = useForm({
     batch_date: batch?.date ?? todayIsoDate(),
-    hall_id: batch?.hallId ? String(batch.hallId) : halls[0] ? String(halls[0].id) : "",
-    machine_id: batch?.machineId ? String(batch.machineId) : "",
-    operator: batch?.operator ?? "",
+    hall_id: defaultHallId(halls, batch?.hallId),
+    operator_id: defaultOperatorId(operators, batch?.operator),
     shift: batch?.shift ?? "",
-    notes: batch?.notes ?? "",
     post: false,
   });
 
-  const hallMachines = machines.filter((machine) => String(machine.hallId) === form.data.hall_id);
   const formError = (form.errors as Record<string, string | undefined>).form;
+  const setFormData = form.setData;
+
+  useEffect(() => {
+    if (locked || form.data.hall_id || !halls[0]) return;
+    setFormData("hall_id", String(halls[0].id));
+  }, [form.data.hall_id, halls, locked, setFormData]);
 
   const totals = useMemo(() => {
-    const totalInputKg = inputs.reduce((sum, line) => sum + (Number(line.qty_kg) || 0), 0);
-    const totalGoodOutputKg = outputs.reduce((sum, line) => sum + (Number(line.qty_kg) || 0), 0);
-    const totalWasteKg = wastes.reduce((sum, line) => sum + (Number(line.qty_kg) || 0), 0);
+    const totalInputKg = roundKg(inputs.reduce((sum, line) => sum + (Number(line.qty_kg) || 0), 0));
+    const totalGoodOutputKg = roundKg(outputs.reduce((sum, line) => sum + (Number(line.qty_kg) || 0), 0));
+    const totalWasteKg = roundKg(wastes.reduce((sum, line) => sum + (Number(line.qty_kg) || 0), 0));
     return {
       totalInputKg,
       totalGoodOutputKg,
       totalWasteKg,
-      unaccountedKg: totalInputKg - totalGoodOutputKg - totalWasteKg,
+      unaccountedKg: roundKg(totalInputKg - totalGoodOutputKg - totalWasteKg),
     };
   }, [inputs, outputs, wastes]);
 
   const payloadLines = () => ({
     inputs: inputs
-      .filter((line) => line.raw_lot_id && line.qty_kg > 0)
-      .map((line) => ({ raw_lot_id: Number(line.raw_lot_id), qty_kg: line.qty_kg })),
+      .filter((line) => line.group_key && Number(line.qty_kg) > 0)
+      .map((line) => {
+        const group = rawLots.find((entry) => entry.key === line.group_key);
+        return {
+          category_id: group?.categoryId,
+          color: group?.color ?? "",
+          qty_kg: Number(line.qty_kg) || 0,
+        };
+      }),
     outputs: outputs
-      .filter((line) => line.category_id && line.qty_kg > 0)
-      .map((line) => ({ category_id: Number(line.category_id), color: line.color, qty_kg: line.qty_kg })),
+      .filter((line) => line.category_id && Number(line.qty_kg) > 0)
+      .map((line) => ({ category_id: Number(line.category_id), color: line.color, qty_kg: Number(line.qty_kg) || 0 })),
     wastes: wastes
-      .filter((line) => line.category_id && line.qty_kg > 0)
-      .map((line) => ({ category_id: Number(line.category_id), qty_kg: line.qty_kg, note: line.note })),
+      .filter((line) => line.category_id && Number(line.qty_kg) > 0)
+      .map((line) => ({ category_id: Number(line.category_id), qty_kg: Number(line.qty_kg) || 0 })),
   });
 
   const submit = (post: boolean) => {
@@ -171,10 +207,10 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
           ) : (
             <>
               <OutlineButton href="/dana/production">Cancel</OutlineButton>
-              <SecondaryButton type="button" disabled={form.processing} onClick={() => submit(false)}>
+              <SecondaryButton type="button" processing={form.processing} onClick={() => submit(false)}>
                 Save draft
               </SecondaryButton>
-              <PrimaryButton type="button" disabled={form.processing} onClick={() => setConfirmPost(true)}>
+              <PrimaryButton type="button" processing={form.processing} onClick={() => setConfirmPost(true)}>
                 Post batch
               </PrimaryButton>
             </>
@@ -191,47 +227,40 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
             value={form.data.batch_date}
             onChange={(event) => form.setData("batch_date", event.target.value)}
           />
-          <Field label="Hall" htmlFor="hall" required>
-            <Select
-              id="hall"
-              value={form.data.hall_id}
-              disabled={locked}
-              onChange={(event) => {
-                form.setData("hall_id", event.target.value);
-                form.setData("machine_id", "");
-              }}
-            >
-              <option value="">Select hall</option>
-              {halls.map((hall) => (
-                <option key={hall.id} value={hall.id}>
-                  {hall.name}
-                </option>
-              ))}
-            </Select>
+          <Field label="Production Hall" htmlFor="hall" required>
+            <SelectWithAdd addLabel="Add production hall" disabled={locked} onAdd={() => setHallModalOpen(true)}>
+              <Select
+                id="hall"
+                value={form.data.hall_id}
+                disabled={locked}
+                onChange={(event) => form.setData("hall_id", event.target.value)}
+              >
+                {halls.length === 0 ? <option value="">No production halls</option> : null}
+                {halls.map((hall) => (
+                  <option key={hall.id} value={String(hall.id)}>
+                    {hall.name}
+                  </option>
+                ))}
+              </Select>
+            </SelectWithAdd>
           </Field>
-          <Field label="Machine" htmlFor="machine" required>
-            <Select
-              id="machine"
-              value={form.data.machine_id}
-              disabled={locked}
-              onChange={(event) => form.setData("machine_id", event.target.value)}
-            >
-              <option value="">Select machine</option>
-              {hallMachines.map((machine) => (
-                <option key={machine.id} value={machine.id}>
-                  {machine.name}
-                </option>
-              ))}
-            </Select>
+          <Field label="Operator" htmlFor="operator">
+            <SelectWithAdd addLabel="Add operator" disabled={locked} onAdd={() => setOperatorModalOpen(true)}>
+              <Select
+                id="operator"
+                value={form.data.operator_id}
+                disabled={locked}
+                onChange={(event) => form.setData("operator_id", event.target.value)}
+              >
+                <option value="">No operator</option>
+                {operators.map((operator) => (
+                  <option key={operator.id} value={String(operator.id)}>
+                    {operator.name}
+                  </option>
+                ))}
+              </Select>
+            </SelectWithAdd>
           </Field>
-          <FormField
-            id="operator"
-            label="Operator"
-            required
-            disabled={locked}
-            value={form.data.operator}
-            onChange={(event) => form.setData("operator", event.target.value)}
-          />
           <FormField
             id="shift"
             label="Shift"
@@ -240,25 +269,15 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
             placeholder="Optional"
             onChange={(event) => form.setData("shift", event.target.value)}
           />
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="prod-notes">
-              <Textarea
-                id="prod-notes"
-                disabled={locked}
-                value={form.data.notes ?? ""}
-                onChange={(event) => form.setData("notes", event.target.value)}
-              />
-            </Field>
-          </div>
         </FormSection>
 
         <FormSection
           layout="stack"
           title="Raw plastic inputs"
-          description="Consumes available raw plastic lots when the batch is posted."
+          description="Same category and color are combined. Posting deducts from the underlying lots in order."
           actions={
             locked ? null : (
-              <OutlineButton type="button" size="sm" onClick={() => setInputs((current) => [...current, { key: newKey(), raw_lot_id: "", qty_kg: 0 }])}>
+              <OutlineButton type="button" size="sm" onClick={() => setInputs((current) => [...current, { key: newKey(), group_key: "", qty_kg: "" }])}>
                 <Plus className="h-4 w-4" aria-hidden />
                 Add input
               </OutlineButton>
@@ -286,20 +305,20 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                       <Select
                         id={`in-lot-${line.key}`}
                         className="w-full"
-                        value={line.raw_lot_id}
+                        value={line.group_key}
                         disabled={locked}
                         onChange={(event) =>
                           setInputs((current) =>
                             current.map((entry) =>
-                              entry.key === line.key ? { ...entry, raw_lot_id: event.target.value ? Number(event.target.value) : "" } : entry,
+                              entry.key === line.key ? { ...entry, group_key: event.target.value } : entry,
                             ),
                           )
                         }
                       >
-                        <option value="">Select raw lot</option>
+                        <option value="">Select raw material</option>
                         {rawLots.map((lot) => (
-                          <option key={lot.id} value={lot.id}>
-                            {lot.categoryName} / {lot.color} · {lot.sortedState ?? "unsorted"} · {formatKg(lot.availableKg)} KG
+                          <option key={lot.key} value={lot.key}>
+                            {lot.categoryName} / {lot.color} · {formatKg(lot.availableKg)} KG available
                           </option>
                         ))}
                       </Select>
@@ -307,7 +326,7 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                     <ErpLineTd label="Consumed KG">
                       <Input
                         id={`in-qty-${line.key}`}
-                        type="number"
+                        type="text" inputMode="decimal"
                         min={0}
                         step="0.001"
                         className="w-full md:max-w-[8rem]"
@@ -316,7 +335,7 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                         onChange={(event) =>
                           setInputs((current) =>
                             current.map((entry) =>
-                              entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
+                              entry.key === line.key ? { ...entry, qty_kg: event.target.value } : entry,
                             ),
                           )
                         }
@@ -352,7 +371,7 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                 onClick={() =>
                   setOutputs((current) => [
                     ...current,
-                    { key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_kg: 0 },
+                    { key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_kg: "" },
                   ])
                 }
               >
@@ -375,10 +394,13 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
               {outputs.map((line, index) => (
                 <ErpLineTr key={line.key}>
                   <ErpLineTd label={`Output ${index + 1} · Data type`}>
-                    <div className="flex gap-2">
+                    <SelectWithAdd
+                      addLabel="Add data type"
+                      disabled={locked}
+                      onAdd={() => setDanaCategoryModal({ lineKey: line.key, purpose: "good" })}
+                    >
                       <Select
                         id={`out-cat-${line.key}`}
-                        className="min-w-0 flex-1"
                         value={line.category_id}
                         disabled={locked}
                         onChange={(event) => {
@@ -403,23 +425,12 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                           </option>
                         ))}
                       </Select>
-                      <OutlineButton
-                        type="button"
-                        className="shrink-0"
-                        disabled={locked}
-                        title="Add Data Type"
-                        aria-label="Add Data Type"
-                        onClick={() => setDanaCategoryModal({ lineKey: line.key, purpose: "good" })}
-                      >
-                        <Plus className="h-4 w-4" aria-hidden />
-                      </OutlineButton>
-                    </div>
+                    </SelectWithAdd>
                   </ErpLineTd>
                   <ErpLineTd label="Color">
-                    <div className="flex gap-2">
+                    <SelectWithAdd addLabel="Add color" disabled={locked} onAdd={() => setColorModalLineKey(line.key)}>
                       <Select
                         id={`out-color-${line.key}`}
-                        className="min-w-0 flex-1"
                         value={colorSelectValue(line.color, colors)}
                         disabled={locked}
                         onChange={(event) => {
@@ -438,22 +449,12 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                           </option>
                         ))}
                       </Select>
-                      <OutlineButton
-                        type="button"
-                        className="shrink-0"
-                        disabled={locked}
-                        title="Add Color"
-                        aria-label="Add Color"
-                        onClick={() => setColorModalLineKey(line.key)}
-                      >
-                        <Plus className="h-4 w-4" aria-hidden />
-                      </OutlineButton>
-                    </div>
+                    </SelectWithAdd>
                   </ErpLineTd>
                   <ErpLineTd label="KG">
                     <Input
                       id={`out-qty-${line.key}`}
-                      type="number"
+                      type="text" inputMode="decimal"
                       min={0}
                       step="0.001"
                       className="w-full md:max-w-[8rem]"
@@ -462,7 +463,7 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                       onChange={(event) =>
                         setOutputs((current) =>
                           current.map((entry) =>
-                            entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
+                            entry.key === line.key ? { ...entry, qty_kg: event.target.value } : entry,
                           ),
                         )
                       }
@@ -495,7 +496,7 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                 type="button"
                 size="sm"
                 onClick={() =>
-                  setWastes((current) => [...current, { key: newKey(), category_id: scraps[0]?.id ?? "", qty_kg: 0, note: "" }])
+                  setWastes((current) => [...current, { key: newKey(), category_id: scraps[0]?.id ?? "", qty_kg: "" }])
                 }
               >
                 <Plus className="h-4 w-4" aria-hidden />
@@ -509,7 +510,6 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
               <tr>
                 <ErpLineTh>Scrap / waste type</ErpLineTh>
                 <ErpLineTh>KG</ErpLineTh>
-                <ErpLineTh>Note</ErpLineTh>
                 <ErpLineTh align="center">Actions</ErpLineTh>
               </tr>
             </ErpLineThead>
@@ -517,10 +517,13 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
               {wastes.map((line, index) => (
                 <ErpLineTr key={line.key}>
                   <ErpLineTd label={`Scrap ${index + 1} · Type`}>
-                    <div className="flex gap-2">
+                    <SelectWithAdd
+                      addLabel="Add scrap type"
+                      disabled={locked}
+                      onAdd={() => setDanaCategoryModal({ lineKey: line.key, purpose: "scrap" })}
+                    >
                       <Select
                         id={`w-cat-${line.key}`}
-                        className="min-w-0 flex-1"
                         value={line.category_id}
                         disabled={locked}
                         onChange={(event) =>
@@ -540,22 +543,12 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                           </option>
                         ))}
                       </Select>
-                      <OutlineButton
-                        type="button"
-                        className="shrink-0"
-                        disabled={locked}
-                        title="Add Scrap Type"
-                        aria-label="Add Scrap Type"
-                        onClick={() => setDanaCategoryModal({ lineKey: line.key, purpose: "scrap" })}
-                      >
-                        <Plus className="h-4 w-4" aria-hidden />
-                      </OutlineButton>
-                    </div>
+                    </SelectWithAdd>
                   </ErpLineTd>
                   <ErpLineTd label="KG">
                     <Input
                       id={`w-qty-${line.key}`}
-                      type="number"
+                      type="text" inputMode="decimal"
                       min={0}
                       step="0.001"
                       className="w-full md:max-w-[8rem]"
@@ -564,20 +557,8 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
                       onChange={(event) =>
                         setWastes((current) =>
                           current.map((entry) =>
-                            entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
+                            entry.key === line.key ? { ...entry, qty_kg: event.target.value } : entry,
                           ),
-                        )
-                      }
-                    />
-                  </ErpLineTd>
-                  <ErpLineTd label="Note">
-                    <Input
-                      id={`w-note-${line.key}`}
-                      disabled={locked}
-                      value={line.note}
-                      onChange={(event) =>
-                        setWastes((current) =>
-                          current.map((entry) => (entry.key === line.key ? { ...entry, note: event.target.value } : entry)),
                         )
                       }
                     />
@@ -621,10 +602,30 @@ export function ProductionFormMysql({ batch, rawLots, halls, machines, categorie
         description={`This will consume ${formatKg(totals.totalInputKg)} KG of raw plastic and add ${formatKg(totals.totalGoodOutputKg)} KG of Dana stock. Unaccounted ${formatKg(totals.unaccountedKg)} KG stays on the batch.`}
         confirmLabel="Post batch"
         tone="primary"
+        busy={form.processing}
         onCancel={() => setConfirmPost(false)}
-        onConfirm={() => {
-          setConfirmPost(false);
-          submit(true);
+        onConfirm={() => submit(true)}
+      />
+
+      <QuickAddHallModal
+        open={hallModalOpen}
+        inertiaOnly={["halls", "flash"]}
+        onClose={() => setHallModalOpen(false)}
+        onCreated={(id) => {
+          setHallModalOpen(false);
+          form.setData("hall_id", String(id));
+          toast.push({ tone: "success", title: "Production hall added" });
+        }}
+      />
+
+      <QuickAddOperatorModal
+        open={operatorModalOpen}
+        inertiaOnly={["operators", "flash"]}
+        onClose={() => setOperatorModalOpen(false)}
+        onCreated={(id) => {
+          setOperatorModalOpen(false);
+          form.setData("operator_id", String(id));
+          toast.push({ tone: "success", title: "Operator added" });
         }}
       />
 

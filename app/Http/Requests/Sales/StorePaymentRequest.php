@@ -21,7 +21,6 @@ class StorePaymentRequest extends FormRequest
             'amount' => ['required', 'numeric', 'min:0.01'],
             'method' => ['required', Rule::in(['cash', 'bank', 'jazzcash', 'easypaisa', 'other'])],
             'reference' => ['nullable', 'string', 'max:128'],
-            'notes' => ['nullable', 'string'],
             'allocations' => ['nullable', 'array'],
             'allocations.*.target_type' => ['required', Rule::in(['sales_invoice', 'plastic_receipt', 'dana_purchase'])],
             'allocations.*.target_id' => ['required', 'string', 'max:64'],

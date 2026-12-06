@@ -2,6 +2,7 @@ import {
   Banknote,
   BarChart3,
   Boxes,
+  CalendarCheck,
   ClipboardList,
   Factory,
   FileText,
@@ -95,9 +96,10 @@ export const navGroups: NavGroup[] = [
     label: "People & Finance",
     items: [
       item("People & Finance", "People & Khata", "/people/khata", Users, false),
-      item("People & Finance", "Machine Operators", "/people/operators", HardHat, false),
+      item("People & Finance", "Workers", "/people/operators", HardHat, false),
       item("People & Finance", "Payroll", "/people/payroll", Banknote, false),
       item("People & Finance", "Expenses", "/people/expenses", Wallet, false),
+      item("People & Finance", "Daily Closing", "/people/daily-closing", CalendarCheck, false),
     ],
   },
   {

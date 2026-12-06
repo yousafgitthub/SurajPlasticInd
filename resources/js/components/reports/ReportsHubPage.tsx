@@ -4,10 +4,8 @@ import { Link } from "@inertiajs/react";
 import { ListingPage } from "@/components/patterns/ListingPage";
 import { OutlineButton, SummaryCard } from "@/components/ui";
 import { REPORT_CARDS } from "@/reports/catalog";
-import { useFactoryStore } from "@/store/FactoryStore";
 
 export function ReportsHubPage() {
-  const { persistenceNote } = useFactoryStore();
   const stock = REPORT_CARDS.filter((card) => card.group === "stock");
   const production = REPORT_CARDS.filter((card) => card.group === "production");
   const financial = REPORT_CARDS.filter((card) => card.group === "financial");
@@ -15,7 +13,7 @@ export function ReportsHubPage() {
   return (
     <ListingPage
       title="Reports"
-      description={`Factory reports from live workspace records. ${persistenceNote}`}
+      description="Factory reports from posted MySQL records."
       breadcrumbs={[{ label: "Reports" }]}
       actions={
         <>

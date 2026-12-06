@@ -27,6 +27,7 @@ export function QuickAddCategoryModal({ open, onClose, onCreated }: Props) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (processing) return;
     setProcessing(true);
     setErrors({});
     router.post(
@@ -73,7 +74,7 @@ export function QuickAddCategoryModal({ open, onClose, onCreated }: Props) {
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
             Cancel
           </OutlineButton>
-          <PrimaryButton type="submit" form="quick-add-category-form" disabled={processing}>
+          <PrimaryButton type="submit" form="quick-add-category-form" processing={processing}>
             Save category
           </PrimaryButton>
         </>

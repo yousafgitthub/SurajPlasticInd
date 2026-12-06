@@ -51,6 +51,17 @@ class DanaProductionTest extends TestCase
         $this->scrapDana = DanaCategory::query()->where('legacy_id', 'dana_scrap')->firstOrFail();
     }
 
+    public function test_create_form_includes_active_production_halls(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('dana.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('dana/production/new')
+                ->has('halls')
+                ->where('halls.0.name', 'Hall A'));
+    }
+
     public function test_empty_list_renders_without_factory_store_props(): void
     {
         $this->actingAs($this->admin)
@@ -101,13 +112,24 @@ class DanaProductionTest extends TestCase
         $this->assertSame(2, StockMovement::query()->where('reference_type', 'dana_production')->count());
     }
 
-    public function test_draft_and_scrap_output_rules_are_enforced(): void
+    public function test_machine_and_operator_are_optional(): void
     {
         $lot = $this->postedRawLot();
 
         $this->actingAs($this->admin)->post(route('dana.production.store'), $this->payload($lot, [
+            'machine_id' => null,
             'operator' => '',
-        ]))->assertSessionHasErrors();
+            'notes' => '',
+        ]))->assertRedirect();
+
+        $batch = DanaProductionBatch::query()->firstOrFail();
+        $this->assertNull($batch->machine_id);
+        $this->assertSame('', $batch->operator);
+    }
+
+    public function test_draft_and_scrap_output_rules_are_enforced(): void
+    {
+        $lot = $this->postedRawLot();
 
         $this->actingAs($this->admin)->post(route('dana.production.store'), $this->payload($lot, [
             'outputs' => [[
@@ -119,11 +141,111 @@ class DanaProductionTest extends TestCase
         ]))->assertSessionHasErrors();
     }
 
-    public function test_output_plus_scrap_cannot_exceed_input(): void
+    public function test_raw_lots_of_same_category_and_color_are_grouped_and_consumed_fifo(): void
+    {
+        $first = $this->postedRawLot(10);
+        $second = $this->postedRawLot(10);
+        $third = $this->postedRawLot(10);
+        $otherColor = $this->postedRawLot(10, 'Blue');
+
+        $this->actingAs($this->admin)
+            ->get(route('dana.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('dana/production/new')
+                ->where('rawLots', function ($lots) {
+                    $rows = collect($lots);
+                    $green = $rows->first(fn ($lot) => ($lot['color'] ?? null) === 'Green');
+
+                    return $rows->count() === 2
+                        && $green
+                        && abs((float) $green['availableKg'] - 30.0) < 0.001;
+                }));
+
+        $this->actingAs($this->admin)->post(route('dana.production.store'), $this->payload($first, [
+            'machine_id' => null,
+            'operator' => '',
+            'inputs' => [[
+                'category_id' => $this->category->id,
+                'color' => 'Green',
+                'qty_kg' => 25,
+            ]],
+            'outputs' => [[
+                'category_id' => $this->whiteDana->id,
+                'color' => 'White',
+                'qty_kg' => 20,
+            ]],
+            'wastes' => [],
+            'post' => true,
+        ]))->assertRedirect();
+
+        $this->assertEqualsWithDelta(0.0, (float) $first->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $second->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(5.0, (float) $third->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(10.0, (float) $otherColor->fresh()->available_kg, 0.001);
+
+        $batch = DanaProductionBatch::query()->with('inputs')->firstOrFail();
+        $this->assertCount(3, $batch->inputs);
+        $this->assertEqualsWithDelta(10.0, (float) $batch->inputs[0]->qty_kg, 0.001);
+        $this->assertEqualsWithDelta(10.0, (float) $batch->inputs[1]->qty_kg, 0.001);
+        $this->assertEqualsWithDelta(5.0, (float) $batch->inputs[2]->qty_kg, 0.001);
+        $this->assertSame($first->id, (int) $batch->inputs[0]->raw_lot_id);
+        $this->assertSame($second->id, (int) $batch->inputs[1]->raw_lot_id);
+        $this->assertSame($third->id, (int) $batch->inputs[2]->raw_lot_id);
+    }
+
+    public function test_three_mix_blue_lots_show_one_30kg_option_and_consume_15_fifo(): void
+    {
+        $mix = MaterialCategory::query()->where('is_unsorted_bucket', true)->firstOrFail();
+        $first = $this->postedRawLot(10, 'Blue', $mix);
+        $second = $this->postedRawLot(10, 'Blue', $mix);
+        $third = $this->postedRawLot(10, 'Blue', $mix);
+
+        $this->actingAs($this->admin)
+            ->get(route('dana.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('dana/production/new')
+                ->where('rawLots', function ($lots) {
+                    $rows = collect($lots);
+                    $mixBlue = $rows->first(fn ($lot) => ($lot['color'] ?? null) === 'Blue');
+
+                    return $rows->count() === 1
+                        && $mixBlue
+                        && abs((float) $mixBlue['availableKg'] - 30.0) < 0.001;
+                }));
+
+        $this->actingAs($this->admin)->post(route('dana.production.store'), $this->payload($first, [
+            'machine_id' => null,
+            'operator' => '',
+            'inputs' => [[
+                'category_id' => $mix->id,
+                'color' => 'Blue',
+                'qty_kg' => 15,
+            ]],
+            'outputs' => [[
+                'category_id' => $this->whiteDana->id,
+                'color' => 'White',
+                'qty_kg' => 12,
+            ]],
+            'wastes' => [],
+            'post' => true,
+        ]))->assertRedirect();
+
+        $this->assertEqualsWithDelta(0.0, (float) $first->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(5.0, (float) $second->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(10.0, (float) $third->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(15.0, (float) StockLot::query()
+            ->whereIn('id', [$first->id, $second->id, $third->id])
+            ->sum('available_kg'), 0.001);
+    }
+
+    public function test_good_output_and_scrap_may_exceed_input(): void
     {
         $lot = $this->postedRawLot();
 
         $this->actingAs($this->admin)->post(route('dana.production.store'), $this->payload($lot, [
+            'post' => true,
             'outputs' => [[
                 'category_id' => $this->whiteDana->id,
                 'color' => 'White',
@@ -134,7 +256,16 @@ class DanaProductionTest extends TestCase
                 'qty_kg' => 20,
                 'note' => 'too much',
             ]],
-        ]))->assertSessionHasErrors();
+        ]))->assertRedirect();
+
+        $batch = DanaProductionBatch::query()->firstOrFail();
+        $this->assertEqualsWithDelta(100.0, (float) $batch->total_input_kg, 0.001);
+        $this->assertEqualsWithDelta(90.0, (float) $batch->total_good_output_kg, 0.001);
+        $this->assertEqualsWithDelta(20.0, (float) $batch->total_waste_kg, 0.001);
+        $this->assertEqualsWithDelta(-10.0, (float) $batch->unaccounted_kg, 0.001);
+        $this->assertEqualsWithDelta(50.0, (float) $lot->fresh()->available_kg, 0.001);
+        $danaLot = StockLot::query()->where('stock_kind', 'dana')->firstOrFail();
+        $this->assertEqualsWithDelta(90.0, (float) $danaLot->available_kg, 0.001);
     }
 
     public function test_posted_batch_cannot_be_posted_twice(): void
@@ -162,6 +293,26 @@ class DanaProductionTest extends TestCase
         $this->assertEqualsWithDelta($before, (float) $lot->fresh()->available_kg, 0.001);
         $this->assertSame(0, StockMovement::query()->where('reference_type', 'dana_production')->count());
         $this->assertSame(0, StockLot::query()->where('stock_kind', 'dana')->where('available_kg', '>', 0.001)->count());
+    }
+
+    public function test_cancel_does_not_delete_unrelated_empty_raw_lots(): void
+    {
+        $consumedLot = $this->postedRawLot(100);
+        $this->actingAs($this->admin)->post(route('dana.production.store'), $this->payload($consumedLot, [
+            'post' => true,
+            'inputs' => [['raw_lot_id' => $consumedLot->id, 'qty_kg' => 100]],
+        ]));
+        $this->assertEqualsWithDelta(0.0, (float) $consumedLot->fresh()->available_kg, 0.001);
+
+        $nextLot = $this->postedRawLot(150);
+        $this->actingAs($this->admin)->post(route('dana.production.store'), $this->payload($nextLot, ['post' => true]));
+        $laterBatch = DanaProductionBatch::query()->orderByDesc('id')->firstOrFail();
+
+        $this->actingAs($this->admin)->post(route('dana.production.cancel', $laterBatch))->assertRedirect();
+
+        $this->assertNotNull($consumedLot->fresh());
+        $this->assertEqualsWithDelta(0.0, (float) $consumedLot->fresh()->available_kg, 0.001);
+        $this->assertGreaterThan(0, StockMovement::query()->where('lot_id', $consumedLot->id)->count());
     }
 
     public function test_dashboard_includes_posted_dana_production_only(): void
@@ -217,17 +368,20 @@ class DanaProductionTest extends TestCase
         ], $overrides);
     }
 
-    private function postedRawLot(): StockLot
+    private function postedRawLot(float $qtyKg = 150, string $color = 'Green', ?MaterialCategory $category = null): StockLot
     {
+        $existingIds = StockLot::query()->where('stock_kind', 'raw_plastic')->pluck('id');
+        $category ??= $this->category;
+
         $this->actingAs($this->admin)->post(route('receipts.store'), [
             'receipt_date' => now('Asia/Karachi')->toDateString(),
             'person_id' => $this->supplier->id,
             'vehicle_ref' => 'ABC-123',
             'paid_amount' => 0,
             'lines' => [[
-                'category_id' => $this->category->id,
-                'color_id' => $this->materialColorId('Green'),
-                'qty_kg' => 150,
+                'category_id' => $category->id,
+                'color_id' => $this->materialColorId($color),
+                'qty_kg' => $qtyKg,
                 'rate_per_kg' => 50,
             ]],
             'post' => true,
@@ -235,6 +389,9 @@ class DanaProductionTest extends TestCase
 
         PlasticReceipt::query()->firstOrFail();
 
-        return StockLot::query()->where('stock_kind', 'raw_plastic')->firstOrFail();
+        return StockLot::query()
+            ->where('stock_kind', 'raw_plastic')
+            ->whereNotIn('id', $existingIds)
+            ->firstOrFail();
     }
 }

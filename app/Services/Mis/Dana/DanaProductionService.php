@@ -6,10 +6,12 @@ use App\Enums\DocumentStatus;
 use App\Models\Mis\BagProductionInput;
 use App\Models\Mis\DanaCategory;
 use App\Models\Mis\DanaProductionBatch;
-use App\Models\Mis\Machine;
+use App\Models\Mis\Person;
 use App\Models\Mis\StockLot;
 use App\Services\Mis\DocumentNumberService;
+use App\Services\Mis\UnaccountedProductionService;
 use App\Support\Mis\MisMath;
+use App\Support\Mis\UnaccountedKg;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +20,7 @@ final class DanaProductionService
     public function __construct(
         private readonly DocumentNumberService $numbers,
         private readonly DanaProductionPostingService $posting,
+        private readonly UnaccountedProductionService $unaccounted,
     ) {}
 
     /**
@@ -103,15 +106,10 @@ final class DanaProductionService
      */
     public function saveDraft(?DanaProductionBatch $existing, array $payload, int $userId): DanaProductionBatch
     {
-        $inputs = $this->normalizeInputs($payload['inputs'] ?? []);
+        $inputs = $this->normalizeInputs($payload['inputs'] ?? [], $existing);
         $outputs = $this->normalizeOutputs($payload['outputs'] ?? []);
         $wastes = $this->normalizeWastes($payload['wastes'] ?? []);
         $categories = DanaCategory::query()->get()->keyBy('id');
-
-        $machine = Machine::query()->find((int) ($payload['machine_id'] ?? 0));
-        if ($machine && (int) $machine->hall_id !== (int) ($payload['hall_id'] ?? 0)) {
-            throw new \InvalidArgumentException('Selected machine does not belong to the selected hall.');
-        }
 
         $availableByLot = $this->availableByLot($existing);
         $errors = DanaProductionValidation::validate($payload, $inputs, $outputs, $wastes, $availableByLot, $categories);
@@ -138,10 +136,9 @@ final class DanaProductionService
             $batch->fill([
                 'batch_date' => $payload['batch_date'],
                 'hall_id' => $payload['hall_id'],
-                'machine_id' => $payload['machine_id'],
-                'operator' => trim((string) ($payload['operator'] ?? '')),
+                'machine_id' => $payload['machine_id'] ?? null,
+                'operator' => $this->resolveOperator($payload),
                 'shift' => trim((string) ($payload['shift'] ?? '')),
-                'notes' => trim((string) ($payload['notes'] ?? '')),
                 'total_input_kg' => $totals['total_input_kg'],
                 'total_good_output_kg' => $totals['total_good_output_kg'],
                 'total_waste_kg' => $totals['total_waste_kg'],
@@ -193,7 +190,7 @@ final class DanaProductionService
     {
         $keepIds = $existing?->inputs->pluck('raw_lot_id')->all() ?? [];
 
-        return StockLot::query()
+        $lots = StockLot::query()
             ->where('stock_kind', 'raw_plastic')
             ->where(function ($q) use ($keepIds) {
                 $q->where('available_kg', '>', MisMath::KG_EPS);
@@ -201,17 +198,33 @@ final class DanaProductionService
                     $q->orWhereIn('id', $keepIds);
                 }
             })
-            ->with(['category:id,name', 'person:id,name'])
-            ->orderByDesc('last_movement_at')
-            ->get(['id', 'category_id', 'person_id', 'color', 'sorted_state', 'available_kg'])
-            ->map(fn (StockLot $lot) => [
-                'id' => $lot->id,
-                'categoryName' => $lot->category?->name,
-                'personName' => $lot->person?->name,
-                'color' => $lot->color,
-                'sortedState' => $lot->sorted_state,
-                'availableKg' => (float) $lot->available_kg,
-            ])
+            ->with(['category:id,name'])
+            ->orderBy('id')
+            ->get(['id', 'category_id', 'color', 'available_kg']);
+
+        $groups = [];
+        foreach ($lots as $lot) {
+            $key = $this->rawGroupKey((int) $lot->category_id, (string) $lot->color);
+            if (! isset($groups[$key])) {
+                $groups[$key] = [
+                    'key' => $key,
+                    'categoryId' => (int) $lot->category_id,
+                    'categoryName' => $lot->category?->name,
+                    'color' => (string) $lot->color,
+                    'availableKg' => 0.0,
+                ];
+            }
+            $groups[$key]['availableKg'] += (float) $lot->available_kg;
+        }
+
+        return collect($groups)
+            ->map(function (array $group) {
+                $group['availableKg'] = round((float) $group['availableKg'], 3);
+
+                return $group;
+            })
+            ->sortBy(fn (array $group) => mb_strtolower(($group['categoryName'] ?? '').' '.$group['color']))
+            ->values()
             ->all();
     }
 
@@ -221,6 +234,7 @@ final class DanaProductionService
     public function transformBatch(DanaProductionBatch $batch): array
     {
         $batch->loadMissing(['inputs.rawLot.category', 'outputs.category', 'wastes.category', 'hall', 'machine']);
+        $totals = $this->unaccounted->danaTotals($batch);
 
         return [
             'id' => $batch->id,
@@ -233,16 +247,19 @@ final class DanaProductionService
             'operator' => $batch->operator,
             'shift' => $batch->shift,
             'notes' => $batch->notes,
-            'totalInputKg' => (float) $batch->total_input_kg,
-            'totalGoodOutputKg' => (float) $batch->total_good_output_kg,
-            'totalWasteKg' => (float) $batch->total_waste_kg,
-            'unaccountedKg' => (float) $batch->unaccounted_kg,
+            'totalInputKg' => $totals['inputKg'],
+            'totalGoodOutputKg' => $totals['goodKg'],
+            'totalWasteKg' => $totals['wasteKg'],
+            'unaccountedKg' => $totals['unaccountedKg'],
             'status' => $batch->status->value,
             'postedAt' => $batch->posted_at?->toIso8601String(),
             'inputs' => $batch->inputs->map(fn ($line) => [
                 'id' => $line->id,
                 'rawLotId' => $line->raw_lot_id,
                 'qtyKg' => (float) $line->qty_kg,
+                'categoryId' => $line->rawLot?->category_id,
+                'color' => $line->rawLot?->color ?? '',
+                'groupKey' => $this->rawGroupKey((int) ($line->rawLot?->category_id ?? 0), (string) ($line->rawLot?->color ?? '')),
                 'lotLabel' => trim(($line->rawLot?->category?->name ?? 'Lot').' / '.($line->rawLot?->color ?? '')),
             ])->values()->all(),
             'outputs' => $batch->outputs->map(fn ($line) => [
@@ -319,7 +336,7 @@ final class DanaProductionService
             'total_input_kg' => MisMath::roundKg($inputKg),
             'total_good_output_kg' => MisMath::roundKg($goodKg),
             'total_waste_kg' => MisMath::roundKg($wasteKg),
-            'unaccounted_kg' => MisMath::roundKg($inputKg - $goodKg - $wasteKg),
+            'unaccounted_kg' => UnaccountedKg::of($inputKg, $goodKg, $wasteKg),
         ];
     }
 
@@ -327,21 +344,134 @@ final class DanaProductionService
      * @param  mixed  $lines
      * @return list<array<string, mixed>>
      */
-    private function normalizeInputs(mixed $lines): array
+    private function normalizeInputs(mixed $lines, ?DanaProductionBatch $existing = null): array
     {
-        $out = [];
+        $direct = [];
+        $groups = [];
         foreach (is_array($lines) ? $lines : [] as $line) {
             $qty = (float) ($line['qty_kg'] ?? 0);
-            if ($qty <= 0 && empty($line['raw_lot_id'])) {
+            $rawLotId = (int) ($line['raw_lot_id'] ?? 0);
+            $categoryId = (int) ($line['category_id'] ?? 0);
+            $color = trim((string) ($line['color'] ?? ''));
+
+            if ($qty <= 0 && $rawLotId === 0 && $categoryId === 0) {
                 continue;
             }
-            $out[] = [
-                'raw_lot_id' => (int) ($line['raw_lot_id'] ?? 0),
-                'qty_kg' => MisMath::roundKg($qty),
-            ];
+
+            if ($categoryId > 0) {
+                $key = $this->rawGroupKey($categoryId, $color);
+                if (! isset($groups[$key])) {
+                    $groups[$key] = [
+                        'category_id' => $categoryId,
+                        'color' => $color,
+                        'qty_kg' => 0.0,
+                    ];
+                }
+                $groups[$key]['qty_kg'] += $qty;
+
+                continue;
+            }
+
+            if ($rawLotId > 0) {
+                $direct[] = [
+                    'raw_lot_id' => $rawLotId,
+                    'qty_kg' => MisMath::roundKg($qty),
+                ];
+            }
+        }
+
+        $allocated = $groups === [] ? [] : $this->allocateGroupedInputs(array_values($groups), $existing);
+
+        return [...$allocated, ...$direct];
+    }
+
+    /**
+     * @param  list<array{category_id: int, color: string, qty_kg: float}>  $groups
+     * @return list<array<string, mixed>>
+     */
+    private function allocateGroupedInputs(array $groups, ?DanaProductionBatch $existing): array
+    {
+        $available = $this->availableLotsForGroups($existing);
+        $out = [];
+
+        foreach ($groups as $group) {
+            $key = $this->rawGroupKey((int) $group['category_id'], (string) $group['color']);
+            $remaining = (float) $group['qty_kg'];
+            $lots = $available[$key] ?? [];
+            $availableKg = array_sum(array_map(fn (array $lot) => (float) $lot['available'], $lots));
+
+            if ($remaining - $availableKg > MisMath::KG_EPS) {
+                throw new \InvalidArgumentException(
+                    'Raw material consumption '.MisMath::roundKg($remaining).' KG exceeds available '.MisMath::roundKg($availableKg).' KG for this category and color.'
+                );
+            }
+
+            foreach ($lots as $index => $lot) {
+                if ($remaining <= MisMath::KG_EPS) {
+                    break;
+                }
+                $take = min($remaining, (float) $lot['available']);
+                if ($take <= MisMath::KG_EPS) {
+                    continue;
+                }
+                $out[] = [
+                    'raw_lot_id' => (int) $lot['id'],
+                    'qty_kg' => MisMath::roundKg($take),
+                ];
+                $remaining -= $take;
+                $available[$key][$index]['available'] = (float) $lot['available'] - $take;
+            }
         }
 
         return $out;
+    }
+
+    /**
+     * @return array<string, list<array{id: int, available: float}>>
+     */
+    private function availableLotsForGroups(?DanaProductionBatch $existing): array
+    {
+        $availableByLot = $this->availableByLot($existing);
+        $lots = StockLot::query()
+            ->where('stock_kind', 'raw_plastic')
+            ->orderBy('id')
+            ->get(['id', 'category_id', 'color']);
+
+        $grouped = [];
+        foreach ($lots as $lot) {
+            $qty = (float) ($availableByLot[$lot->id] ?? 0);
+            if ($qty <= MisMath::KG_EPS) {
+                continue;
+            }
+            $key = $this->rawGroupKey((int) $lot->category_id, (string) $lot->color);
+            $grouped[$key][] = [
+                'id' => (int) $lot->id,
+                'available' => $qty,
+            ];
+        }
+
+        return $grouped;
+    }
+
+    private function rawGroupKey(int $categoryId, string $color): string
+    {
+        return $categoryId.'|'.mb_strtolower(trim($color));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolveOperator(array $payload): string
+    {
+        $operatorId = (int) ($payload['operator_id'] ?? 0);
+        if ($operatorId > 0) {
+            $name = Person::query()->whereKey($operatorId)->value('name');
+            if (is_string($name) && trim($name) !== '') {
+                return trim($name);
+            }
+        }
+
+        return trim((string) ($payload['operator'] ?? ''));
     }
 
     /**

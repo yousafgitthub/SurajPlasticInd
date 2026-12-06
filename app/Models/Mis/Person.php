@@ -16,6 +16,11 @@ class Person extends Model
         return $this->hasMany(PersonRole::class, 'person_id');
     }
 
+    public function khataEntries(): HasMany
+    {
+        return $this->hasMany(KhataEntry::class, 'person_id');
+    }
+
     public function hasRole(string $role): bool
     {
         return $this->roles->contains('role', $role);

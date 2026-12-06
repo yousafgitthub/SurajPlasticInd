@@ -123,7 +123,6 @@ final class PlasticSortingService
                 'source_receipt_id' => (string) $sourceLot->source_receipt_id,
                 'hall' => trim((string) ($payload['hall'] ?? '')),
                 'operator' => trim((string) ($payload['operator'] ?? '')),
-                'notes' => trim((string) ($payload['notes'] ?? '')),
                 'input_kg' => MisMath::roundKg((float) $payload['input_kg']),
                 'unsorted_remainder_kg' => MisMath::roundKg((float) ($payload['unsorted_remainder_kg'] ?? 0)),
                 'status' => DocumentStatus::Draft,

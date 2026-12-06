@@ -19,12 +19,15 @@ final class DashboardService
 {
     public const TIMEZONE = 'Asia/Karachi';
 
+    public function __construct(private readonly UnaccountedProductionService $unaccounted) {}
+
     /**
      * @return array{
      *     stock: array<string, float>,
      *     finance: array<string, float|int>,
      *     production: array<string, float|int>,
      *     danaToday: array<string, mixed>|null,
+     *     bagsToday: array<string, mixed>|null,
      *     hallsThisMonth: list<array<string, mixed>>,
      *     activity: list<array<string, mixed>>,
      *     period: array<string, string>
@@ -44,7 +47,8 @@ final class DashboardService
             'production' => $this->productionTotals($posted, $monthStart, $monthEnd),
             'today' => $this->todayTotals($posted, $today),
             'finishedByProduct' => $this->finishedByProduct(),
-            'danaToday' => $this->danaProductionForDate($posted, $today),
+            'danaToday' => $this->unaccounted->danaForDate($today),
+            'bagsToday' => $this->unaccounted->bagsForDate($today),
             'hallsThisMonth' => $this->hallProduction($posted, $monthStart, $monthEnd),
             'activity' => $this->recentActivity($posted),
             'weekly' => $this->weeklyTrend($posted, $now),
@@ -206,52 +210,6 @@ final class DashboardService
             'bagKgThisMonth' => $this->float($bags?->kg),
             'danaBatchesThisMonth' => (int) ($dana?->batches ?? 0),
             'bagBatchesThisMonth' => (int) ($bags?->batches ?? 0),
-        ];
-    }
-
-    /** @return array<string, mixed>|null */
-    private function danaProductionForDate(string $posted, string $date): ?array
-    {
-        $summary = DanaProductionBatch::query()
-            ->where('status', $posted)
-            ->whereDate('batch_date', $date)
-            ->selectRaw('
-                COUNT(*) as batch_count,
-                COALESCE(SUM(total_input_kg), 0) as input_kg,
-                COALESCE(SUM(total_good_output_kg), 0) as good_kg,
-                COALESCE(SUM(total_waste_kg), 0) as waste_kg,
-                COALESCE(SUM(unaccounted_kg), 0) as unaccounted_kg
-            ')
-            ->first();
-
-        $batchCount = (int) ($summary?->batch_count ?? 0);
-        if ($batchCount === 0) {
-            return null;
-        }
-
-        $lines = DB::table('mis_dana_production_outputs as o')
-            ->join('mis_dana_production_batches as b', 'b.id', '=', 'o.batch_id')
-            ->join('mis_dana_categories as c', 'c.id', '=', 'o.category_id')
-            ->where('b.status', $posted)
-            ->whereDate('b.batch_date', $date)
-            ->groupBy('c.id', 'c.name')
-            ->orderBy('c.name')
-            ->selectRaw('c.id, c.name as label, COALESCE(SUM(o.qty_kg), 0) as kg')
-            ->get()
-            ->map(fn ($row) => [
-                'id' => 'cat-'.$row->id,
-                'label' => (string) $row->label,
-                'kg' => $this->float($row->kg),
-            ])
-            ->all();
-
-        return [
-            'inputKg' => $this->float($summary?->input_kg),
-            'goodOutputKg' => $this->float($summary?->good_kg),
-            'wasteKg' => $this->float($summary?->waste_kg),
-            'unaccountedKg' => $this->float($summary?->unaccounted_kg),
-            'batchCount' => $batchCount,
-            'lines' => $lines,
         ];
     }
 

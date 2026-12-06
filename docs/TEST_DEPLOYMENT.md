@@ -72,13 +72,21 @@ For staging without Node on the server: run `npm ci && npm run build` on a dev m
 
 12+ migrations under `database/migrations/` (users, cache, sessions, full `mis_*` schema). Run **`php artisan migrate --force`** only against the **testing** database.
 
+### Database safety (mandatory)
+
+- Never drop or truncate tables on shared/production MySQL.
+- Never run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback`, or `db:wipe` except PHPUnit (sqlite `:memory:` via `phpunit.xml`).
+- `AppServiceProvider` calls `DB::prohibitDestructiveCommands()` outside unit tests, so those Artisan commands fail against Laragon/hosting MySQL.
+- Prefer additive migrations. Do not drop columns because UI fields were removed.
+- Deploy with `php artisan migrate --force` only. Cancelled documents stay in the table; do not delete posted history.
+
 ### MySQL 1071 — root cause (utf8mb4 + shared-host index cap)
 
 **Cause:** `utf8mb4` uses up to **4 bytes/character** in indexes. Many shared hosts cap total index size at **~1000 bytes**. Laravel’s default `varchar(255)` keys exceed that; **composite** indexes on multiple strings (e.g. `failed_jobs`) fail even after shortening singles to 191.
 
 **App-wide fix:** `App\Database\ConfigureSharedMysqlSchema` (booted from `AppServiceProvider`) sets `Schema::defaultStringLength` from `config/database.php` → `schema.default_string_length` (default **191**). Multi-column indexed strings use `schema.indexed_string_length` (default **100**). Override with `DB_STRING_LENGTH` / `DB_INDEXED_STRING_LENGTH` in `.env` if needed.
 
-After deploying this code, drop all tables in **`shopoqze_suraj_test` only**, then `php artisan migrate --force`.
+The utf8mb4 index fix is already in migrations. Do **not** drop tables as a normal deploy step. If a dedicated test schema was already created with the old varchar lengths, rebuild **that test schema only** — never production.
 
 ### Runtime compatibility (shared hosting)
 

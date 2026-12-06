@@ -1,57 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useForm } from "@inertiajs/react";
 import { FormPage } from "@/components/patterns/FormPage";
-import {
-  DetailGrid,
-  DetailPanel,
-  FormField,
-  FormSection,
-  OutlineButton,
-  PrimaryButton,
-  SecondaryButton,
-  StatusBadge,
-  TabPanel,
-  Tabs,
-  useToast,
-} from "@/components/ui";
+import { Field, FormField, FormSection, OutlineButton, PrimaryButton, Select, Textarea, useToast } from "@/components/ui";
+import type { CompanyProfile } from "@/lib/brand";
+import { BRAND_NAME, normalizeReceiptLanguage } from "@/lib/brand";
 
-export function SettingsPage() {
+export function SettingsPage({ company }: { company: CompanyProfile }) {
   const toast = useToast();
-  const [tab, setTab] = useState("general");
-  const [factoryName, setFactoryName] = useState("New Suraj Plastic Industry");
-  const [errors, setErrors] = useState<string[]>([]);
+  const form = useForm({
+    company_name: company.name || BRAND_NAME,
+    company_address: company.address || "",
+    company_phone: company.phone || "",
+    receipt_language: normalizeReceiptLanguage(company.receiptLanguage),
+  });
 
   return (
     <FormPage
       title="Settings"
-      description="Shared form and detail patterns for later modules. Changes stay in this browser session only."
+      description="Company details and receipt language appear on sales receipts. Address and phone are omitted when left blank."
       breadcrumbs={[
         { label: "Home", href: "/" },
         { label: "Settings" },
       ]}
-      actions={<StatusBadge status="draft" label="Local only" />}
       errorSummary={
-        errors.length ? (
+        Object.keys(form.errors).length ? (
           <ul className="list-disc space-y-1 pl-5">
-            {errors.map((error) => (
+            {Object.values(form.errors).map((error) => (
               <li key={error}>{error}</li>
             ))}
           </ul>
         ) : null
       }
       onSubmit={() => {
-        const next: string[] = [];
-        if (!factoryName.trim()) next.push("Factory name is required.");
-        setErrors(next);
-        if (next.length) {
-          toast.push({ tone: "danger", title: "Fix the highlighted fields" });
-          return;
-        }
-        toast.push({
-          tone: "success",
-          title: "Settings kept locally",
-          description: "Nothing was written to a server.",
+        form.put("/settings", {
+          preserveScroll: true,
+          onSuccess: () => toast.push({ tone: "success", title: "Settings saved" }),
         });
       }}
       footer={
@@ -59,61 +43,65 @@ export function SettingsPage() {
           <OutlineButton
             type="button"
             onClick={() => {
-              setFactoryName("New Suraj Plastic Industry");
-              setErrors([]);
-              toast.push({ tone: "info", title: "Form reset" });
+              form.setData({
+                company_name: company.name || BRAND_NAME,
+                company_address: company.address || "",
+                company_phone: company.phone || "",
+                receipt_language: normalizeReceiptLanguage(company.receiptLanguage),
+              });
+              form.clearErrors();
             }}
           >
             Reset
           </OutlineButton>
-          <SecondaryButton type="button" onClick={() => toast.push({ tone: "info", title: "Draft kept in memory only" })}>
-            Save draft
-          </SecondaryButton>
-          <PrimaryButton type="submit">Save settings</PrimaryButton>
+          <PrimaryButton type="submit" processing={form.processing}>
+            Save settings
+          </PrimaryButton>
         </>
       }
     >
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          { id: "general", label: "General" },
-          { id: "users", label: "Users", disabled: true, disabledReason: "User roles arrive in a later phase." },
-          { id: "preview", label: "Detail preview" },
-        ]}
-      />
-
-      <TabPanel id="general" activeId={tab} className="mt-4">
-        <FormSection title="Factory profile" description="Keyboard-friendly fields with validation messages.">
-          <FormField
-            id="factory-name"
-            label="Factory name"
-            required
-            value={factoryName}
-            error={errors.find((error) => error.includes("Factory name"))}
-            onChange={(event) => setFactoryName(event.target.value)}
+      <FormSection title="Factory profile" description="These values print on the sales receipt header.">
+        <FormField
+          id="company_name"
+          label="Factory name"
+          required
+          value={form.data.company_name}
+          error={form.errors.company_name}
+          onChange={(event) => form.setData("company_name", event.target.value)}
+        />
+        <Field htmlFor="company_address" label="Company address" error={form.errors.company_address}>
+          <Textarea
+            id="company_address"
+            rows={3}
+            value={form.data.company_address}
+            aria-invalid={form.errors.company_address ? true : undefined}
+            onChange={(event) => form.setData("company_address", event.target.value)}
           />
-          <FormField id="timezone" label="Timezone" value="Asia/Karachi" readOnly />
-          <FormField id="unit" label="Default unit" value="KG" readOnly hint="Quantity unit for stock and production." />
-          <FormField id="currency" label="Currency" value="PKR" readOnly />
-        </FormSection>
-      </TabPanel>
-
-      <TabPanel id="preview" activeId={tab} className="mt-4 space-y-4">
-        <DetailPanel title="Summary" description="Modules can reuse this detail layout for posted transactions.">
-          <DetailGrid
-            items={[
-              { label: "Reference", value: "SET-LOCAL" },
-              { label: "Date", value: new Date().toISOString().slice(0, 10) },
-              { label: "Status", value: <StatusBadge status="draft" /> },
-              { label: "Factory", value: factoryName || "—" },
-            ]}
-          />
-        </DetailPanel>
-        <DetailPanel title="Audit" description="Activity history will attach here when modules post records.">
-          <p className="text-sm text-brand-muted">No audit events yet.</p>
-        </DetailPanel>
-      </TabPanel>
+        </Field>
+        <FormField
+          id="company_phone"
+          label="Company phone number"
+          value={form.data.company_phone}
+          error={form.errors.company_phone}
+          onChange={(event) => form.setData("company_phone", event.target.value)}
+        />
+        <FormField id="timezone" label="Timezone" value="Asia/Karachi" readOnly />
+        <FormField id="unit" label="Default unit" value="KG" readOnly hint="Quantity unit for stock and production." />
+        <FormField id="currency" label="Currency" value="PKR" readOnly />
+      </FormSection>
+      <FormSection title="Receipt" description="New print previews use this language. Existing invoices are not changed.">
+        <Field htmlFor="receipt_language" label="Default receipt language" error={form.errors.receipt_language} required>
+          <Select
+            id="receipt_language"
+            value={form.data.receipt_language}
+            aria-invalid={form.errors.receipt_language ? true : undefined}
+            onChange={(event) => form.setData("receipt_language", normalizeReceiptLanguage(event.target.value))}
+          >
+            <option value="en">English</option>
+            <option value="ur">اردو (Urdu)</option>
+          </Select>
+        </Field>
+      </FormSection>
     </FormPage>
   );
 }

@@ -13,10 +13,11 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
+  SelectWithAdd,
   useToast,
 } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import type {
   InvoiceDetail,
@@ -25,7 +26,17 @@ import type {
   SalesProductOption,
 } from "./salesMysqlTypes";
 
-type Line = { key: string; product_id: number | ""; qty_kg: number; rate_per_kg: number };
+type Line = {
+  key: string;
+  order_line_id?: number | null;
+  product_id: number | "";
+  qty_kg: number | string;
+  rate_per_kg: number | string;
+  orderedKg?: number;
+  invoicedKg?: number;
+  remainingKg?: number;
+  productName?: string;
+};
 
 type Props = {
   invoice: InvoiceDetail | null;
@@ -41,34 +52,49 @@ function newKey() {
 
 export function InvoiceFormMysql({ invoice, fromOrder, people, products, availableByProduct }: Props) {
   const toast = useToast();
+  const mutationBusy = useMutationBusy();
   const locked = invoice?.status === "posted" || invoice?.status === "cancelled";
+  const fromOrderMode = Boolean(fromOrder) || Boolean(invoice?.orderId);
   const [personModal, setPersonModal] = useState(false);
   const [newPerson, setNewPerson] = useState({ name: "", phone: "" });
   const [confirmPost, setConfirmPost] = useState(false);
+  const orderMeta = new Map((fromOrder?.lines ?? []).map((line) => [line.orderLineId, line]));
   const sourceLines: Line[] = invoice?.lines.length
-    ? invoice.lines.map((line) => ({
-        key: String(line.id ?? newKey()),
-        product_id: line.productId,
-        qty_kg: line.qtyKg,
-        rate_per_kg: line.ratePerKg,
-      }))
-    : fromOrder?.lines.length
-      ? fromOrder.lines.map((line) => ({
-          key: newKey(),
+    ? invoice.lines.map((line) => {
+        const meta = line.orderLineId ? orderMeta.get(line.orderLineId) : undefined;
+        return {
+          key: String(line.id ?? newKey()),
+          order_line_id: line.orderLineId ?? meta?.orderLineId ?? null,
           product_id: line.productId,
           qty_kg: line.qtyKg,
           rate_per_kg: line.ratePerKg,
+          orderedKg: meta?.orderedKg,
+          invoicedKg: meta?.invoicedKg,
+          remainingKg: meta?.remainingKg,
+          productName: line.productName ?? meta?.productName,
+        };
+      })
+    : fromOrder?.lines.length
+      ? fromOrder.lines.map((line) => ({
+          key: newKey(),
+          order_line_id: line.orderLineId,
+          product_id: line.productId,
+          qty_kg: line.qtyKg,
+          rate_per_kg: line.ratePerKg,
+          orderedKg: line.orderedKg,
+          invoicedKg: line.invoicedKg,
+          remainingKg: line.remainingKg,
+          productName: line.productName,
         }))
-      : [{ key: newKey(), product_id: "", qty_kg: 0, rate_per_kg: 0 }];
+      : [{ key: newKey(), product_id: "", qty_kg: "", rate_per_kg: "" }];
   const [lines, setLines] = useState<Line[]>(sourceLines);
 
   const form = useForm({
     invoice_date: invoice?.date ?? fromOrder?.date ?? todayIsoDate(),
     person_id: invoice?.personId ? String(invoice.personId) : fromOrder?.personId ? String(fromOrder.personId) : "",
     order_id: invoice?.orderId ? String(invoice.orderId) : fromOrder?.id ? String(fromOrder.id) : "",
-    notes: invoice?.notes ?? fromOrder?.notes ?? "",
-    discount: invoice?.discount ?? fromOrder?.discount ?? 0,
-    received_amount: invoice?.receivedAmount ?? 0,
+    discount: invoice?.discount != null ? String(invoice.discount) : fromOrder?.discount != null ? String(fromOrder.discount) : "",
+    received_amount: invoice?.receivedAmount != null ? String(invoice.receivedAmount) : "",
     post: false,
   });
 
@@ -89,13 +115,16 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
   const submit = (post: boolean) => {
     form.transform((data) => ({
       ...data,
+      discount: Number(data.discount) || 0,
+      received_amount: Number(data.received_amount) || 0,
       post,
       lines: lines
-        .filter((line) => line.product_id && line.qty_kg > 0)
+        .filter((line) => line.product_id && Number(line.qty_kg) > 0)
         .map((line) => ({
           product_id: Number(line.product_id),
-          qty_kg: line.qty_kg,
-          rate_per_kg: line.rate_per_kg,
+          order_line_id: line.order_line_id || null,
+          qty_kg: Number(line.qty_kg) || 0,
+          rate_per_kg: Number(line.rate_per_kg) || 0,
         })),
     }));
     const options = { onError: () => toast.push({ tone: "danger" as const, title: "Could not save invoice" }) };
@@ -110,7 +139,11 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
     <>
       <FormPage
         title={invoice ? `Edit ${invoice.number}` : fromOrder ? `Invoice from ${fromOrder.number}` : "New sales invoice"}
-        description="Posting consumes finished bag stock and creates a customer receivable. Waste is never sold from this screen."
+        description={
+          fromOrder
+            ? `Invoice quantity can be less than remaining, but cannot exceed remaining KG on ${fromOrder.number}. Posting deducts stock and writes the customer receivable.`
+            : "Posting consumes finished bag stock and creates a customer receivable. Waste is never sold from this screen."
+        }
         breadcrumbs={[
           { label: "Home", href: "/" },
           { label: "Invoices", href: "/sales/invoices" },
@@ -123,10 +156,10 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           ) : (
             <>
               <OutlineButton href="/sales/invoices">Cancel</OutlineButton>
-              <SecondaryButton type="button" disabled={form.processing} onClick={() => submit(false)}>
+              <SecondaryButton type="button" processing={form.processing} onClick={() => submit(false)}>
                 Save draft
               </SecondaryButton>
-              <PrimaryButton type="button" disabled={form.processing} onClick={() => setConfirmPost(true)}>
+              <PrimaryButton type="button" processing={form.processing} onClick={() => setConfirmPost(true)}>
                 Post invoice
               </PrimaryButton>
             </>
@@ -143,13 +176,17 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
             value={form.data.invoice_date}
             onChange={(event) => form.setData("invoice_date", event.target.value)}
           />
+          {fromOrder ? (
+            <Field label="Original order" htmlFor="orig-order">
+              <p id="orig-order" className="flex h-10 items-center font-semibold text-brand-ink">{fromOrder.number}</p>
+            </Field>
+          ) : null}
           <Field label="Customer" htmlFor="person" required>
-            <div className="flex gap-2">
+            <SelectWithAdd addLabel="Add person" disabled={locked || fromOrderMode} onAdd={() => setPersonModal(true)}>
               <Select
                 id="person"
-                className="min-w-0 flex-1"
                 value={form.data.person_id}
-                disabled={locked}
+                disabled={locked || fromOrderMode}
                 onChange={(event) => form.setData("person_id", event.target.value)}
               >
                 <option value="">Select customer</option>
@@ -160,39 +197,18 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
                   </option>
                 ))}
               </Select>
-              {locked ? null : (
-                <OutlineButton
-                  type="button"
-                  className="shrink-0"
-                  title="Add Person"
-                  aria-label="Add Person"
-                  onClick={() => setPersonModal(true)}
-                >
-                  <Plus className="h-4 w-4" aria-hidden />
-                </OutlineButton>
-              )}
-            </div>
+            </SelectWithAdd>
           </Field>
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="inv-notes">
-              <Textarea
-                id="inv-notes"
-                disabled={locked}
-                value={form.data.notes ?? ""}
-                onChange={(event) => form.setData("notes", event.target.value)}
-              />
-            </Field>
-          </div>
         </FormSection>
 
         <FormSection
           title="Lines"
           actions={
-            locked ? null : (
+            locked || fromOrderMode ? null : (
               <OutlineButton
                 type="button"
                 size="sm"
-                onClick={() => setLines((current) => [...current, { key: newKey(), product_id: "", qty_kg: 0, rate_per_kg: 0 }])}
+                onClick={() => setLines((current) => [...current, { key: newKey(), product_id: "", qty_kg: "", rate_per_kg: "" }])}
               >
                 <Plus className="h-4 w-4" aria-hidden />
                 Add line
@@ -203,36 +219,66 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           <div className="sm:col-span-2 space-y-3">
             {lines.map((line, index) => (
               <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
-                <div className="md:col-span-5">
+                <div className={fromOrderMode ? "md:col-span-12" : "md:col-span-5"}>
                   <Field label={`Product ${index + 1}`} htmlFor={`p-${line.key}`} required>
-                    <Select
-                      id={`p-${line.key}`}
-                      value={line.product_id}
-                      disabled={locked}
-                      onChange={(event) =>
-                        setLines((current) =>
-                          current.map((entry) =>
-                            entry.key === line.key
-                              ? { ...entry, product_id: event.target.value ? Number(event.target.value) : "" }
-                              : entry,
-                          ),
-                        )
-                      }
-                    >
-                      <option value="">Select product</option>
-                      {products.map((product) => (
-                        <option key={product.id} value={product.id}>
-                          {product.name} · {formatKg(availableByProduct[product.id] ?? 0)} KG
-                        </option>
-                      ))}
-                    </Select>
+                    {fromOrderMode ? (
+                      <p id={`p-${line.key}`} className="flex h-10 items-center font-medium">
+                        {line.productName ?? products.find((product) => product.id === line.product_id)?.name ?? "—"}
+                      </p>
+                    ) : (
+                      <Select
+                        id={`p-${line.key}`}
+                        value={line.product_id}
+                        disabled={locked}
+                        onChange={(event) =>
+                          setLines((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key
+                                ? { ...entry, product_id: event.target.value ? Number(event.target.value) : "" }
+                                : entry,
+                            ),
+                          )
+                        }
+                      >
+                        <option value="">Select product</option>
+                        {products.map((product) => (
+                          <option key={product.id} value={product.id}>
+                            {product.name} · {formatKg(availableByProduct[product.id] ?? 0)} KG
+                          </option>
+                        ))}
+                      </Select>
+                    )}
                   </Field>
                 </div>
+                {fromOrderMode ? (
+                  <>
+                    <div className="md:col-span-3">
+                      <Field label="Ordered KG" htmlFor={`ord-${line.key}`}>
+                        <p id={`ord-${line.key}`} className="flex h-10 items-center tabular-nums">{formatKg(line.orderedKg ?? 0)}</p>
+                      </Field>
+                    </div>
+                    <div className="md:col-span-3">
+                      <Field label="Previously invoiced" htmlFor={`invd-${line.key}`}>
+                        <p id={`invd-${line.key}`} className="flex h-10 items-center tabular-nums">{formatKg(line.invoicedKg ?? 0)}</p>
+                      </Field>
+                    </div>
+                    <div className="md:col-span-3">
+                      <Field label="Remaining KG" htmlFor={`rem-${line.key}`}>
+                        <p id={`rem-${line.key}`} className="flex h-10 items-center tabular-nums">{formatKg(line.remainingKg ?? 0)}</p>
+                      </Field>
+                    </div>
+                    <div className="md:col-span-3">
+                      <p className="flex h-10 items-center text-sm text-brand-muted">
+                        Stock {formatKg(availableByProduct[Number(line.product_id)] ?? 0)} KG
+                      </p>
+                    </div>
+                  </>
+                ) : null}
                 <div className="md:col-span-3">
                   <FormField
                     id={`q-${line.key}`}
-                    label="KG"
-                    type="number"
+                    label="Invoice KG"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     disabled={locked}
@@ -240,7 +286,7 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
                     onChange={(event) =>
                       setLines((current) =>
                         current.map((entry) =>
-                          entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
+                          entry.key === line.key ? { ...entry, qty_kg: event.target.value } : entry,
                         ),
                       )
                     }
@@ -250,7 +296,7 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
                   <FormField
                     id={`r-${line.key}`}
                     label="Rate / KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.01"
                     disabled={locked}
@@ -258,7 +304,7 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
                     onChange={(event) =>
                       setLines((current) =>
                         current.map((entry) =>
-                          entry.key === line.key ? { ...entry, rate_per_kg: Number(event.target.value) || 0 } : entry,
+                          entry.key === line.key ? { ...entry, rate_per_kg: event.target.value } : entry,
                         ),
                       )
                     }
@@ -284,22 +330,22 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           <FormField
             id="discount"
             label="Discount"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.01"
             disabled={locked}
             value={form.data.discount || ""}
-            onChange={(event) => form.setData("discount", Number(event.target.value) || 0)}
+            onChange={(event) => form.setData("discount", event.target.value)}
           />
           <FormField
             id="received"
             label="Received now"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.01"
             disabled={locked}
             value={form.data.received_amount || ""}
-            onChange={(event) => form.setData("received_amount", Number(event.target.value) || 0)}
+            onChange={(event) => form.setData("received_amount", event.target.value)}
           />
         </FormSection>
 
@@ -325,11 +371,9 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
         description={`This will sell ${formatKg(totals.totalKg)} KG and create a ${formatPkr(totals.total)} receivable.`}
         confirmLabel="Post invoice"
         tone="primary"
+        busy={form.processing}
         onCancel={() => setConfirmPost(false)}
-        onConfirm={() => {
-          setConfirmPost(false);
-          submit(true);
-        }}
+        onConfirm={() => submit(true)}
       />
 
       {personModal ? (
@@ -378,7 +422,7 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
               <OutlineButton type="button" onClick={() => setPersonModal(false)}>
                 Cancel
               </OutlineButton>
-              <PrimaryButton type="submit">Save person</PrimaryButton>
+              <PrimaryButton type="submit" processing={mutationBusy}>Save person</PrimaryButton>
             </div>
           </form>
         </div>

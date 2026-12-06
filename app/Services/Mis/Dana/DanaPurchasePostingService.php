@@ -7,6 +7,7 @@ use App\Models\Mis\DanaPurchase;
 use App\Models\Mis\KhataEntry;
 use App\Models\Mis\StockLot;
 use App\Models\Mis\StockMovement;
+use App\Services\Mis\DailyClosing\DailyClosingLock;
 use App\Support\Mis\DanaLotService;
 use App\Support\Mis\MisMath;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,10 @@ use RuntimeException;
 
 final class DanaPurchasePostingService
 {
-    public function __construct(private readonly DanaLotService $danaLots) {}
+    public function __construct(
+        private readonly DanaLotService $danaLots,
+        private readonly DailyClosingLock $closingLock,
+    ) {}
 
     public function post(DanaPurchase $purchase): DanaPurchase
     {
@@ -23,6 +27,9 @@ final class DanaPurchasePostingService
 
             if ($locked->status !== DocumentStatus::Draft) {
                 throw new RuntimeException('Only draft purchases can be posted.');
+            }
+            if ((float) $locked->paid_amount > 0) {
+                $this->closingLock->assertOpen($locked->purchase_date->toDateString(), 'cash');
             }
 
             $ref = (string) $locked->id;
@@ -104,6 +111,9 @@ final class DanaPurchasePostingService
 
             $ref = (string) $locked->id;
             if ($locked->status === DocumentStatus::Posted) {
+                if ((float) $locked->paid_amount > 0) {
+                    $this->closingLock->assertOpen($locked->purchase_date->toDateString(), 'cash');
+                }
                 $lotIds = StockMovement::query()
                     ->where('reference_type', 'dana_purchase')
                     ->where('reference_id', $ref)
@@ -142,11 +152,7 @@ final class DanaPurchasePostingService
                 }
 
                 StockMovement::query()->where('reference_type', 'dana_purchase')->where('reference_id', $ref)->delete();
-                StockLot::query()
-                    ->where('stock_kind', 'dana')
-                    ->where('available_kg', '<=', MisMath::KG_EPS)
-                    ->whereIn('id', $lotIds)
-                    ->delete();
+                StockLot::deleteEmptyOrphansTouchedBy($lotIds);
             }
 
             $locked->status = DocumentStatus::Cancelled;

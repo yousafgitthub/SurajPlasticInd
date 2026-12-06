@@ -37,7 +37,6 @@ class StorePlasticSortingRequest extends FormRequest
             'source_lot_id' => ['required', 'integer', 'exists:mis_stock_lots,id'],
             'hall' => ['nullable', 'string', 'max:64'],
             'operator' => ['nullable', 'string', 'max:128'],
-            'notes' => ['nullable', 'string'],
             'input_kg' => ['required', 'numeric', 'min:0.001'],
             'unsorted_remainder_kg' => ['nullable', 'numeric', 'min:0'],
             'outputs' => ['required', 'array'],

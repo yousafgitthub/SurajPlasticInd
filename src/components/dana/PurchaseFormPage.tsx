@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/lib/inertia-navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { PersonPicker } from "@/components/people/PersonPicker";
 import { FormPage } from "@/components/patterns/FormPage";
@@ -14,7 +14,6 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
   useToast,
 } from "@/components/ui";
 import { blankPurchaseLine, goodDanaCategories, sumPurchaseLines } from "@/dana/utils";
@@ -35,7 +34,6 @@ export function PurchaseFormPage({ purchaseId }: PurchaseFormPageProps) {
 
   const [date, setDate] = useState(existing?.date ?? todayIsoDate());
   const [personId, setPersonId] = useState(existing?.personId ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
   const [paidAmount, setPaidAmount] = useState(String(existing?.paidAmount ?? 0));
   const [lines, setLines] = useState<DanaPurchaseLine[]>(
     existing?.lines?.length ? existing.lines : [blankPurchaseLine(state.danaCategories)],
@@ -53,7 +51,6 @@ export function PurchaseFormPage({ purchaseId }: PurchaseFormPageProps) {
       id: existing?.id,
       date,
       personId,
-      notes,
       lines,
       paidAmount: paid,
       status,
@@ -138,18 +135,13 @@ export function PurchaseFormPage({ purchaseId }: PurchaseFormPageProps) {
           <FormField
             id="paid"
             label="Paid amount"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.01"
             value={paidAmount}
             disabled={locked}
             onChange={(event) => setPaidAmount(event.target.value)}
           />
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="purchase-notes">
-              <Textarea id="purchase-notes" value={notes} disabled={locked} onChange={(event) => setNotes(event.target.value)} />
-            </Field>
-          </div>
         </FormSection>
 
         <FormSection
@@ -214,7 +206,7 @@ export function PurchaseFormPage({ purchaseId }: PurchaseFormPageProps) {
                   <FormField
                     id={`p-qty-${line.id}`}
                     label="KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     required
@@ -236,7 +228,7 @@ export function PurchaseFormPage({ purchaseId }: PurchaseFormPageProps) {
                   <FormField
                     id={`p-rate-${line.id}`}
                     label="Rate / KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.01"
                     disabled={locked}

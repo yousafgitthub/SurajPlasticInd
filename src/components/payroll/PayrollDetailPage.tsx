@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "@inertiajs/react";
 import { DetailPage } from "@/components/patterns/DetailPage";
 import {
   ConfirmationDialog,
@@ -74,7 +74,6 @@ export function PayrollDetailPage({ payrollId }: { payrollId: string }) {
                 { label: "Paid", value: formatRs(payroll.paidAmount) },
                 { label: "Outstanding", value: formatRs(payroll.outstandingAmount) },
                 { label: "Method", value: payroll.paymentMethod },
-                { label: "Notes", value: payroll.notes || "—" },
               ]}
             />
           </DetailPanel>

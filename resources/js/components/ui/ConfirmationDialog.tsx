@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { DangerButton, OutlineButton, PrimaryButton } from "./Button";
 import { Modal } from "./Modal";
 
@@ -27,19 +28,41 @@ export function ConfirmationDialog({
   onCancel,
 }: ConfirmationDialogProps) {
   const Confirm = tone === "danger" ? DangerButton : PrimaryButton;
+  const clicked = useRef(false);
+  const wasBusy = useRef(false);
+
+  useEffect(() => {
+    if (open) clicked.current = false;
+  }, [open]);
+
+  useEffect(() => {
+    if (wasBusy.current && !busy) clicked.current = false;
+    wasBusy.current = Boolean(busy);
+  }, [busy]);
+
   return (
     <Modal
       open={open}
       title={title}
       description={description}
-      onClose={onCancel}
+      onClose={() => {
+        if (busy) return;
+        onCancel();
+      }}
       size="sm"
       footer={
         <>
           <OutlineButton onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </OutlineButton>
-          <Confirm onClick={onConfirm} disabled={busy} aria-busy={busy || undefined}>
+          <Confirm
+            processing={busy}
+            onClick={() => {
+              if (busy || clicked.current) return;
+              clicked.current = true;
+              onConfirm();
+            }}
+          >
             {confirmLabel}
           </Confirm>
         </>

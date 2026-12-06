@@ -86,7 +86,6 @@ export function ProductionDetailPage({ batchId }: { batchId: string }) {
                 { label: "Good Dana KG", value: `${formatKg(batch.totalGoodOutputKg)} KG` },
                 { label: "Scrap KG", value: `${formatKg(batch.totalWasteKg)} KG` },
                 { label: "Unaccounted KG", value: `${formatKg(batch.unaccountedKg)} KG` },
-                { label: "Notes", value: batch.notes || "—" },
               ]}
             />
           </DetailPanel>
@@ -146,7 +145,6 @@ export function ProductionDetailPage({ batchId }: { batchId: string }) {
                 <thead>
                   <tr>
                     <th>Category</th>
-                    <th>Note</th>
                     <th className="text-right">KG</th>
                   </tr>
                 </thead>
@@ -154,7 +152,6 @@ export function ProductionDetailPage({ batchId }: { batchId: string }) {
                   {batch.wastes.map((line) => (
                     <tr key={line.id}>
                       <td>{danaCategoryName(state.danaCategories, line.categoryId)}</td>
-                      <td>{line.note || "—"}</td>
                       <td className="text-right">{formatKg(line.qtyKg)}</td>
                     </tr>
                   ))}

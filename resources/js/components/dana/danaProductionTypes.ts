@@ -2,6 +2,7 @@ import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTy
 
 export type DanaHallOption = { id: number; name: string };
 export type DanaMachineOption = { id: number; name: string; hallId: number };
+export type DanaOperatorOption = { id: number; name: string; phone?: string | null };
 export type DanaCategoryOption = {
   id: number;
   name: string;
@@ -15,11 +16,10 @@ export type DanaMaterialColorOption = {
   colorCode?: string | null;
 };
 export type DanaRawLotOption = {
-  id: number;
+  key: string;
+  categoryId: number;
   categoryName?: string;
-  personName?: string;
   color: string;
-  sortedState: string | null;
   availableKg: number;
 };
 
@@ -43,18 +43,26 @@ export type DanaBatchDetail = {
   date: string;
   hallId: number;
   hallName?: string;
-  machineId: number;
+  machineId?: number | null;
   machineName?: string;
   operator: string;
   shift: string;
-  notes: string | null;
+  notes?: string | null;
   totalInputKg: number;
   totalGoodOutputKg: number;
   totalWasteKg: number;
   unaccountedKg: number;
   status: string;
   postedAt?: string | null;
-  inputs: { id: number; rawLotId: number; qtyKg: number; lotLabel: string }[];
+  inputs: {
+    id: number;
+    rawLotId: number;
+    qtyKg: number;
+    lotLabel: string;
+    categoryId?: number | null;
+    color?: string;
+    groupKey?: string;
+  }[];
   outputs: { id: number; categoryId: number; categoryName?: string; color: string; qtyKg: number }[];
   wastes: { id: number; categoryId: number; categoryName?: string; qtyKg: number; note: string }[];
 };

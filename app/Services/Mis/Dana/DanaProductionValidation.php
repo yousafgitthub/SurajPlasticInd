@@ -33,12 +33,6 @@ final class DanaProductionValidation
         if (empty($header['hall_id'])) {
             $errors[] = 'Select a hall.';
         }
-        if (empty($header['machine_id'])) {
-            $errors[] = 'Select a machine.';
-        }
-        if (trim((string) ($header['operator'] ?? '')) === '') {
-            $errors[] = 'Operator is required.';
-        }
         if ($inputs === []) {
             $errors[] = 'Add at least one raw plastic input line.';
         }
@@ -96,13 +90,6 @@ final class DanaProductionValidation
             if ((float) ($line['qty_kg'] ?? 0) <= 0) {
                 $errors[] = "Waste {$n}: quantity must be greater than 0 KG.";
             }
-        }
-
-        $inputKg = array_sum(array_map(fn ($line) => (float) $line['qty_kg'], $inputs));
-        $goodKg = array_sum(array_map(fn ($line) => (float) $line['qty_kg'], $outputs));
-        $wasteKg = array_sum(array_map(fn ($line) => (float) $line['qty_kg'], $wastes));
-        if ($goodKg + $wasteKg - $inputKg > MisMath::KG_EPS) {
-            $errors[] = 'Good Dana ('.MisMath::roundKg($goodKg).' KG) + scrap ('.MisMath::roundKg($wasteKg).' KG) exceeds input ('.MisMath::roundKg($inputKg).' KG).';
         }
 
         return $errors;

@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/shell/PageHeader";
 import type { Crumb } from "@/components/ui/Breadcrumb";
 import { cx } from "@/lib/cx";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 
 type FormPageProps = {
   title: string;
@@ -25,6 +26,8 @@ export function FormPage({
   className,
   onSubmit,
 }: FormPageProps) {
+  const mutationBusy = useMutationBusy();
+
   return (
     <div className={cx("w-full max-w-[1280px]", className)}>
       <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} />
@@ -32,6 +35,7 @@ export function FormPage({
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
+          if (mutationBusy) return;
           onSubmit?.(event);
         }}
         noValidate

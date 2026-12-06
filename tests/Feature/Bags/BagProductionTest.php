@@ -150,14 +150,47 @@ class BagProductionTest extends TestCase
         $this->assertEqualsWithDelta(115.0, (float) $finished->produced_kg, 0.001);
     }
 
-    public function test_finished_plus_waste_cannot_exceed_dana(): void
+    public function test_finished_kg_may_exceed_dana_consumed(): void
     {
-        $lot = $this->postedDanaLot();
+        $cases = [
+            ['dana' => 50, 'finished' => 100, 'waste' => 0, 'unaccounted' => -50],
+            ['dana' => 50, 'finished' => 70, 'waste' => 5, 'unaccounted' => -25],
+            ['dana' => 100, 'finished' => 80, 'waste' => 10, 'unaccounted' => 10],
+        ];
+
+        foreach ($cases as $index => $case) {
+            $lot = $this->postedDanaLot($case['dana']);
+            $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($lot, [
+                'post' => true,
+                'inputs' => [['dana_lot_id' => $lot->id, 'qty_kg' => $case['dana']]],
+                'finished_kg' => $case['finished'],
+                'waste_kg' => $case['waste'],
+            ]))->assertRedirect();
+
+            $batch = BagProductionBatch::query()->orderByDesc('id')->firstOrFail();
+            $this->assertEqualsWithDelta($case['dana'], (float) $batch->total_dana_kg, 0.001, "case {$index} dana");
+            $this->assertEqualsWithDelta($case['finished'], (float) $batch->finished_kg, 0.001, "case {$index} finished");
+            $this->assertEqualsWithDelta($case['waste'], (float) $batch->waste_kg, 0.001, "case {$index} waste");
+            $this->assertEqualsWithDelta($case['unaccounted'], (float) $batch->unaccounted_kg, 0.001, "case {$index} unaccounted");
+            $this->assertEqualsWithDelta(0.0, (float) $lot->fresh()->available_kg, 0.001, "case {$index} lot remaining");
+        }
+    }
+
+    public function test_decimal_quantities_save_and_unaccounted_is_correct(): void
+    {
+        $lot = $this->postedDanaLot(90);
 
         $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($lot, [
-            'finished_kg' => 70,
-            'waste_kg' => 20,
-        ]))->assertSessionHasErrors();
+            'inputs' => [['dana_lot_id' => $lot->id, 'qty_kg' => '80.25']],
+            'finished_kg' => '70.50',
+            'waste_kg' => '4.25',
+        ]))->assertRedirect();
+
+        $batch = BagProductionBatch::query()->firstOrFail();
+        $this->assertEqualsWithDelta(80.25, (float) $batch->total_dana_kg, 0.001);
+        $this->assertEqualsWithDelta(70.50, (float) $batch->finished_kg, 0.001);
+        $this->assertEqualsWithDelta(4.25, (float) $batch->waste_kg, 0.001);
+        $this->assertEqualsWithDelta(5.50, (float) $batch->unaccounted_kg, 0.001);
     }
 
     public function test_operator_and_finished_kg_are_required(): void

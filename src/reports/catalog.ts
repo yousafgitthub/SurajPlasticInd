@@ -60,6 +60,13 @@ export const REPORT_CARDS: ReportCard[] = [
     group: "stock",
   },
   {
+    id: "profit-loss",
+    title: "Profit & Loss Report",
+    description: "Monthly sales, material consumed in production, payroll, expenses, gross and net profit.",
+    href: "/reports/profit-loss",
+    group: "financial",
+  },
+  {
     id: "khata",
     title: "Customer/Supplier Khata Reports",
     description: "Person-wise payable, receivable, payments, receipts, and net balance.",

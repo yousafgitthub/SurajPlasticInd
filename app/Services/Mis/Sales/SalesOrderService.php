@@ -7,12 +7,16 @@ use App\Models\Mis\Person;
 use App\Models\Mis\SalesCustomerOrder;
 use App\Services\Mis\DocumentNumberService;
 use App\Support\Mis\MisMath;
+use App\Support\Mis\OrderFulfilment;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 final class SalesOrderService
 {
-    public function __construct(private readonly DocumentNumberService $numbers) {}
+    public function __construct(
+        private readonly DocumentNumberService $numbers,
+        private readonly OrderInvoiceProgress $progress,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $filters
@@ -24,6 +28,7 @@ final class SalesOrderService
                 'id', 'number', 'order_date', 'person_id', 'total_kg', 'total_amount',
                 'fulfilment_status', 'payment_status', 'status',
             ])
+            ->withSum('lines as invoiced_kg', 'invoiced_kg')
             ->with(['person:id,name']);
 
         if (! empty($filters['person_id'])) {
@@ -51,17 +56,25 @@ final class SalesOrderService
             ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString()
-            ->through(fn (SalesCustomerOrder $order) => [
-                'id' => $order->id,
-                'number' => $order->number,
-                'order_date' => $order->order_date->format('Y-m-d'),
-                'total_kg' => (float) $order->total_kg,
-                'total_amount' => (float) $order->total_amount,
-                'fulfilment_status' => $order->fulfilment_status,
-                'payment_status' => $order->payment_status,
-                'status' => $order->status->value,
-                'person' => $order->person ? ['id' => $order->person->id, 'name' => $order->person->name] : null,
-            ]);
+            ->through(function (SalesCustomerOrder $order) {
+                $ordered = (float) $order->total_kg;
+                $invoiced = (float) ($order->getAttribute('invoiced_kg') ?? 0);
+
+                return [
+                    'id' => $order->id,
+                    'number' => $order->number,
+                    'order_date' => $order->order_date->format('Y-m-d'),
+                    'total_kg' => $ordered,
+                    'invoiced_kg' => $invoiced,
+                    'remaining_kg' => round(max($ordered - $invoiced, 0), 3),
+                    'total_amount' => (float) $order->total_amount,
+                    'fulfilment_status' => $order->fulfilment_status,
+                    'fulfilment_label' => OrderFulfilment::label((string) $order->fulfilment_status),
+                    'payment_status' => $order->payment_status,
+                    'status' => $order->status->value,
+                    'person' => $order->person ? ['id' => $order->person->id, 'name' => $order->person->name] : null,
+                ];
+            });
     }
 
     /**
@@ -119,13 +132,13 @@ final class SalesOrderService
 
             $order->fill([
                 'order_date' => $payload['order_date'],
+                'expected_delivery_date' => $payload['expected_delivery_date'] ?? null,
                 'person_id' => $payload['person_id'],
-                'notes' => trim((string) ($payload['notes'] ?? '')),
                 'subtotal' => MisMath::roundMoney($subtotal),
                 'discount' => MisMath::roundMoney($discount),
                 'total_amount' => MisMath::roundMoney($total),
                 'total_kg' => MisMath::roundKg($kg),
-                'fulfilment_status' => $order->fulfilment_status ?: 'open',
+                'fulfilment_status' => $order->fulfilment_status ?: OrderFulfilment::Pending,
                 'payment_status' => $order->payment_status ?: 'unpaid',
                 'status' => DocumentStatus::Draft,
                 'posted_at' => null,
@@ -149,6 +162,7 @@ final class SalesOrderService
                 throw new \RuntimeException('Only draft orders can be posted.');
             }
             $order->status = DocumentStatus::Posted;
+            $order->fulfilment_status = $order->fulfilment_status ?: OrderFulfilment::Pending;
             $order->posted_at = now();
             $order->save();
 
@@ -168,7 +182,7 @@ final class SalesOrderService
                 throw new \RuntimeException('Cancel related sales invoices before cancelling this order.');
             }
             $order->status = DocumentStatus::Cancelled;
-            $order->fulfilment_status = 'cancelled';
+            $order->fulfilment_status = OrderFulfilment::Cancelled;
             $order->posted_at = null;
             $order->save();
 
@@ -181,31 +195,60 @@ final class SalesOrderService
      */
     public function transform(SalesCustomerOrder $order): array
     {
-        $order->loadMissing(['lines.product', 'person']);
+        $order->loadMissing(['lines.product', 'person', 'invoices' => fn ($q) => $q->orderByDesc('invoice_date')->orderByDesc('id')]);
+        $posted = $this->progress->postedKgByOrderLine($order);
+        $orderedKg = (float) $order->total_kg;
+        $invoicedKg = array_sum($posted);
+        $remainingKg = max($orderedKg - $invoicedKg, 0);
 
         return [
             'id' => $order->id,
             'number' => $order->number,
             'date' => $order->order_date->format('Y-m-d'),
+            'expectedDeliveryDate' => $order->expected_delivery_date?->format('Y-m-d'),
             'personId' => $order->person_id,
             'personName' => $order->person?->name,
             'notes' => $order->notes,
             'subtotal' => (float) $order->subtotal,
             'discount' => (float) $order->discount,
             'totalAmount' => (float) $order->total_amount,
-            'totalKg' => (float) $order->total_kg,
+            'totalKg' => $orderedKg,
+            'invoicedKg' => round($invoicedKg, 3),
+            'remainingKg' => round($remainingKg, 3),
             'fulfilmentStatus' => $order->fulfilment_status,
+            'fulfilmentLabel' => OrderFulfilment::label((string) $order->fulfilment_status),
             'paymentStatus' => $order->payment_status,
             'status' => $order->status->value,
             'postedAt' => $order->posted_at?->toIso8601String(),
-            'lines' => $order->lines->map(fn ($line) => [
-                'id' => $line->id,
-                'productId' => $line->product_id,
-                'productName' => $line->product?->name,
-                'qtyKg' => (float) $line->qty_kg,
-                'ratePerKg' => (float) $line->rate_per_kg,
-                'amount' => (float) $line->amount,
-            ])->values()->all(),
+            'canInvoice' => $order->status === DocumentStatus::Posted && $remainingKg > MisMath::KG_EPS,
+            'invoices' => $order->invoices
+                ->map(fn ($invoice) => [
+                    'id' => $invoice->id,
+                    'number' => $invoice->number,
+                    'date' => $invoice->invoice_date->format('Y-m-d'),
+                    'qtyKg' => (float) $invoice->total_kg,
+                    'amount' => (float) $invoice->total_amount,
+                    'paymentStatus' => $invoice->payment_status,
+                    'paymentLabel' => OrderFulfilment::paymentLabel((string) $invoice->payment_status),
+                    'status' => $invoice->status->value,
+                ])
+                ->values()
+                ->all(),
+            'lines' => $order->lines->map(function ($line) use ($posted) {
+                $invoiced = (float) ($posted[(int) $line->id] ?? 0);
+                $ordered = (float) $line->qty_kg;
+
+                return [
+                    'id' => $line->id,
+                    'productId' => $line->product_id,
+                    'productName' => $line->product?->name,
+                    'qtyKg' => $ordered,
+                    'invoicedKg' => round($invoiced, 3),
+                    'remainingKg' => round(max($ordered - $invoiced, 0), 3),
+                    'ratePerKg' => (float) $line->rate_per_kg,
+                    'amount' => (float) $line->amount,
+                ];
+            })->values()->all(),
         ];
     }
 

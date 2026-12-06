@@ -172,14 +172,12 @@ final class PlasticSortingPostingService
             }
         }
 
+        $lotIds = $moves->pluck('lot_id');
         StockMovement::query()
             ->where('reference_type', 'sorting')
             ->where('reference_id', $ref)
             ->delete();
 
-        StockLot::query()
-            ->where('stock_kind', 'raw_plastic')
-            ->where('available_kg', '<=', MisMath::KG_EPS)
-            ->delete();
+        StockLot::deleteEmptyOrphansTouchedBy($lotIds);
     }
 }

@@ -1,3 +1,4 @@
+import { parseNumericInput } from "@/lib/numericInput";
 import type {
   MaterialCategory,
   PlasticReceipt,
@@ -10,21 +11,21 @@ import type {
 
 export const KG_EPS = 0.001;
 
-export function roundKg(value: number) {
-  return Math.round(value * 1000) / 1000;
+export function roundKg(value: number | string) {
+  return Math.round(parseNumericInput(value) * 1000) / 1000;
 }
 
 export function roundMoney(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-export function lineAmount(qtyKg: number, ratePerKg: number) {
-  return roundMoney(roundKg(qtyKg) * ratePerKg);
+export function lineAmount(qtyKg: number | string, ratePerKg: number | string) {
+  return roundMoney(roundKg(parseNumericInput(qtyKg)) * parseNumericInput(ratePerKg));
 }
 
 export function sumLines(lines: ReceiptLine[]) {
-  const totalKg = roundKg(lines.reduce((sum, line) => sum + line.qtyKg, 0));
-  const totalAmount = roundMoney(lines.reduce((sum, line) => sum + line.amount, 0));
+  const totalKg = roundKg(lines.reduce((sum, line) => sum + parseNumericInput(line.qtyKg), 0));
+  const totalAmount = roundMoney(lines.reduce((sum, line) => sum + parseNumericInput(line.amount), 0));
   return { totalKg, totalAmount };
 }
 
@@ -39,8 +40,8 @@ export function validateReceiptLines(lines: ReceiptLine[]) {
     const n = index + 1;
     if (!line.categoryId) errors.push(`Line ${n}: choose a material category.`);
     if (!line.color.trim()) errors.push(`Line ${n}: color is required.`);
-    if (!(line.qtyKg > 0)) errors.push(`Line ${n}: quantity must be greater than 0 KG.`);
-    if (line.ratePerKg < 0) errors.push(`Line ${n}: rate cannot be negative.`);
+    if (!(parseNumericInput(line.qtyKg) > 0)) errors.push(`Line ${n}: quantity must be greater than 0 KG.`);
+    if (parseNumericInput(line.ratePerKg) < 0) errors.push(`Line ${n}: rate cannot be negative.`);
   });
   return errors;
 }
@@ -89,9 +90,9 @@ export function validateSorting(input: {
       errors.push(`Output ${n}: use the unsorted remainder field for unsorted material.`);
     }
     if (!line.color.trim()) errors.push(`Output ${n}: color is required.`);
-    if (!(line.qtyKg > 0)) errors.push(`Output ${n}: quantity must be greater than 0 KG.`);
+    if (!(parseNumericInput(line.qtyKg) > 0)) errors.push(`Output ${n}: quantity must be greater than 0 KG.`);
   });
-  const classified = roundKg(input.outputs.reduce((sum, line) => sum + line.qtyKg, 0));
+  const classified = roundKg(input.outputs.reduce((sum, line) => sum + parseNumericInput(line.qtyKg), 0));
   const accounted = roundKg(classified + input.unsortedRemainderKg);
   const gap = roundKg(accounted - input.inputKg);
   if (Math.abs(gap) > KG_EPS) {

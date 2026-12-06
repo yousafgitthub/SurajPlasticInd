@@ -66,6 +66,7 @@ class DashboardMetricsTest extends TestCase
             ->where('dashboard.production.bagKgThisMonth', fn ($value) => (float) $value === 0.0)
             ->where('dashboard.production.danaBatchesThisMonth', 0)
             ->where('dashboard.danaToday', null)
+            ->where('dashboard.bagsToday', null)
             ->has('dashboard.hallsThisMonth', 0)
             ->has('dashboard.activity', 0)
             ->missing('metrics')
@@ -253,6 +254,9 @@ class DashboardMetricsTest extends TestCase
         $this->assertSame(1, $payload['production']['bagBatchesThisMonth']);
         $this->assertNotNull($payload['danaToday']);
         $this->assertSame(82.0, $payload['danaToday']['goodOutputKg']);
+        $this->assertSame(3.0, $payload['danaToday']['unaccountedKg']);
+        $this->assertNotNull($payload['bagsToday']);
+        $this->assertSame(95.0, $payload['bagsToday']['finishedKg']);
         $this->assertCount(1, $payload['hallsThisMonth']);
         $this->assertSame('Hall A', $payload['hallsThisMonth'][0]['hall']);
         $this->assertSame(95.0, $payload['hallsThisMonth'][0]['bagKg']);

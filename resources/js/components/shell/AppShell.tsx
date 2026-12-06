@@ -2,19 +2,22 @@
 
 import { useAppPathname as usePathname } from "@/lib/inertia-navigation";
 import { Leaf } from "lucide-react";
+import { useEffect } from "react";
 import { ToastProvider } from "@/components/ui/Toast";
-import { FactoryStoreProvider } from "@/store/FactoryStore";
+import { migrateFactoryStoreIfNeeded } from "@/lib/migrateFactoryStore";
 import { ShellProvider, useShell } from "./shell-context";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    migrateFactoryStoreIfNeeded();
+  }, []);
+
   return (
     <ShellProvider>
       <ToastProvider>
-        <FactoryStoreProvider>
-          <ShellFrame>{children}</ShellFrame>
-        </FactoryStoreProvider>
+        <ShellFrame>{children}</ShellFrame>
       </ToastProvider>
     </ShellProvider>
   );

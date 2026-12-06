@@ -27,7 +27,7 @@ export function DateRangeFilter({
   return (
     <div className={className ? `date-range ${className}` : "date-range"}>
       <label className="filter-control">
-        <span className="sr-only">{fromLabel}</span>
+        <span className="filter-control-label">{fromLabel}</span>
         <Input
           type="date"
           value={value.from}
@@ -35,11 +35,8 @@ export function DateRangeFilter({
           onChange={(event) => onChange({ ...value, from: event.target.value })}
         />
       </label>
-      <span className="text-xs text-brand-muted" aria-hidden>
-        to
-      </span>
       <label className="filter-control">
-        <span className="sr-only">{toLabel}</span>
+        <span className="filter-control-label">{toLabel}</span>
         <Input
           type="date"
           value={value.to}

@@ -29,6 +29,7 @@ export function QuickAddDanaCategoryModal({ open, purpose, onClose, onCreated, i
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (processing) return;
     setProcessing(true);
     setErrors({});
     router.post(
@@ -81,7 +82,7 @@ export function QuickAddDanaCategoryModal({ open, purpose, onClose, onCreated, i
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
             Cancel
           </OutlineButton>
-          <PrimaryButton type="submit" form="quick-add-dana-category-form" disabled={processing}>
+          <PrimaryButton type="submit" form="quick-add-dana-category-form" processing={processing}>
             Save
           </PrimaryButton>
         </>

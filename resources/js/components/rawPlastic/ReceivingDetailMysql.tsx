@@ -12,6 +12,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { formatKg, formatRs } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { ServerReceiptDetail } from "./receivingServerTypes";
 
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
 
 export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
   const toast = useToast();
+  const busy = useMutationBusy();
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   return (
@@ -43,6 +45,7 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
             {receipt.status === "draft" ? (
               <OutlineButton
                 type="button"
+                processing={busy}
                 onClick={() =>
                   router.post(`/raw-material/receiving/${receipt.id}/post`, {}, { onSuccess: () => toast.push({ tone: "success", title: "Posted" }) })
                 }
@@ -76,7 +79,6 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
               { label: "Total value", value: formatRs(receipt.totalAmount) },
               { label: "Paid", value: formatRs(receipt.paidAmount) },
               { label: "Outstanding", value: formatRs(receipt.outstandingAmount) },
-              { label: "Notes", value: receipt.notes || "—" },
             ]}
           />
         </DetailPanel>
@@ -163,10 +165,8 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
         description="Posted receipts reverse stock and remove linked Khata rows. History is preserved."
         confirmLabel="Cancel receipt"
         tone="danger"
-        onConfirm={() => {
-          setConfirmCancel(false);
-          router.post(`/raw-material/receiving/${receipt.id}/cancel`);
-        }}
+        busy={busy}
+        onConfirm={() => router.post(`/raw-material/receiving/${receipt.id}/cancel`)}
         onCancel={() => setConfirmCancel(false)}
       />
     </>

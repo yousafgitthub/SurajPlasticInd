@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/lib/inertia-navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { FormPage } from "@/components/patterns/FormPage";
 import {
@@ -14,7 +14,6 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
   useToast,
 } from "@/components/ui";
 import { blankBagInput, bagProductionTotals, exampleBagSplit } from "@/bags/utils";
@@ -44,7 +43,6 @@ export function BagProductionFormPage({ batchId }: BagProductionFormPageProps) {
   const [machineId, setMachineId] = useState(existing?.machineId ?? "");
   const [operator, setOperator] = useState(existing?.operator ?? "");
   const [shift, setShift] = useState(existing?.shift ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
   const [inputs, setInputs] = useState<BagProductionInput[]>(
     existing?.inputs?.length ? existing.inputs : [blankBagInput()],
   );
@@ -106,7 +104,6 @@ export function BagProductionFormPage({ batchId }: BagProductionFormPageProps) {
       machineId,
       operator,
       shift,
-      notes,
       inputs,
       finishedKg: Number(finishedKg) || 0,
       wasteKg: Number(wasteKg) || 0,
@@ -233,11 +230,6 @@ export function BagProductionFormPage({ batchId }: BagProductionFormPageProps) {
           </Field>
           <FormField id="operator" label="Operator" required value={operator} disabled={locked} onChange={(event) => setOperator(event.target.value)} />
           <FormField id="shift" label="Shift" value={shift} disabled={locked} onChange={(event) => setShift(event.target.value)} placeholder="Optional" />
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="bag-notes">
-              <Textarea id="bag-notes" value={notes} disabled={locked} onChange={(event) => setNotes(event.target.value)} />
-            </Field>
-          </div>
         </FormSection>
 
         <FormSection
@@ -295,7 +287,7 @@ export function BagProductionFormPage({ batchId }: BagProductionFormPageProps) {
                     <FormField
                       id={`dana-qty-${line.id}`}
                       label="Consumed KG"
-                      type="number"
+                      type="text" inputMode="decimal"
                       min="0"
                       step="0.001"
                       required
@@ -330,7 +322,7 @@ export function BagProductionFormPage({ batchId }: BagProductionFormPageProps) {
           <FormField
             id="finished-kg"
             label="Finished production KG"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.001"
             required
@@ -341,7 +333,7 @@ export function BagProductionFormPage({ batchId }: BagProductionFormPageProps) {
           <FormField
             id="waste-kg"
             label="Waste KG"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.001"
             disabled={locked}

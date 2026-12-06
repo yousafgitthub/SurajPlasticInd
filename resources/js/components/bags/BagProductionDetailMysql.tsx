@@ -12,6 +12,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { formatKg } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { BagBatchDetail, BagMovementRow } from "./bagProductionTypes";
 
 export function BagProductionDetailMysql({
@@ -22,6 +23,7 @@ export function BagProductionDetailMysql({
   movements: BagMovementRow[];
 }) {
   const toast = useToast();
+  const busy = useMutationBusy();
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const cancel = () => {
@@ -54,6 +56,7 @@ export function BagProductionDetailMysql({
             {batch.status === "draft" ? (
               <PrimaryButton
                 type="button"
+                processing={busy}
                 onClick={() =>
                   router.post(`/bags/production/${batch.id}/post`, {}, {
                     onError: (errors) =>
@@ -86,7 +89,6 @@ export function BagProductionDetailMysql({
                 { label: "Machine", value: batch.machineName ?? "—" },
                 { label: "Operator", value: batch.operator || "—" },
                 { label: "Shift", value: batch.shift || "—" },
-                { label: "Notes", value: batch.notes || "—" },
               ]}
             />
           </DetailPanel>
@@ -150,11 +152,9 @@ export function BagProductionDetailMysql({
         description="Posted stock movements will be reversed. This cannot be used if finished goods from this batch have already been sold."
         confirmLabel="Cancel batch"
         tone="danger"
+        busy={busy}
         onCancel={() => setConfirmCancel(false)}
-        onConfirm={() => {
-          setConfirmCancel(false);
-          cancel();
-        }}
+        onConfirm={cancel}
       />
     </>
   );

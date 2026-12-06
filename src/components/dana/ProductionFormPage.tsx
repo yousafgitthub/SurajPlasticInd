@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/lib/inertia-navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { FormPage } from "@/components/patterns/FormPage";
 import {
@@ -14,7 +14,6 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
   useToast,
 } from "@/components/ui";
 import {
@@ -48,7 +47,6 @@ export function ProductionFormPage({ batchId }: ProductionFormPageProps) {
   const [machineId, setMachineId] = useState(existing?.machineId ?? "");
   const [operator, setOperator] = useState(existing?.operator ?? "");
   const [shift, setShift] = useState(existing?.shift ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
   const [inputs, setInputs] = useState<DanaProductionInput[]>(
     existing?.inputs?.length ? existing.inputs : [blankProductionInput()],
   );
@@ -112,7 +110,6 @@ export function ProductionFormPage({ batchId }: ProductionFormPageProps) {
       machineId,
       operator,
       shift,
-      notes,
       inputs,
       outputs,
       wastes,
@@ -232,11 +229,6 @@ export function ProductionFormPage({ batchId }: ProductionFormPageProps) {
           </Field>
           <FormField id="operator" label="Operator" required value={operator} disabled={locked} onChange={(event) => setOperator(event.target.value)} />
           <FormField id="shift" label="Shift" value={shift} disabled={locked} onChange={(event) => setShift(event.target.value)} placeholder="Optional" />
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="prod-notes">
-              <Textarea id="prod-notes" value={notes} disabled={locked} onChange={(event) => setNotes(event.target.value)} />
-            </Field>
-          </div>
         </FormSection>
 
         <FormSection
@@ -285,7 +277,7 @@ export function ProductionFormPage({ batchId }: ProductionFormPageProps) {
                   <FormField
                     id={`in-qty-${line.id}`}
                     label="Consumed KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     required
@@ -382,7 +374,7 @@ export function ProductionFormPage({ batchId }: ProductionFormPageProps) {
                   <FormField
                     id={`out-qty-${line.id}`}
                     label="Produced KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     required
@@ -457,7 +449,7 @@ export function ProductionFormPage({ batchId }: ProductionFormPageProps) {
                   <FormField
                     id={`waste-qty-${line.id}`}
                     label="KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     required
@@ -468,19 +460,6 @@ export function ProductionFormPage({ batchId }: ProductionFormPageProps) {
                         current.map((entry) =>
                           entry.id === line.id ? { ...entry, qtyKg: Number(event.target.value) || 0 } : entry,
                         ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="md:col-span-3">
-                  <FormField
-                    id={`waste-note-${line.id}`}
-                    label="Note"
-                    disabled={locked}
-                    value={line.note}
-                    onChange={(event) =>
-                      setWastes((current) =>
-                        current.map((entry) => (entry.id === line.id ? { ...entry, note: event.target.value } : entry)),
                       )
                     }
                   />

@@ -1,70 +1,144 @@
-import { Link, router } from "@inertiajs/react";
+import { useState } from "react";
+import { Link, router, useForm } from "@inertiajs/react";
+import { Plus } from "lucide-react";
 import { ListingPage } from "@/components/patterns/ListingPage";
-import { DataTable, DetailPanel, FilterSelect, Pagination, type Column } from "@/components/ui";
-import { formatRs } from "@/lib/format";
+import {
+  Badge,
+  DataTable,
+  DetailPanel,
+  FormField,
+  Modal,
+  OutlineButton,
+  Pagination,
+  PrimaryButton,
+  SearchInput,
+  SummaryCard,
+  Table,
+  type Column,
+} from "@/components/ui";
+import { formatDisplayDate, formatPkr } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { todayIsoDate } from "@/rawPlastic/utils";
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
+
+const MONEY_EPS = 0.01;
+
+type KhataStatus = "empty" | "unpaid" | "partial" | "paid";
+
+function khataStatus(total: number, remaining: number, paid = Math.max(total - remaining, 0)): KhataStatus {
+  if (total <= MONEY_EPS && Math.abs(remaining) <= MONEY_EPS) {
+    return "empty";
+  }
+  if (remaining <= MONEY_EPS) {
+    return "paid";
+  }
+  if (paid > MONEY_EPS) {
+    return "partial";
+  }
+  return "unpaid";
+}
+
+function KhataStatusBadge({ status }: { status: KhataStatus }) {
+  if (status === "empty") {
+    return null;
+  }
+  if (status === "paid") {
+    return <Badge variant="success">Paid</Badge>;
+  }
+  if (status === "partial") {
+    return <Badge variant="warning">Partial</Badge>;
+  }
+  return <Badge variant="danger">Unpaid</Badge>;
+}
+
+function remainingClass(status: KhataStatus) {
+  if (status === "paid") {
+    return "khata-amount-settled";
+  }
+  if (status === "empty") {
+    return "khata-amount-muted";
+  }
+  return "khata-amount-remaining";
+}
 
 type PersonRow = {
   id: number;
   name: string;
-  phone: string;
-  roles: string[];
-  balance: number;
+  remaining: number;
+  total: number;
 };
 
-type KhataRow = {
-  id: number;
-  entry_date: string;
-  entry_type: string;
-  amount: string | number;
-  note: string;
-  reference_type: string;
+type PaymentRow = {
+  date: string;
+  description: string;
+  amount: number;
+  href: string | null;
 };
 
 type Props = {
   people: LaravelPaginator<PersonRow>;
   ledger: {
-    person: { id: number; name: string; phone: string; roles: { role: string }[] } | null;
-    entries: LaravelPaginator<KhataRow>;
+    person: { id: number; name: string };
+    total: number;
+    paid: number;
+    remaining: number;
+    payments: PaymentRow[];
   } | null;
-  filters: { role?: string; person?: string };
+  filters: { person?: string; q?: string };
 };
 
 export function PeopleKhataMysql({ people, ledger, filters }: Props) {
+  const busy = useMutationBusy();
+  const [showPayment, setShowPayment] = useState(false);
+  const applyFilters = (patch: Record<string, string>) => {
+    router.get("/people/khata", { ...filters, ...patch, page: "1" }, { preserveState: true, replace: true });
+  };
+
   const columns: Column<PersonRow>[] = [
     {
       id: "name",
-      header: "Person",
+      header: "Name",
+      cell: (row) => {
+        const status = khataStatus(row.total, row.remaining);
+        return (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-brand-navy">{row.name}</span>
+            <KhataStatusBadge status={status} />
+          </span>
+        );
+      },
+    },
+    {
+      id: "remaining",
+      header: "Remaining",
+      align: "right",
       cell: (row) => (
-        <Link href={`/people/khata?person=${row.id}`} className="font-semibold text-brand-emerald hover:underline">
-          {row.name}
-        </Link>
+        <span className={remainingClass(khataStatus(row.total, row.remaining))}>{formatPkr(row.remaining)}</span>
       ),
     },
-    { id: "phone", header: "Phone", cell: (row) => row.phone || "—" },
-    { id: "roles", header: "Roles", cell: (row) => row.roles.join(", ") },
-    { id: "balance", header: "Khata balance", align: "right", cell: (row) => formatRs(row.balance) },
+    {
+      id: "total",
+      header: "Total",
+      align: "right",
+      cell: (row) => <span className="khata-amount-total">{formatPkr(row.total)}</span>,
+    },
   ];
+
+  const detailStatus = ledger ? khataStatus(ledger.total, ledger.remaining, ledger.paid) : "empty";
 
   return (
     <ListingPage
-      title="People & Khata"
-      description="People and financial ledger from MySQL (receiving postings so far)."
-      breadcrumbs={[{ label: "Home", href: "/" }, { label: "People & Khata" }]}
+      className="khata-page"
+      title="Khata"
+      description="Outstanding and total for each person."
+      breadcrumbs={[{ label: "Home", href: "/" }, { label: "Khata" }]}
       filters={
-        <FilterSelect
-          label="Role"
-          value={filters.role ?? "all"}
-          onChange={(e) =>
-            router.get("/people/khata", { role: e.target.value === "all" ? "" : e.target.value, person: filters.person ?? "" }, { preserveState: true })
-          }
-        >
-          <option value="all">All roles</option>
-          <option value="raw_supplier">Raw supplier</option>
-          <option value="dana_supplier">Dana supplier</option>
-          <option value="customer">Customer</option>
-          <option value="worker">Worker</option>
-        </FilterSelect>
+        <SearchInput
+          value={filters.q ?? ""}
+          onChange={(value) => applyFilters({ q: value, person: filters.person ?? "" })}
+          onSubmit={(value) => applyFilters({ q: value, person: filters.person ?? "" })}
+          placeholder="Search by name"
+        />
       }
       footer={
         <Pagination
@@ -75,24 +149,189 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
         />
       }
     >
-      <p className="mb-3 text-xs font-medium text-[#0f766e]">MySQL — full person CRUD still pending</p>
-      <DataTable columns={columns} rows={people.data as PersonRow[]} rowKey={(row) => String(row.id)} emptyTitle="No people" />
+      <DataTable
+        className="khata-table"
+        columns={columns}
+        rows={people.data}
+        rowKey={(row) => String(row.id)}
+        emptyTitle="No people yet"
+        rowClassName={(row) => (filters.person === String(row.id) ? "is-selected" : undefined)}
+        onRowClick={(row) =>
+          router.get("/people/khata", { q: filters.q ?? "", person: String(row.id) }, { preserveState: true })
+        }
+      />
 
       {ledger?.person ? (
-        <DetailPanel title={`Ledger — ${ledger.person.name}`} className="mt-6">
-          <DataTable
-            columns={[
-              { id: "date", header: "Date", cell: (row: KhataRow) => row.entry_date },
-              { id: "type", header: "Type", cell: (row: KhataRow) => row.entry_type },
-              { id: "amount", header: "Amount", align: "right", cell: (row: KhataRow) => formatRs(Number(row.amount)) },
-              { id: "note", header: "Note", cell: (row: KhataRow) => row.note },
-            ]}
-            rows={ledger.entries.data}
-            rowKey={(row) => String(row.id)}
-            emptyTitle="No Khata entries"
-          />
+        <DetailPanel
+          title={ledger.person.name}
+          className="mt-6"
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <KhataStatusBadge status={detailStatus} />
+              <PrimaryButton type="button" onClick={() => setShowPayment(true)}>
+                <Plus className="h-4 w-4" aria-hidden />
+                Add Payment
+              </PrimaryButton>
+            </div>
+          }
+        >
+          <div className="khata-summaries">
+            <SummaryCard
+              className="khata-card-total"
+              label="Total"
+              value={<span className="khata-amount-total">{formatPkr(ledger.total)}</span>}
+            />
+            <SummaryCard
+              className="khata-card-paid"
+              label="Total paid"
+              value={<span className="khata-amount-paid">{formatPkr(ledger.paid)}</span>}
+            />
+            <SummaryCard
+              className={
+                detailStatus === "paid" || detailStatus === "empty"
+                  ? "khata-card-remaining is-settled"
+                  : detailStatus === "partial"
+                    ? "khata-card-remaining is-partial"
+                    : "khata-card-remaining"
+              }
+              label="Remaining"
+              value={
+                <span className={remainingClass(detailStatus)}>{formatPkr(ledger.remaining)}</span>
+              }
+            />
+          </div>
+          <div className="mt-4">
+            <h3 className="mb-2 text-sm font-semibold">Payment history</h3>
+            {ledger.payments.length === 0 && detailStatus === "empty" ? (
+              <p className="text-sm text-brand-muted">No payments yet.</p>
+            ) : (
+              <Table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th className="text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ledger.payments.map((row, index) => (
+                    <tr key={`${row.date}-${row.description}-${index}`}>
+                      <td>{formatDisplayDate(row.date)}</td>
+                      <td>
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          {row.href ? (
+                            <Link href={row.href} className="khata-history-link font-semibold">
+                              {row.description}
+                            </Link>
+                          ) : (
+                            <span className="khata-history-link font-semibold">{row.description}</span>
+                          )}
+                          <Badge variant="success">Paid</Badge>
+                        </span>
+                      </td>
+                      <td className="text-right">
+                        <span className="khata-pay-amount">{formatPkr(row.amount)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                  {detailStatus !== "paid" && detailStatus !== "empty" ? (
+                    <tr className="khata-outstanding-row">
+                      <td colSpan={2}>Outstanding remaining</td>
+                      <td className="text-right tabular-nums">{formatPkr(ledger.remaining)}</td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </Table>
+            )}
+          </div>
         </DetailPanel>
+      ) : (
+        <p className="mt-4 text-sm text-brand-muted">Select a person to see their payment history.</p>
+      )}
+
+      {ledger?.person && showPayment ? (
+        <AddPaymentModal
+          personId={ledger.person.id}
+          personName={ledger.person.name}
+          query={filters.q ?? ""}
+          busy={busy}
+          onClose={() => setShowPayment(false)}
+        />
       ) : null}
     </ListingPage>
+  );
+}
+
+function AddPaymentModal({
+  personId,
+  personName,
+  query,
+  busy,
+  onClose,
+}: {
+  personId: number;
+  personName: string;
+  query: string;
+  busy: boolean;
+  onClose: () => void;
+}) {
+  const form = useForm({
+    payment_date: todayIsoDate(),
+    amount: "",
+  });
+  const formError = (form.errors as Record<string, string | undefined>).form;
+  const save = () => {
+    form.transform((data) => ({
+      payment_date: data.payment_date,
+      amount: Number(data.amount) || 0,
+    }));
+    form.post(`/people/khata/${personId}/payments?q=${encodeURIComponent(query)}`, {
+      preserveScroll: true,
+      onSuccess: () => onClose(),
+    });
+  };
+
+  return (
+    <Modal
+      open
+      title="Add payment"
+      description={`Record a payment for ${personName}.`}
+      onClose={onClose}
+      size="sm"
+      footer={
+        <>
+          <OutlineButton type="button" onClick={onClose}>
+            Cancel
+          </OutlineButton>
+          <PrimaryButton type="button" processing={form.processing || busy} onClick={save}>
+            Save payment
+          </PrimaryButton>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <FormField id="khata-person" label="Person" value={personName} disabled />
+        <FormField
+          id="khata-date"
+          label="Date"
+          type="date"
+          required
+          value={form.data.payment_date}
+          error={form.errors.payment_date}
+          onChange={(event) => form.setData("payment_date", event.target.value)}
+        />
+        <FormField
+          id="khata-amount"
+          label="Amount"
+          type="text"
+          inputMode="decimal"
+          required
+          value={form.data.amount}
+          error={form.errors.amount}
+          onChange={(event) => form.setData("amount", event.target.value)}
+        />
+        {formError ? <p className="text-sm text-red-700">{formError}</p> : null}
+      </div>
+    </Modal>
   );
 }

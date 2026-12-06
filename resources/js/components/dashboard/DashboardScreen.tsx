@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { formatDateTime, formatKgQty, formatPkr, greetingFor } from "@/lib/format";
 import { Button, EmptyState } from "@/components/ui";
+import { ProductionStats, type DanaToday } from "./charts";
 
 export type DashboardActivity = {
   id: string;
@@ -57,7 +58,14 @@ export type DashboardPayload = {
     salesAmount: number;
   };
   finishedByProduct: { label: string; kg: number }[];
-  danaToday: unknown;
+  danaToday: DanaToday | null;
+  bagsToday: {
+    danaKg: number;
+    finishedKg: number;
+    wasteKg: number;
+    unaccountedKg: number;
+    batchCount: number;
+  } | null;
   hallsThisMonth: unknown[];
   activity: DashboardActivity[];
   weekly?: { date: string; label: string; sales: number; purchases: number }[];
@@ -206,6 +214,59 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
             accent="amber"
           />
         </div>
+      </section>
+
+      <section className="dash-section" aria-label="Production unaccounted">
+        <div className="dash-section-head">
+          <div>
+            <h2 className="dash-section-title">Production unaccounted (today)</h2>
+            <p className="dash-section-sub">
+              Leftover KG on posted batches. Not waste, not money, and not affected by purchases, sales, expenses, or payments.
+            </p>
+          </div>
+          <Link href="/reports/dana-production" className="dash-panel-link">
+            Dana report
+          </Link>
+        </div>
+        {dashboard.danaToday || dashboard.bagsToday ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <article className="dash-panel">
+              <h3 className="dash-panel-title mb-3">Dana production</h3>
+              {dashboard.danaToday ? (
+                <ProductionStats production={dashboard.danaToday} />
+              ) : (
+                <p className="text-sm text-brand-muted">No posted Dana batches today.</p>
+              )}
+            </article>
+            <article className="dash-panel">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className="dash-panel-title">Bag production</h3>
+                <Link href="/reports/bag-production" className="dash-panel-link">
+                  Bag report
+                </Link>
+              </div>
+              {dashboard.bagsToday ? (
+                <ul className="space-y-2">
+                  {[
+                    { label: "Dana used", value: dashboard.bagsToday.danaKg },
+                    { label: "Finished", value: dashboard.bagsToday.finishedKg },
+                    { label: "Waste", value: dashboard.bagsToday.wasteKg },
+                    { label: "Unaccounted", value: dashboard.bagsToday.unaccountedKg },
+                  ].map((row) => (
+                    <li key={row.label} className="flex items-center justify-between gap-3 border-b border-brand-border py-2 last:border-0">
+                      <span className="text-sm text-brand-muted">{row.label}</span>
+                      <span className="text-sm font-semibold tabular-nums text-brand-text">{formatKgQty(row.value)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-brand-muted">No posted bag batches today.</p>
+              )}
+            </article>
+          </div>
+        ) : (
+          <p className="text-sm text-brand-muted">No posted production today, so there is no unaccounted KG to show.</p>
+        )}
       </section>
 
       <section className="dash-section" aria-label="Financial overview">

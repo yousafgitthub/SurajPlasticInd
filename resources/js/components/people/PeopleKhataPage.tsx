@@ -239,7 +239,6 @@ export function PeopleKhataPage() {
               <DetailPanel title="Overview">
                 <DetailGridLite
                   items={[
-                    { label: "Notes", value: selected.notes || "—" },
                     { label: "Raw stock linked", value: `${formatKg(rawLots.reduce((s, l) => s + l.availableKg, 0))} KG` },
                     { label: "Plastic receipts", value: String(plasticReceipts.length) },
                     { label: "Dana purchases", value: String(danaPurchases.length) },

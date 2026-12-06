@@ -21,9 +21,14 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
         ->name('mis.quick-master.color.store');
     Route::post('/mis/quick-master/dana-categories', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeDanaCategory'])
         ->name('mis.quick-master.dana-category.store');
+    Route::post('/mis/quick-master/halls', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeHall'])
+        ->name('mis.quick-master.hall.store');
+    Route::post('/mis/quick-master/operators', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeOperator'])
+        ->name('mis.quick-master.operator.store');
 
     Route::get('/', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/settings', [PageController::class, 'show'])->defaults('page', 'settings');
+    Route::get('/settings', [\App\Http\Controllers\SettingsController::class, 'edit'])->name('settings.edit');
+    Route::put('/settings', [\App\Http\Controllers\SettingsController::class, 'update'])->name('settings.update');
     Route::get('/waste/register', [PageController::class, 'show'])->defaults('page', 'waste/register');
     Route::get('/waste/stock', [PageController::class, 'show'])->defaults('page', 'waste/stock');
 
@@ -48,8 +53,23 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
 
     Route::get('/people/khata', [\App\Http\Controllers\People\PersonKhataController::class, 'index'])
         ->name('people.khata');
+    Route::post('/people/khata/{person}/payments', [\App\Http\Controllers\People\PersonKhataController::class, 'storePayment'])
+        ->name('people.khata.payments.store');
     Route::post('/people', [\App\Http\Controllers\People\PersonController::class, 'store'])->name('people.store');
     Route::put('/people/{person}', [\App\Http\Controllers\People\PersonController::class, 'update'])->name('people.update');
+    Route::get('/people/operators', [\App\Http\Controllers\People\OperatorDirectoryController::class, 'index'])
+        ->name('people.operators');
+    Route::get('/people/operators/theka', fn () => redirect()->route('people.payroll.index'));
+    Route::controller(\App\Http\Controllers\People\PayrollController::class)->group(function () {
+        Route::get('/people/payroll', 'index')->name('people.payroll.index');
+        Route::get('/people/payroll/new', 'create')->name('people.payroll.create');
+        Route::post('/people/payroll', 'store')->name('people.payroll.store');
+        Route::get('/people/payroll/{payroll}', 'show')->name('people.payroll.show');
+        Route::get('/people/payroll/{payroll}/edit', 'edit')->name('people.payroll.edit');
+        Route::put('/people/payroll/{payroll}', 'update')->name('people.payroll.update');
+        Route::post('/people/payroll/{payroll}/post', 'post')->name('people.payroll.post');
+        Route::post('/people/payroll/{payroll}/cancel', 'cancel')->name('people.payroll.cancel');
+    });
 
     Route::controller(\App\Http\Controllers\Dana\DanaProductionController::class)->group(function () {
         Route::get('/dana/production', 'index')->name('dana.production.index');
@@ -121,33 +141,44 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
         Route::post('/sales/payments/{payment}/cancel', 'cancel')->name('sales.payments.cancel');
     });
 
-    Route::get('/purchases', [PageController::class, 'show'])->defaults('page', 'purchases');
+    Route::get('/purchases', [\App\Http\Controllers\Sales\PurchasesHubController::class, 'index'])->name('purchases.index');
 
-    Route::get('/people/operators', [PageController::class, 'show'])->defaults('page', 'people/operators');
-    Route::get('/people/operators/theka', [PageController::class, 'show'])->defaults('page', 'people/operators/theka');
-    Route::get('/people/payroll', [PageController::class, 'show'])->defaults('page', 'people/payroll');
-    Route::get('/people/payroll/{id}', [PageController::class, 'show'])
-        ->defaults('page', 'people/payroll/id')->where('id', '[\w-]+');
-    Route::get('/people/expenses', [PageController::class, 'show'])->defaults('page', 'people/expenses');
+    Route::controller(\App\Http\Controllers\People\ExpenseController::class)->group(function () {
+        Route::get('/people/expenses', 'index')->name('people.expenses.index');
+        Route::post('/people/expenses', 'store')->name('people.expenses.store');
+        Route::post('/people/expenses/{expense}/cancel', 'cancel')->name('people.expenses.cancel');
+    });
 
-    Route::get('/reports', [PageController::class, 'show'])->defaults('page', 'reports');
-    Route::get('/reports/stock', [PageController::class, 'show'])->defaults('page', 'reports/stock');
-    Route::get('/reports/production', [PageController::class, 'show'])->defaults('page', 'reports/production');
-    Route::get('/reports/financial', [PageController::class, 'show'])->defaults('page', 'reports/financial');
-    Route::get('/reports/raw-plastic', [PageController::class, 'show'])->defaults('page', 'reports/raw-plastic');
-    Route::get('/reports/suppliers', [PageController::class, 'show'])->defaults('page', 'reports/suppliers');
-    Route::get('/reports/dana-production', [PageController::class, 'show'])->defaults('page', 'reports/dana-production');
-    Route::get('/reports/dana-stock', [PageController::class, 'show'])->defaults('page', 'reports/dana-stock');
-    Route::get('/reports/waste', [PageController::class, 'show'])->defaults('page', 'reports/waste');
-    Route::get('/reports/bag-production', [PageController::class, 'show'])->defaults('page', 'reports/bag-production');
-    Route::get('/reports/finished-stock', [PageController::class, 'show'])->defaults('page', 'reports/finished-stock');
-    Route::get('/reports/khata', [PageController::class, 'show'])->defaults('page', 'reports/khata');
-    Route::get('/reports/payroll', [PageController::class, 'show'])->defaults('page', 'reports/payroll');
-    Route::get('/reports/expenses', [PageController::class, 'show'])->defaults('page', 'reports/expenses');
-    Route::get('/reports/overview', [PageController::class, 'show'])->defaults('page', 'reports/overview');
-    Route::get('/reports/dana-purchase', [PageController::class, 'show'])->defaults('page', 'reports/dana-purchase');
-    Route::get('/reports/sales', [PageController::class, 'show'])->defaults('page', 'reports/sales');
-    Route::get('/reports/stock-report', [PageController::class, 'show'])->defaults('page', 'reports/stock-report');
+    Route::controller(\App\Http\Controllers\People\DailyClosingController::class)->group(function () {
+        Route::get('/people/daily-closing', 'index')->name('people.daily-closing.index');
+        Route::get('/people/daily-closing/history', 'history')->name('people.daily-closing.history');
+        Route::post('/people/daily-closing', 'store')->name('people.daily-closing.store');
+        Route::post('/people/daily-closing/close', 'close')->name('people.daily-closing.close');
+        Route::post('/people/daily-closing/{closing}/reopen', 'reopen')->name('people.daily-closing.reopen');
+    });
+
+    Route::post('/mis/factory-store/import', [\App\Http\Controllers\Mis\FactoryLocalStorageImportController::class, 'store'])
+        ->name('mis.factory-store.import');
+
+    Route::get('/reports', [\App\Http\Controllers\Reports\FactoryReportController::class, 'hub'])->name('reports.hub');
+    Route::get('/reports/stock', [\App\Http\Controllers\Reports\FactoryReportController::class, 'stockGroup'])->name('reports.stock-group');
+    Route::get('/reports/production', [\App\Http\Controllers\Reports\FactoryReportController::class, 'productionGroup'])->name('reports.production-group');
+    Route::get('/reports/financial', [\App\Http\Controllers\Reports\FactoryReportController::class, 'financialGroup'])->name('reports.financial-group');
+    Route::get('/reports/raw-plastic', [\App\Http\Controllers\Reports\FactoryReportController::class, 'rawPlastic'])->name('reports.raw-plastic');
+    Route::get('/reports/suppliers', [\App\Http\Controllers\Reports\FactoryReportController::class, 'suppliers'])->name('reports.suppliers');
+    Route::get('/reports/dana-production', [\App\Http\Controllers\Reports\ProductionReportController::class, 'dana'])->name('reports.dana-production');
+    Route::get('/reports/dana-stock', [\App\Http\Controllers\Reports\FactoryReportController::class, 'danaStock'])->name('reports.dana-stock');
+    Route::get('/reports/waste', [\App\Http\Controllers\Reports\FactoryReportController::class, 'waste'])->name('reports.waste');
+    Route::get('/reports/bag-production', [\App\Http\Controllers\Reports\ProductionReportController::class, 'bags'])->name('reports.bag-production');
+    Route::get('/reports/finished-stock', [\App\Http\Controllers\Reports\FactoryReportController::class, 'finishedStock'])->name('reports.finished-stock');
+    Route::get('/reports/khata', [\App\Http\Controllers\Reports\FactoryReportController::class, 'khata'])->name('reports.khata');
+    Route::get('/reports/payroll', [\App\Http\Controllers\Reports\FactoryReportController::class, 'payroll'])->name('reports.payroll');
+    Route::get('/reports/expenses', [\App\Http\Controllers\Reports\FactoryReportController::class, 'expenses'])->name('reports.expenses');
+    Route::get('/reports/overview', [\App\Http\Controllers\Reports\FactoryReportController::class, 'overview'])->name('reports.overview');
+    Route::get('/reports/dana-purchase', [\App\Http\Controllers\Reports\FactoryReportController::class, 'danaPurchase'])->name('reports.dana-purchase');
+    Route::get('/reports/sales', [\App\Http\Controllers\Reports\FactoryReportController::class, 'sales'])->name('reports.sales');
+    Route::get('/reports/profit-loss', [\App\Http\Controllers\Reports\FactoryReportController::class, 'profitLoss'])->name('reports.profit-loss');
+    Route::get('/reports/stock-report', [\App\Http\Controllers\Reports\FactoryReportController::class, 'stock'])->name('reports.stock');
 
     Route::get('/administration', fn () => Inertia::render('Administration/Overview'))
         ->middleware('admin');

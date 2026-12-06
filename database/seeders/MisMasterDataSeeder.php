@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Mis\BagProduct;
 use App\Models\Mis\DanaCategory;
+use App\Models\Mis\ExpenseCategory;
 use App\Models\Mis\Hall;
 use App\Models\Mis\Machine;
 use App\Models\Mis\MaterialCategory;
@@ -140,6 +141,22 @@ class MisMasterDataSeeder extends Seeder
             BagProduct::query()->firstOrCreate(
                 ['legacy_id' => $bagProduct['legacy_id']],
                 ['name' => $bagProduct['name'], 'is_active' => true],
+            );
+        }
+
+        $expenseCategories = [
+            ['legacy_id' => 'exp_electricity', 'name' => 'Electricity'],
+            ['legacy_id' => 'exp_gas', 'name' => 'Gas'],
+            ['legacy_id' => 'exp_repair', 'name' => 'Machine repair'],
+            ['legacy_id' => 'exp_kitchen', 'name' => 'Kitchen'],
+            ['legacy_id' => 'exp_maintenance', 'name' => 'Maintenance'],
+            ['legacy_id' => 'exp_other', 'name' => 'Other'],
+        ];
+
+        foreach ($expenseCategories as $expenseCategory) {
+            ExpenseCategory::query()->firstOrCreate(
+                ['legacy_id' => $expenseCategory['legacy_id']],
+                ['name' => $expenseCategory['name'], 'is_active' => true],
             );
         }
     }

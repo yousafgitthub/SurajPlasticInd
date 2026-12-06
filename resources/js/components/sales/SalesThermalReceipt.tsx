@@ -1,78 +1,135 @@
 import type { SalesInvoiceReceipt } from "./salesMysqlTypes";
-import { formatKg, formatPkr } from "@/lib/format";
-
-const RECEIPT_BUSINESS_NAME = "New Suraj Plastic Industry";
+import { RECEIPT_LABELS, type ReceiptLocale } from "./receiptLocale";
+import {
+  brandLogoSrc,
+  BRAND_LOGO_HEIGHT,
+  BRAND_LOGO_WIDTH,
+  BRAND_NAME,
+  normalizeCompany,
+  type CompanyProfile,
+} from "@/lib/brand";
+import { formatDisplayDate, formatKg, formatPkr, formatReceiptRate } from "@/lib/format";
 
 export function SalesThermalReceipt({
   receipt,
+  company,
+  locale = "en",
   forPrint = false,
 }: {
   receipt: SalesInvoiceReceipt;
+  company?: Partial<CompanyProfile> | null;
+  locale?: ReceiptLocale;
   /** When true, receipt is the only visible node during print (mounted by printInvoiceReceipt). */
   forPrint?: boolean;
 }) {
+  const labels = RECEIPT_LABELS[locale];
+  const profile = normalizeCompany(company);
+  const isUrdu = locale === "ur";
+  const labelDir = isUrdu ? "rtl" : undefined;
+
   return (
     <div
-      className={`thermal-receipt${forPrint ? " thermal-receipt--print-root" : ""}`}
-      aria-hidden={!forPrint}
+      className={`thermal-receipt${forPrint ? " thermal-receipt--print-root" : ""}${isUrdu ? " thermal-receipt--ur" : ""}`}
+      lang={isUrdu ? "ur" : "en"}
+      dir="ltr"
       data-testid="sales-thermal-receipt"
     >
-      <div className="thermal-receipt__header">
-        <p className="thermal-receipt__title">{RECEIPT_BUSINESS_NAME}</p>
+      <header className="thermal-receipt__header">
+        <img
+          className="thermal-receipt__logo"
+          src={brandLogoSrc()}
+          alt={profile.name || BRAND_NAME}
+          width={BRAND_LOGO_WIDTH}
+          height={BRAND_LOGO_HEIGHT}
+          decoding="sync"
+          fetchPriority="high"
+        />
+        <p className="thermal-receipt__company" dir="auto">
+          {profile.name}
+        </p>
+        {profile.address ? (
+          <p className="thermal-receipt__contact" dir="auto">
+            {profile.address}
+          </p>
+        ) : null}
+        {profile.phone ? (
+          <p className="thermal-receipt__contact thermal-receipt__num" dir="ltr">
+            {profile.phone}
+          </p>
+        ) : null}
         <p className="thermal-receipt__meta">
-          <span>Invoice: {receipt.invoiceNumber}</span>
+          <span className="thermal-receipt__label" dir={labelDir}>{labels.invoice}</span>{" "}
+          <span className="thermal-receipt__num">{receipt.invoiceNumber}</span>
         </p>
         <p className="thermal-receipt__meta">
-          <span>Date: {receipt.invoiceDate}</span>
+          <span className="thermal-receipt__label" dir={labelDir}>{labels.date}</span>{" "}
+          <span className="thermal-receipt__num">{formatDisplayDate(receipt.invoiceDate)}</span>
         </p>
-        <p className="thermal-receipt__meta">
-          <span>Customer: {receipt.customerName}</span>
-        </p>
-      </div>
-
-      <div className="thermal-receipt__rule" />
+      </header>
 
       <table className="thermal-receipt__table">
+        <colgroup>
+          <col className="thermal-receipt__col-item" />
+          <col className="thermal-receipt__col-rate" />
+          <col className="thermal-receipt__col-kg" />
+        </colgroup>
         <thead>
           <tr>
-            <th className="thermal-receipt__col-type">Product Type</th>
-            <th className="thermal-receipt__col-qty">Qty (KG)</th>
-            <th className="thermal-receipt__col-rate">Rate/KG</th>
-            <th className="thermal-receipt__col-total">Total</th>
+            <th className="thermal-receipt__col-item">
+              <span className="thermal-receipt__label" dir={labelDir}>{labels.item}</span>
+            </th>
+            <th className="thermal-receipt__col-rate">
+              <span className="thermal-receipt__label" dir={labelDir}>{labels.rate}</span>
+            </th>
+            <th className="thermal-receipt__col-kg">
+              <span className="thermal-receipt__label" dir={labelDir}>{labels.kg}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {receipt.lines.map((line, index) => (
             <tr key={`${line.productName}-${index}`}>
-              <td className="thermal-receipt__col-type">{line.productName}</td>
-              <td className="thermal-receipt__col-qty">{formatKg(line.qtyKg)}</td>
-              <td className="thermal-receipt__col-rate">{formatPkr(line.ratePerKg)}</td>
-              <td className="thermal-receipt__col-total">{formatPkr(line.lineTotal)}</td>
+              <td className="thermal-receipt__col-item">{line.productName}</td>
+              <td className="thermal-receipt__col-rate">
+                <span className="thermal-receipt__num">{formatReceiptRate(line.ratePerKg)}</span>
+              </td>
+              <td className="thermal-receipt__col-kg">
+                <span className="thermal-receipt__num">{formatKg(line.qtyKg)}</span>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <div className="thermal-receipt__rule" />
-
       <div className="thermal-receipt__summary">
         <div className="thermal-receipt__summary-row">
-          <span>Subtotal</span>
-          <span>{formatPkr(receipt.subtotal)}</span>
+          <span className="thermal-receipt__label" dir={labelDir}>{labels.total}</span>
+          <span className="thermal-receipt__num">{formatPkr(receipt.totalAmount)}</span>
         </div>
         <div className="thermal-receipt__summary-row">
-          <span>Paid Amount</span>
-          <span>{formatPkr(receipt.paidAmount)}</span>
+          <span className="thermal-receipt__label" dir={labelDir}>{labels.discount}</span>
+          <span className="thermal-receipt__num">{formatPkr(receipt.discount)}</span>
+        </div>
+        <div className="thermal-receipt__summary-row">
+          <span className="thermal-receipt__label" dir={labelDir}>{labels.paid}</span>
+          <span className="thermal-receipt__num">{formatPkr(receipt.paidAmount)}</span>
         </div>
         <div className="thermal-receipt__summary-row thermal-receipt__summary-row--bold">
-          <span>Remaining Balance</span>
-          <span>{formatPkr(receipt.remainingBalance)}</span>
+          <span className="thermal-receipt__label" dir={labelDir}>{labels.remaining}</span>
+          <span className="thermal-receipt__num">{formatPkr(receipt.remainingBalance)}</span>
         </div>
       </div>
 
-      <div className="thermal-receipt__rule" />
-
-      <p className="thermal-receipt__footer">Thank you for your business!</p>
+      <footer className="thermal-receipt__sign">
+        <div className="thermal-receipt__sign-space" aria-hidden />
+        <div className="thermal-receipt__sign-line" />
+        <p className="thermal-receipt__sign-caption">
+          <span className="thermal-receipt__label" dir={labelDir}>{labels.signature}</span>
+        </p>
+        <p className="thermal-receipt__thanks">
+          <span className="thermal-receipt__label" dir={labelDir}>{labels.thanks}</span>
+        </p>
+      </footer>
     </div>
   );
 }

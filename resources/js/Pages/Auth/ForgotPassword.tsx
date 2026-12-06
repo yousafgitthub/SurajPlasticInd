@@ -34,7 +34,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
           />
           {form.errors.email && <p className="mt-1 text-xs text-brand-danger">{form.errors.email}</p>}
         </div>
-        <PrimaryButton type="submit" className="w-full justify-center" disabled={form.processing}>
+        <PrimaryButton type="submit" className="w-full justify-center" processing={form.processing}>
           {form.processing ? "Sending…" : "Email reset link"}
         </PrimaryButton>
         <p className="text-center text-sm">

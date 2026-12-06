@@ -7,10 +7,11 @@ import type {
   PaymentStatus,
   SalesInvoice,
 } from "./types";
+import { parseNumericInput } from "@/lib/numericInput";
 import { KG_EPS, lineAmount, roundKg, roundMoney } from "@/rawPlastic/utils";
 
-export function sumSalesLines(lines: Array<{ qtyKg: number; amount: number }>) {
-  const totalKg = roundKg(lines.reduce((sum, line) => sum + line.qtyKg, 0));
+export function sumSalesLines(lines: Array<{ qtyKg: number | string; amount: number }>) {
+  const totalKg = roundKg(lines.reduce((sum, line) => sum + parseNumericInput(line.qtyKg), 0));
   const subtotal = roundMoney(lines.reduce((sum, line) => sum + line.amount, 0));
   return { totalKg, subtotal };
 }
@@ -127,7 +128,7 @@ export function blankInvoiceLine(productId = ""): InvoiceLine {
   };
 }
 
-export function withLineAmount<T extends { qtyKg: number; ratePerKg: number; amount: number }>(line: T): T {
+export function withLineAmount<T extends { qtyKg: number | string; ratePerKg: number | string; amount: number }>(line: T): T {
   return { ...line, amount: lineAmount(line.qtyKg, line.ratePerKg) };
 }
 

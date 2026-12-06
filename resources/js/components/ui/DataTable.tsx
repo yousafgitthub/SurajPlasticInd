@@ -29,6 +29,7 @@ type DataTableProps<T> = {
   sortDir?: SortDir;
   onSortChange?: (sortBy: string, sortDir: SortDir) => void;
   onRowClick?: (row: T) => void;
+  rowClassName?: (row: T) => string | undefined;
   className?: string;
 };
 
@@ -44,6 +45,7 @@ export function DataTable<T>({
   sortDir = "asc",
   onSortChange,
   onRowClick,
+  rowClassName,
   className,
 }: DataTableProps<T>) {
   if (loading) {
@@ -113,7 +115,7 @@ export function DataTable<T>({
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
-              className={onRowClick ? "cursor-pointer" : undefined}
+              className={cx(onRowClick && "cursor-pointer", rowClassName?.(row))}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               onKeyDown={
                 onRowClick

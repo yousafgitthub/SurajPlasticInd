@@ -3,37 +3,45 @@
 namespace App\Http\Controllers\People;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\People\StoreKhataPaymentRequest;
 use App\Models\Mis\KhataEntry;
 use App\Models\Mis\Person;
+use App\Services\Mis\People\KhataTransactionService;
+use App\Services\Mis\Sales\PaymentService;
+use App\Support\Mis\MisUserMessage;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PersonKhataController extends Controller
 {
+    public function __construct(
+        private readonly KhataTransactionService $transactions,
+        private readonly PaymentService $payments,
+    ) {}
+
     public function index(Request $request): Response
     {
-        $role = $request->get('role');
-        $personId = $request->get('person');
+        $personId = $request->integer('person');
+        $q = trim((string) $request->get('q', ''));
 
         $balances = KhataEntry::query()
             ->select('person_id')
-            ->selectRaw(
-                "COALESCE(SUM(CASE
-                    WHEN entry_type IN ('payable','receivable') THEN amount
-                    WHEN entry_type IN ('payment','receipt') THEN -amount
-                    ELSE 0 END), 0) as balance",
-            )
+            ->selectRaw(KhataTransactionService::RemainingSql.' as remaining')
+            ->selectRaw(KhataTransactionService::TotalSql.' as total')
+            ->selectRaw(KhataTransactionService::PaidSql.' as paid')
             ->groupBy('person_id');
 
         $peopleQuery = Person::query()
-            ->with('roles')
             ->leftJoinSub($balances, 'khata_balances', 'khata_balances.person_id', '=', 'mis_people.id')
-            ->select('mis_people.*')
-            ->selectRaw('COALESCE(khata_balances.balance, 0) as khata_balance')
+            ->select('mis_people.id', 'mis_people.name')
+            ->selectRaw('COALESCE(khata_balances.remaining, 0) as remaining')
+            ->selectRaw('COALESCE(khata_balances.total, 0) as total')
+            ->selectRaw('COALESCE(khata_balances.paid, 0) as paid')
             ->orderBy('mis_people.name');
-        if ($role) {
-            $peopleQuery->whereHas('roles', fn ($q) => $q->where('role', $role));
+        if ($q !== '') {
+            $peopleQuery->where('mis_people.name', 'like', '%'.$q.'%');
         }
 
         $people = $peopleQuery
@@ -43,37 +51,25 @@ class PersonKhataController extends Controller
                 return [
                     'id' => $person->id,
                     'name' => $person->name,
-                    'phone' => $person->phone,
-                    'roles' => $person->roles->pluck('role')->all(),
-                    'balance' => (float) $person->getAttribute('khata_balance'),
+                    'remaining' => (float) $person->getAttribute('remaining'),
+                    'total' => (float) $person->getAttribute('total'),
                 ];
             });
 
         $ledger = null;
-        if ($personId) {
-            $person = Person::query()->with('roles')->find($personId);
+        if ($personId > 0) {
+            $person = Person::query()->find($personId);
             if ($person) {
+                $totals = $this->transactions->totals($person->id);
                 $ledger = [
                     'person' => [
                         'id' => $person->id,
                         'name' => $person->name,
-                        'phone' => $person->phone,
-                        'roles' => $person->roles->map(fn ($r) => ['role' => $r->role])->all(),
                     ],
-                    'entries' => KhataEntry::query()
-                        ->where('person_id', $person->id)
-                        ->orderByDesc('entry_date')
-                        ->orderByDesc('id')
-                        ->paginate(25)
-                        ->withQueryString()
-                        ->through(fn (KhataEntry $entry) => [
-                            'id' => $entry->id,
-                            'entry_date' => $entry->entry_date->format('Y-m-d'),
-                            'entry_type' => $entry->entry_type,
-                            'amount' => (float) $entry->amount,
-                            'note' => $entry->note,
-                            'reference_type' => $entry->reference_type,
-                        ]),
+                    'total' => $totals['total'],
+                    'paid' => $totals['paid'],
+                    'remaining' => $totals['remaining'],
+                    'payments' => $this->transactions->payments($person->id),
                 ];
             }
         }
@@ -81,8 +77,25 @@ class PersonKhataController extends Controller
         return Inertia::render('people/khata', [
             'people' => $people,
             'ledger' => $ledger,
-            'filters' => ['role' => $role, 'person' => $personId],
-            'dataSource' => 'mysql',
+            'filters' => ['person' => $personId > 0 ? (string) $personId : '', 'q' => $q],
         ]);
+    }
+
+    public function storePayment(StoreKhataPaymentRequest $request, Person $person): RedirectResponse
+    {
+        try {
+            $this->payments->recordForPerson(
+                $person->id,
+                $request->string('payment_date')->toString(),
+                (float) $request->input('amount'),
+                (int) $request->user()->id,
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['form' => MisUserMessage::from($e)])->withInput();
+        }
+
+        return redirect()
+            ->route('people.khata', ['person' => $person->id, 'q' => $request->get('q')])
+            ->with('status', 'Payment saved.');
     }
 }

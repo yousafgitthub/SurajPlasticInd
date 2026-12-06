@@ -10,13 +10,14 @@ class SalesCustomerOrderLine extends Model
     protected $table = 'mis_sales_customer_order_lines';
 
     protected $fillable = [
-        'order_id', 'product_id', 'qty_kg', 'rate_per_kg', 'amount', 'line_order',
+        'order_id', 'product_id', 'qty_kg', 'invoiced_kg', 'rate_per_kg', 'amount', 'line_order',
     ];
 
     protected function casts(): array
     {
         return [
             'qty_kg' => 'decimal:3',
+            'invoiced_kg' => 'decimal:3',
             'rate_per_kg' => 'decimal:4',
             'amount' => 'decimal:2',
         ];

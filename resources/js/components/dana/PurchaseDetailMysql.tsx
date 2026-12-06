@@ -12,19 +12,19 @@ import {
   useToast,
 } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 
 type PurchaseDetail = {
   id: number;
   number: string;
   date: string;
   personName?: string;
-  notes: string | null;
   totalKg: number;
   totalAmount: number;
   paidAmount: number;
   outstandingAmount: number;
   status: string;
-  lines: { id: number; categoryName?: string; color: string; qtyKg: number; ratePerKg: number; amount: number }[];
+  lines: { id: number; categoryName?: string; color: string; qtyBags?: number; qtyKg: number; ratePerKg: number; amount: number }[];
 };
 
 export function PurchaseDetailMysql({
@@ -37,6 +37,7 @@ export function PurchaseDetailMysql({
   khata: { entry_type: string; amount: number; note: string }[];
 }) {
   const toast = useToast();
+  const busy = useMutationBusy();
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   return (
@@ -56,6 +57,7 @@ export function PurchaseDetailMysql({
             {purchase.status === "draft" ? (
               <PrimaryButton
                 type="button"
+                processing={busy}
                 onClick={() =>
                   router.post(`/dana/purchases/${purchase.id}/post`, {}, {
                     onError: (errors) => toast.push({ tone: "danger", title: typeof errors.purchase === "string" ? errors.purchase : "Post failed." }),
@@ -80,7 +82,6 @@ export function PurchaseDetailMysql({
               items={[
                 { label: "Date", value: purchase.date },
                 { label: "Supplier", value: purchase.personName ?? "—" },
-                { label: "Notes", value: purchase.notes || "—" },
                 { label: "Total KG", value: `${formatKg(purchase.totalKg)} KG` },
                 { label: "Total value", value: formatPkr(purchase.totalAmount) },
                 { label: "Paid", value: formatPkr(purchase.paidAmount) },
@@ -94,6 +95,7 @@ export function PurchaseDetailMysql({
                 <tr>
                   <th>Type</th>
                   <th>Color</th>
+                  <th className="text-right">Bags</th>
                   <th className="text-right">KG</th>
                   <th className="text-right">Rate</th>
                   <th className="text-right">Amount</th>
@@ -104,6 +106,7 @@ export function PurchaseDetailMysql({
                   <tr key={line.id}>
                     <td>{line.categoryName}</td>
                     <td>{line.color}</td>
+                    <td className="text-right tabular-nums">{line.qtyBags ?? 0}</td>
                     <td className="text-right tabular-nums">{formatKg(line.qtyKg)}</td>
                     <td className="text-right tabular-nums">{formatPkr(line.ratePerKg)}</td>
                     <td className="text-right tabular-nums">{formatPkr(line.amount)}</td>
@@ -168,9 +171,9 @@ export function PurchaseDetailMysql({
         description="Posted stock and khata rows will be reversed if the purchased Dana has not been consumed."
         confirmLabel="Cancel purchase"
         tone="danger"
+        busy={busy}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
-          setConfirmCancel(false);
           router.post(`/dana/purchases/${purchase.id}/cancel`, {}, {
             onError: (errors) => toast.push({ tone: "danger", title: typeof errors.purchase === "string" ? errors.purchase : "Cancel failed." }),
           });

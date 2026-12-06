@@ -112,7 +112,7 @@ export default function UserForm({
             onChange={(value) => form.setData("password_confirmation", value)}
           />
         )}
-        <PrimaryButton type="submit" disabled={form.processing}>
+        <PrimaryButton type="submit" processing={form.processing}>
           {form.processing ? "Saving…" : "Save user"}
         </PrimaryButton>
       </form>

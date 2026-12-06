@@ -27,13 +27,14 @@ import {
   SecondaryButton,
   SearchableSelect,
   Select,
+  SelectWithAdd,
   StatusBadge,
   Tabs,
-  Textarea,
   useToast,
   type Column,
 } from "@/components/ui";
 import { formatKg } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { roundKg, todayIsoDate } from "@/rawPlastic/utils";
 import type { LaravelPaginator, ServerCategory, ServerColor } from "./receivingServerTypes";
 
@@ -73,7 +74,7 @@ export function SortingPageMysql({ unsortedLots, categories, colors, history, fi
     <div className="w-full space-y-4">
       <ListingPage
         title="Plastic Sorting"
-        description="MySQL persistence. Classified outputs plus unsorted remainder must equal input KG."
+        description="Classified outputs plus unsorted remainder must equal input KG."
         breadcrumbs={[
           { label: "Home", href: "/" },
           { label: "Raw Material" },
@@ -81,7 +82,6 @@ export function SortingPageMysql({ unsortedLots, categories, colors, history, fi
         ]}
         summaries={null}
       >
-        <p className="text-xs font-medium text-[#0f766e]">Data source: MySQL</p>
         <Tabs
           value={tab}
           onChange={(id) => setTab(id as "new" | "history")}
@@ -119,13 +119,12 @@ function SortingFormMysql({
     source_lot_id: unsortedLots[0]?.id ?? "",
     hall: "Hall A",
     operator: "",
-    notes: "",
-    input_kg: 0,
-    unsorted_remainder_kg: 0,
+    input_kg: "",
+    unsorted_remainder_kg: "",
     outputs: sortedCategories.slice(0, 3).map((c) => ({
       category_id: c.id,
       color_id: defaultColorId,
-      qty_kg: 0,
+      qty_kg: "",
     })),
     post: false,
   });
@@ -147,6 +146,7 @@ function SortingFormMysql({
       unsorted_remainder_kg: Number(data.unsorted_remainder_kg),
       outputs: data.outputs.map((line) => ({
         ...line,
+        qty_kg: Number(line.qty_kg) || 0,
         color_id: toPositiveIntOrNull(line.color_id as number | string | null),
       })),
       post,
@@ -223,16 +223,16 @@ function SortingFormMysql({
             </Select>
           </Field>
           <Field label="Input KG" htmlFor="input-kg" hint={selectedLot ? `Available ${formatKg(selectedLot.availableKg)} KG` : undefined}>
-            <Input id="input-kg" type="number" step="0.001" min={0} value={form.data.input_kg} onChange={(e) => form.setData("input_kg", Number(e.target.value))} />
+            <Input id="input-kg" type="text" inputMode="decimal" step="0.001" min={0} value={form.data.input_kg} onChange={(e) => form.setData("input_kg", e.target.value)} />
           </Field>
           <Field label="Unsorted remainder KG" htmlFor="remainder-kg">
             <Input
               id="remainder-kg"
-              type="number"
+              type="text" inputMode="decimal"
               step="0.001"
               min={0}
               value={form.data.unsorted_remainder_kg}
-              onChange={(e) => form.setData("unsorted_remainder_kg", Number(e.target.value))}
+              onChange={(e) => form.setData("unsorted_remainder_kg", e.target.value)}
             />
           </Field>
           <Field label="Hall" htmlFor="hall">
@@ -242,9 +242,6 @@ function SortingFormMysql({
             <Input id="operator" value={form.data.operator} onChange={(e) => form.setData("operator", e.target.value)} />
           </Field>
         </div>
-        <Field label="Notes" htmlFor="sort-notes" className="mt-4">
-          <Textarea id="sort-notes" rows={2} value={form.data.notes} onChange={(e) => form.setData("notes", e.target.value)} />
-        </Field>
 
         <div className="mt-2">
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -255,7 +252,7 @@ function SortingFormMysql({
               onClick={() =>
                 setOutputs([
                   ...form.data.outputs,
-                  { category_id: sortedCategories[0]?.id ?? 0, color_id: defaultColorId, qty_kg: 0 },
+                  { category_id: sortedCategories[0]?.id ?? 0, color_id: defaultColorId, qty_kg: "" },
                 ])
               }
             >
@@ -281,10 +278,9 @@ function SortingFormMysql({
                 return (
                   <ErpLineTr key={index}>
                     <ErpLineTd label={`Output ${index + 1} · Category`}>
-                      <div className="flex gap-2">
+                      <SelectWithAdd addLabel="Add category" onAdd={() => setCategoryModalIndex(index)}>
                         <SearchableSelect
                           id={`out-cat-${index}`}
-                          className="min-w-[10rem] flex-1 md:min-w-0"
                           truncateSelection={false}
                           value={String(line.category_id)}
                           options={categoryOptions}
@@ -297,23 +293,13 @@ function SortingFormMysql({
                             setOutputs(next);
                           }}
                         />
-                        <OutlineButton
-                          type="button"
-                          className="shrink-0"
-                          title="Add Category"
-                          aria-label="Add Category"
-                          onClick={() => setCategoryModalIndex(index)}
-                        >
-                          <Plus className="h-4 w-4" aria-hidden />
-                        </OutlineButton>
-                      </div>
+                      </SelectWithAdd>
                       {categoryError ? <p className="mt-1 text-xs text-brand-danger">{categoryError}</p> : null}
                     </ErpLineTd>
                     <ErpLineTd label="Color">
-                      <div className="flex gap-2">
+                      <SelectWithAdd addLabel="Add color" onAdd={() => setColorModalIndex(index)}>
                         <SearchableSelect
                           id={`out-color-${index}`}
-                          className="min-w-[10rem] flex-1 md:min-w-0"
                           truncateSelection={false}
                           value={line.color_id ? String(line.color_id) : ""}
                           options={colorOptions}
@@ -326,29 +312,20 @@ function SortingFormMysql({
                             setOutputs(next);
                           }}
                         />
-                        <OutlineButton
-                          type="button"
-                          className="shrink-0"
-                          title="Add Color"
-                          aria-label="Add Color"
-                          onClick={() => setColorModalIndex(index)}
-                        >
-                          <Plus className="h-4 w-4" aria-hidden />
-                        </OutlineButton>
-                      </div>
+                      </SelectWithAdd>
                       {colorError ? <p className="mt-1 text-xs text-brand-danger">{colorError}</p> : null}
                     </ErpLineTd>
                     <ErpLineTd label="KG">
                       <Input
                         id={`out-qty-${index}`}
-                        type="number"
+                        type="text" inputMode="decimal"
                         step="0.001"
                         min={0}
                         className="w-full md:max-w-[7.5rem]"
                         value={line.qty_kg || ""}
                         onChange={(e) => {
                           const next = [...form.data.outputs];
-                          next[index] = { ...line, qty_kg: Number(e.target.value) };
+                          next[index] = { ...line, qty_kg: e.target.value };
                           setOutputs(next);
                         }}
                       />
@@ -378,10 +355,10 @@ function SortingFormMysql({
         {formError ? <p className="mt-2 text-sm text-brand-danger">{formError}</p> : null}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <SecondaryButton type="button" disabled={form.processing} onClick={() => submit(false)}>
+          <SecondaryButton type="button" processing={form.processing} onClick={() => submit(false)}>
             Save draft
           </SecondaryButton>
-          <PrimaryButton type="button" disabled={form.processing} onClick={() => setConfirmPost(true)}>
+          <PrimaryButton type="button" processing={form.processing} onClick={() => setConfirmPost(true)}>
             Post sorting
           </PrimaryButton>
         </div>
@@ -392,10 +369,8 @@ function SortingFormMysql({
         title="Post sorting?"
         description="Posting updates raw plastic stock lots and movements."
         confirmLabel="Post"
-        onConfirm={() => {
-          setConfirmPost(false);
-          submit(true);
-        }}
+        busy={form.processing}
+        onConfirm={() => submit(true)}
         onCancel={() => setConfirmPost(false)}
       />
     </>
@@ -404,6 +379,7 @@ function SortingFormMysql({
 
 function SortingHistoryMysql({ history, filters }: { history: LaravelPaginator<HistoryRow>; filters: Record<string, string | undefined> }) {
   const toast = useToast();
+  const busy = useMutationBusy();
   const columns: Column<HistoryRow>[] = [
     { id: "number", header: "Batch", cell: (row) => row.number },
     { id: "date", header: "Date", cell: (row) => row.date },
@@ -419,6 +395,7 @@ function SortingHistoryMysql({ history, filters }: { history: LaravelPaginator<H
           <OutlineButton
             size="sm"
             type="button"
+            processing={busy}
             onClick={() =>
               router.post(`/raw-material/sorting/${row.id}/cancel`, {}, {
                 onSuccess: () => toast.push({ tone: "success", title: "Cancelled" }),

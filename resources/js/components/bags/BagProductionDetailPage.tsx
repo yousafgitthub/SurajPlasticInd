@@ -87,7 +87,6 @@ export function BagProductionDetailPage({ batchId }: { batchId: string }) {
                 { label: "Finished KG", value: `${formatKg(batch.finishedKg)} KG` },
                 { label: "Waste KG", value: `${formatKg(batch.wasteKg)} KG` },
                 { label: "Unaccounted KG", value: `${formatKg(batch.unaccountedKg)} KG` },
-                { label: "Notes", value: batch.notes || "—" },
               ]}
             />
           </DetailPanel>

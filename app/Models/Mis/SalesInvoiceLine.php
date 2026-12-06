@@ -10,7 +10,7 @@ class SalesInvoiceLine extends Model
     protected $table = 'mis_sales_invoice_lines';
 
     protected $fillable = [
-        'invoice_id', 'product_id', 'qty_kg', 'rate_per_kg', 'amount', 'line_order',
+        'invoice_id', 'order_line_id', 'product_id', 'qty_kg', 'rate_per_kg', 'amount', 'line_order',
     ];
 
     protected function casts(): array
@@ -25,6 +25,11 @@ class SalesInvoiceLine extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(SalesInvoice::class, 'invoice_id');
+    }
+
+    public function orderLine(): BelongsTo
+    {
+        return $this->belongsTo(SalesCustomerOrderLine::class, 'order_line_id');
     }
 
     public function product(): BelongsTo

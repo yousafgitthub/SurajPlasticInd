@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { Link } from "@inertiajs/react";
 import { ListingPage } from "@/components/patterns/ListingPage";
 import {
   ConfirmationDialog,
@@ -17,7 +17,6 @@ import {
   Select,
   StatusBadge,
   SummaryCard,
-  Textarea,
   useToast,
   type Column,
 } from "@/components/ui";
@@ -25,15 +24,16 @@ import type { ThekaEntry } from "@/payroll/types";
 import { thekaEarning } from "@/payroll/utils";
 import { formatKg, formatRs } from "@/lib/format";
 import { todayIsoDate } from "@/rawPlastic/utils";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 import { useFactoryStore } from "@/store/FactoryStore";
 
 export function ThekaPage() {
   const toast = useToast();
+  const { busy, run } = useSubmitLock();
   const { state, personById, saveTheka, cancelTheka, ready, persistenceNote } = useFactoryStore();
   const [operatorId, setOperatorId] = useState(state.machineOperators.find((op) => op.active)?.id ?? "");
   const [date, setDate] = useState(todayIsoDate());
   const [productionKg, setProductionKg] = useState("1000");
-  const [notes, setNotes] = useState("");
   const [danaBatchId, setDanaBatchId] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmApprove, setConfirmApprove] = useState(false);
@@ -90,13 +90,12 @@ export function ThekaPage() {
       operatorId,
       productionKg: Number(productionKg) || 0,
       danaBatchId: danaBatchId || undefined,
-      notes,
       approvalStatus,
     });
     if (!result.ok) {
       setErrors(result.errors);
       toast.push({ tone: "danger", title: "Could not save Theka", description: result.errors[0] });
-      return;
+      return false;
     }
     setErrors([]);
     toast.push({
@@ -105,7 +104,6 @@ export function ThekaPage() {
       description: `${result.entry.number}: ${formatKg(result.entry.productionKg)} KG × ${formatRs(result.entry.ratePerKg)} = ${formatRs(result.entry.earningAmount)}. ${persistenceNote}`,
     });
     setProductionKg("");
-    setNotes("");
     setDanaBatchId("");
   };
 
@@ -180,7 +178,7 @@ export function ThekaPage() {
         <FormField
           id="tk-kg"
           label="Approved production KG"
-          type="number"
+          type="text" inputMode="decimal"
           min="0"
           step="0.001"
           required
@@ -201,14 +199,9 @@ export function ThekaPage() {
               ))}
           </Select>
         </Field>
-        <div className="sm:col-span-2">
-          <Field label="Notes" htmlFor="tk-notes">
-            <Textarea id="tk-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </Field>
-        </div>
         <div className="sm:col-span-2 flex justify-end gap-2">
-          <SecondaryButton type="button" onClick={() => persist("draft")}>Save draft</SecondaryButton>
-          <PrimaryButton type="button" onClick={() => setConfirmApprove(true)}>Approve Theka</PrimaryButton>
+          <SecondaryButton type="button" processing={busy} onClick={() => run(() => persist("draft"))}>Save draft</SecondaryButton>
+          <PrimaryButton type="button" processing={busy} onClick={() => setConfirmApprove(true)}>Approve Theka</PrimaryButton>
         </div>
       </FormSection>
 
@@ -233,11 +226,9 @@ export function ThekaPage() {
         description={`${formatKg(Number(productionKg) || 0)} KG × ${formatRs(rate)} = ${formatRs(earning)}. Posts worker payable once.`}
         confirmLabel="Approve"
         tone="primary"
+        busy={busy}
         onCancel={() => setConfirmApprove(false)}
-        onConfirm={() => {
-          setConfirmApprove(false);
-          persist("approved");
-        }}
+        onConfirm={() => run(() => persist("approved"))}
       />
     </ListingPage>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "@inertiajs/react";
 import { DetailPage } from "@/components/patterns/DetailPage";
 import {
   ConfirmationDialog,
@@ -81,7 +81,6 @@ export function ReceivingDetailPage({ receiptId }: { receiptId: string }) {
               { label: "Total value", value: formatRs(receipt.totalAmount) },
               { label: "Paid", value: formatRs(receipt.paidAmount) },
               { label: "Outstanding", value: formatRs(receipt.outstandingAmount) },
-              { label: "Notes", value: receipt.notes || "—" },
             ]}
           />
         </DetailPanel>

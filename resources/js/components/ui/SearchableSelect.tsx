@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Plus } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { EmptyState } from "./EmptyState";
@@ -30,6 +31,8 @@ type SearchableSelectProps = {
   "aria-invalid"?: boolean;
 };
 
+const SEARCH_AFTER = 5;
+
 export function SearchableSelect({
   id,
   value,
@@ -46,16 +49,21 @@ export function SearchableSelect({
   "aria-invalid": ariaInvalid,
 }: SearchableSelectProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
 
+  const searchable = options.length > SEARCH_AFTER;
   const selected = options.find((option) => option.value === value);
 
   const filtered = useMemo(() => {
+    if (!searchable) return options;
     const needle = query.trim().toLowerCase();
     if (!needle) return options;
     return options.filter((option) => option.label.toLowerCase().includes(needle));
-  }, [options, query]);
+  }, [options, query, searchable]);
 
   const showEmptyList = options.length === 0;
   const showNoMatches = options.length > 0 && filtered.length === 0;
@@ -70,20 +78,121 @@ export function SearchableSelect({
     );
   }
 
+  function placeMenu() {
+    const trigger = buttonRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const estimatedHeight = menuRef.current?.offsetHeight ?? (searchable ? 280 : Math.min(options.length, 5) * 40 + 12);
+    const gap = 4;
+    const spaceBelow = window.innerHeight - rect.bottom - gap;
+    const openUp = spaceBelow < Math.min(estimatedHeight, 240) && rect.top > spaceBelow;
+    const width = Math.max(rect.width, 160);
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+    const top = openUp ? Math.max(8, rect.top - estimatedHeight - gap) : rect.bottom + gap;
+
+    setMenuStyle({
+      position: "fixed",
+      top,
+      left,
+      width,
+      zIndex: 80,
+    });
+  }
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    placeMenu();
+    const onReposition = () => placeMenu();
+    window.addEventListener("resize", onReposition);
+    window.addEventListener("scroll", onReposition, true);
+    return () => {
+      window.removeEventListener("resize", onReposition);
+      window.removeEventListener("scroll", onReposition, true);
+    };
+  }, [open, options.length, query, searchable]);
+
   useEffect(() => {
+    if (!open) return;
     const onPointer = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", onPointer);
     return () => document.removeEventListener("mousedown", onPointer);
-  }, []);
+  }, [open]);
+
+  function closeMenu() {
+    setOpen(false);
+    setQuery("");
+  }
+
+  const menu = (
+    <div
+      ref={menuRef}
+      className={cx("searchable-menu rounded-card border border-brand-border bg-white shadow-pop", searchable ? "p-2" : "p-1")}
+      style={menuStyle}
+    >
+      {searchable ? (
+        <Input type="search" value={query} placeholder="Search…" autoFocus onChange={(event) => setQuery(event.target.value)} />
+      ) : null}
+      <ul className={cx(searchable ? "mt-2 max-h-56 overflow-y-auto" : undefined)} role="listbox">
+        {showEmptyList ? (
+          <li className="px-2 py-3">
+            <EmptyState title={emptyTitle} description={emptyDescription} />
+          </li>
+        ) : showNoMatches ? (
+          <li className="px-3 py-2 text-sm text-brand-muted">{noMatchTitle}</li>
+        ) : (
+          filtered.map((option) => (
+            <li key={option.value} role="option" aria-selected={option.value === value}>
+              <button
+                type="button"
+                disabled={option.disabled}
+                className={cx(
+                  "searchable-option flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm hover:bg-brand-emerald/10",
+                  option.value === value && "bg-brand-emerald/15 font-medium",
+                  option.disabled && "cursor-not-allowed opacity-50",
+                )}
+                onClick={() => {
+                  if (option.disabled) return;
+                  onChange(option.value);
+                  closeMenu();
+                }}
+              >
+                {option.colorCode ? <ColorSwatch code={option.colorCode} /> : null}
+                <span>
+                  {option.label}
+                  {option.hint ? <span className="ml-1 text-xs text-brand-muted">({option.hint})</span> : null}
+                </span>
+              </button>
+            </li>
+          ))
+        )}
+        {addOption ? (
+          <li className="mt-1 border-t border-brand-border pt-1">
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm font-medium text-brand-emerald hover:bg-brand-emerald/10"
+              onClick={() => {
+                closeMenu();
+                addOption.onClick();
+              }}
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden />
+              {addOption.label}
+            </button>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
 
   return (
-    <div ref={rootRef} className={cx("relative", className)}>
+    <div ref={rootRef} className={cx("searchable-select relative", className)}>
       <button
         id={id}
+        ref={buttonRef}
         type="button"
         disabled={disabled}
         aria-haspopup="listbox"
@@ -109,68 +218,7 @@ export function SearchableSelect({
         <ChevronDown className="h-4 w-4 shrink-0 text-brand-muted" aria-hidden />
       </button>
 
-      {open ? (
-        <div className="absolute z-40 mt-1 w-full rounded-card border border-brand-border bg-white p-2 shadow-pop">
-          <Input
-            type="search"
-            value={query}
-            placeholder="Search…"
-            autoFocus
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <ul className="mt-2 max-h-56 overflow-y-auto" role="listbox">
-            {showEmptyList ? (
-              <li className="px-2 py-3">
-                <EmptyState title={emptyTitle} description={emptyDescription} />
-              </li>
-            ) : showNoMatches ? (
-              <li className="px-3 py-2 text-sm text-brand-muted">{noMatchTitle}</li>
-            ) : (
-              filtered.map((option) => (
-                <li key={option.value} role="option" aria-selected={option.value === value}>
-                  <button
-                    type="button"
-                    disabled={option.disabled}
-                    className={cx(
-                      "flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm hover:bg-brand-emerald/10",
-                      option.value === value && "bg-brand-emerald/15 font-medium",
-                      option.disabled && "cursor-not-allowed opacity-50",
-                    )}
-                    onClick={() => {
-                      if (option.disabled) return;
-                      onChange(option.value);
-                      setOpen(false);
-                      setQuery("");
-                    }}
-                  >
-                    {option.colorCode ? <ColorSwatch code={option.colorCode} /> : null}
-                    <span>
-                      {option.label}
-                      {option.hint ? <span className="ml-1 text-xs text-brand-muted">({option.hint})</span> : null}
-                    </span>
-                  </button>
-                </li>
-              ))
-            )}
-            {addOption ? (
-              <li className="mt-1 border-t border-brand-border pt-1">
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm font-medium text-brand-emerald hover:bg-brand-emerald/10"
-                  onClick={() => {
-                    setOpen(false);
-                    setQuery("");
-                    addOption.onClick();
-                  }}
-                >
-                  <Plus className="h-4 w-4 shrink-0" aria-hidden />
-                  {addOption.label}
-                </button>
-              </li>
-            ) : null}
-          </ul>
-        </div>
-      ) : null}
+      {open && typeof document !== "undefined" ? createPortal(menu, document.body) : null}
     </div>
   );
 }

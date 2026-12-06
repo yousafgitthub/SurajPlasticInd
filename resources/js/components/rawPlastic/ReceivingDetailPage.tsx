@@ -81,7 +81,6 @@ export function ReceivingDetailPage({ receiptId }: { receiptId: string }) {
               { label: "Total value", value: formatRs(receipt.totalAmount) },
               { label: "Paid", value: formatRs(receipt.paidAmount) },
               { label: "Outstanding", value: formatRs(receipt.outstandingAmount) },
-              { label: "Notes", value: receipt.notes || "—" },
             ]}
           />
         </DetailPanel>

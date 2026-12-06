@@ -103,11 +103,8 @@ class SalesOrderController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
         ]);
-        $person = Person::query()->create([
-            'name' => $data['name'],
-            'phone' => $data['phone'] ?? '',
-        ]);
-        $person->roles()->create(['role' => 'customer']);
+        $person = app(\App\Services\Mis\People\PersonService::class)
+            ->findOrCreateWithRole($data['name'], $data['phone'] ?? '', 'customer');
 
         return back()->with('status', 'Person added.')->with('createdPersonId', $person->id);
     }

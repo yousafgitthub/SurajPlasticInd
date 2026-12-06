@@ -10,6 +10,7 @@ type CommonProps = {
   className?: string;
   children?: React.ReactNode;
   disabled?: boolean;
+  processing?: boolean;
   title?: string;
 };
 
@@ -27,11 +28,12 @@ type ButtonAsLink = CommonProps & {
 export type ButtonProps = ButtonAsButton | ButtonAsLink;
 
 export function Button(props: ButtonProps) {
-  const { variant = "primary", size = "md", className, children, disabled, title } = props;
-  const classes = cx("btn", `btn-${variant}`, size === "sm" && "btn-sm", className);
+  const { variant = "primary", size = "md", className, children, disabled, processing, title } = props;
+  const classes = cx("btn", `btn-${variant}`, size === "sm" && "btn-sm", processing && "btn-processing", className);
+  const isDisabled = Boolean(disabled || processing);
 
   if ("href" in props && props.href) {
-    if (disabled) {
+    if (isDisabled) {
       return (
         <span className={cx(classes, "pointer-events-none opacity-50")} aria-disabled="true" title={title}>
           {children}
@@ -45,9 +47,27 @@ export function Button(props: ButtonProps) {
     );
   }
 
-  const { type = "button", ...rest } = props as ButtonAsButton;
+  const {
+    type = "button",
+    variant: _variant,
+    size: _size,
+    className: _className,
+    children: _children,
+    disabled: _disabled,
+    processing: _processing,
+    title: _title,
+    ...rest
+  } = props as ButtonAsButton;
   return (
-    <button type={type} className={classes} disabled={disabled} title={title} {...rest}>
+    <button
+      type={type}
+      className={classes}
+      title={title}
+      aria-busy={processing || undefined}
+      {...rest}
+      disabled={isDisabled}
+    >
+      {processing ? <span className="btn-spinner" aria-hidden /> : null}
       {children}
     </button>
   );

@@ -14,7 +14,6 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
   useToast,
 } from "@/components/ui";
 import type { PaymentAllocation, PaymentDirection, PaymentMethod } from "@/sales/types";
@@ -47,7 +46,6 @@ export function PaymentFormPage({ paymentId }: { paymentId?: string }) {
   const [amount, setAmount] = useState(String(existing?.amount ?? ""));
   const [method, setMethod] = useState<PaymentMethod>(existing?.method ?? "cash");
   const [reference, setReference] = useState(existing?.reference ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
   const [allocations, setAllocations] = useState<PaymentAllocation[]>(
     existing?.allocations?.length
       ? existing.allocations
@@ -105,7 +103,6 @@ export function PaymentFormPage({ paymentId }: { paymentId?: string }) {
       amount: payAmount,
       method,
       reference,
-      notes,
       allocations: allocations.map((line) => ({ ...line, amount: Number(line.amount) || 0 })),
       status,
     });
@@ -207,7 +204,7 @@ export function PaymentFormPage({ paymentId }: { paymentId?: string }) {
               <option value="out">Payment out (we pay supplier)</option>
             </Select>
           </Field>
-          <FormField id="amount" label="Amount" type="number" min="0" step="0.01" required value={amount} disabled={locked} onChange={(e) => setAmount(e.target.value)} />
+          <FormField id="amount" label="Amount" type="text" inputMode="decimal" min="0" step="0.01" required value={amount} disabled={locked} onChange={(e) => setAmount(e.target.value)} />
           <Field label="Method" htmlFor="method" required>
             <Select id="method" value={method} disabled={locked} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
               <option value="cash">Cash</option>
@@ -223,11 +220,6 @@ export function PaymentFormPage({ paymentId }: { paymentId?: string }) {
               Payable {formatRs(payableOf(personId))} · Receivable {formatRs(receivableOf(personId))}
             </p>
           ) : null}
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="pay-notes">
-              <Textarea id="pay-notes" value={notes} disabled={locked} onChange={(e) => setNotes(e.target.value)} />
-            </Field>
-          </div>
         </FormSection>
 
         <FormSection
@@ -286,7 +278,7 @@ export function PaymentFormPage({ paymentId }: { paymentId?: string }) {
                   <FormField
                     id={`ta-${line.id}`}
                     label="Amount"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.01"
                     disabled={locked}

@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('number', 32)->unique();
             $table->date('batch_date');
             $table->foreignId('hall_id')->constrained('mis_halls');
-            $table->foreignId('machine_id')->constrained('mis_machines');
+            $table->foreignId('machine_id')->nullable()->constrained('mis_machines');
             $table->string('operator', 128)->default('');
             $table->string('shift', 32)->default('');
             $table->text('notes')->nullable();

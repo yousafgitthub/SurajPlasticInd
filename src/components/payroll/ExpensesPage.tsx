@@ -196,7 +196,7 @@ export function ExpensesPage() {
             ))}
           </Select>
         </Field>
-        <FormField id="ex-amt" label="Amount PKR" type="number" min="0" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <FormField id="ex-amt" label="Amount PKR" type="text" inputMode="decimal" min="0" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
         <Field label="Payment method" htmlFor="ex-method">
           <Select id="ex-method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as OperatorPayMethod)}>
             <option value="cash">Cash</option>

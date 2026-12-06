@@ -14,7 +14,6 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
   useToast,
 } from "@/components/ui";
 import { blankOrderLine, orderTotals, withLineAmount } from "@/sales/utils";
@@ -32,7 +31,6 @@ export function OrderFormPage({ orderId }: { orderId?: string }) {
 
   const [date, setDate] = useState(existing?.date ?? todayIsoDate());
   const [personId, setPersonId] = useState(existing?.personId ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
   const [discount, setDiscount] = useState(String(existing?.discount ?? 0));
   const [lines, setLines] = useState<OrderLine[]>(
     existing?.lines?.length ? existing.lines : [blankOrderLine(products[0]?.id)],
@@ -47,7 +45,6 @@ export function OrderFormPage({ orderId }: { orderId?: string }) {
       id: existing?.id,
       date,
       personId,
-      notes,
       lines,
       discount: Number(discount) || 0,
       status,
@@ -104,12 +101,7 @@ export function OrderFormPage({ orderId }: { orderId?: string }) {
         <FormSection title="Order header">
           <FormField id="order-date" label="Order date" type="date" required value={date} disabled={locked} onChange={(e) => setDate(e.target.value)} />
           <PersonPicker value={personId} onChange={setPersonId} roleFilter="customer" label="Customer" />
-          <FormField id="discount" label="Discount" type="number" min="0" step="0.01" value={discount} disabled={locked} onChange={(e) => setDiscount(e.target.value)} />
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="order-notes">
-              <Textarea id="order-notes" value={notes} disabled={locked} onChange={(e) => setNotes(e.target.value)} />
-            </Field>
-          </div>
+          <FormField id="discount" label="Discount" type="text" inputMode="decimal" min="0" step="0.01" value={discount} disabled={locked} onChange={(e) => setDiscount(e.target.value)} />
         </FormSection>
         <FormSection
           title="Product lines"
@@ -145,7 +137,7 @@ export function OrderFormPage({ orderId }: { orderId?: string }) {
                   <FormField
                     id={`q-${line.id}`}
                     label="KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     disabled={locked}
@@ -160,7 +152,7 @@ export function OrderFormPage({ orderId }: { orderId?: string }) {
                   <FormField
                     id={`r-${line.id}`}
                     label="Rate / KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.01"
                     disabled={locked}

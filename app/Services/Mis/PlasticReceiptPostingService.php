@@ -8,12 +8,15 @@ use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\SortingBatch;
 use App\Models\Mis\StockLot;
 use App\Models\Mis\StockMovement;
+use App\Services\Mis\DailyClosing\DailyClosingLock;
 use App\Support\Mis\MisMath;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class PlasticReceiptPostingService
 {
+    public function __construct(private readonly DailyClosingLock $closingLock) {}
+
     /**
      * @throws RuntimeException
      */
@@ -24,6 +27,9 @@ final class PlasticReceiptPostingService
 
             if ($locked->status !== DocumentStatus::Draft) {
                 throw new RuntimeException('Only draft receipts can be posted.');
+            }
+            if ((float) $locked->paid_amount > 0) {
+                $this->closingLock->assertOpen($locked->receipt_date->toDateString(), 'cash');
             }
 
             if (StockMovement::query()
@@ -122,6 +128,9 @@ final class PlasticReceiptPostingService
             $receiptRef = (string) $locked->id;
 
             if ($locked->status === DocumentStatus::Posted) {
+                if ((float) $locked->paid_amount > 0) {
+                    $this->closingLock->assertOpen($locked->receipt_date->toDateString(), 'cash');
+                }
                 $linkedSort = SortingBatch::query()
                     ->where('source_receipt_id', $receiptRef)
                     ->where('status', '!=', DocumentStatus::Cancelled)
@@ -170,6 +179,7 @@ final class PlasticReceiptPostingService
                 StockLot::query()
                     ->where('source_receipt_id', $receiptRef)
                     ->where('available_kg', '<=', MisMath::KG_EPS)
+                    ->whereDoesntHave('movements')
                     ->delete();
             }
 

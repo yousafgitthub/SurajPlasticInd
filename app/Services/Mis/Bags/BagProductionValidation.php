@@ -71,14 +71,6 @@ final class BagProductionValidation
             }
         }
 
-        $totalDanaKg = array_sum(array_map(fn ($line) => (float) $line['qty_kg'], $inputs));
-        $finished = (float) MisMath::roundKg($finishedKg);
-        $waste = (float) MisMath::roundKg($wasteKg);
-        $dana = (float) MisMath::roundKg($totalDanaKg);
-        if ($finished + $waste - $dana > MisMath::KG_EPS) {
-            $errors[] = 'Finished ('.MisMath::roundKg($finished).' KG) + waste ('.MisMath::roundKg($waste).' KG) exceeds Dana consumed ('.MisMath::roundKg($dana).' KG).';
-        }
-
         return $errors;
     }
 }

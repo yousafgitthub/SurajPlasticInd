@@ -70,6 +70,44 @@ class PlasticReceiptTest extends TestCase
         ], $overrides);
     }
 
+    public function test_decimal_paid_amount_is_stored_and_outstanding_is_correct(): void
+    {
+        $response = $this->actingAs($this->admin)->post(route('receipts.store'), $this->validPayload([
+            'paid_amount' => '1500.50',
+        ]));
+
+        $response->assertRedirect();
+        $receipt = PlasticReceipt::query()->firstOrFail();
+        $this->assertEqualsWithDelta(1500.50, (float) $receipt->paid_amount, 0.01);
+        $this->assertEqualsWithDelta(5499.50, (float) $receipt->outstanding_amount, 0.01);
+    }
+
+    public function test_posted_khata_uses_saved_paid_amount(): void
+    {
+        $this->actingAs($this->admin)->post(route('receipts.store'), $this->validPayload([
+            'paid_amount' => '10.50',
+            'post' => true,
+        ]))->assertRedirect();
+
+        $receipt = PlasticReceipt::query()->firstOrFail();
+        $this->assertEqualsWithDelta(10.50, (float) $receipt->paid_amount, 0.01);
+        $this->assertEqualsWithDelta(6989.50, (float) $receipt->outstanding_amount, 0.01);
+
+        $payment = KhataEntry::query()
+            ->where('reference_type', 'plastic_receipt')
+            ->where('reference_id', (string) $receipt->id)
+            ->where('entry_type', 'payment')
+            ->firstOrFail();
+        $payable = KhataEntry::query()
+            ->where('reference_type', 'plastic_receipt')
+            ->where('reference_id', (string) $receipt->id)
+            ->where('entry_type', 'payable')
+            ->firstOrFail();
+
+        $this->assertEqualsWithDelta(10.50, (float) $payment->amount, 0.01);
+        $this->assertEqualsWithDelta(7000.0, (float) $payable->amount, 0.01);
+    }
+
     public function test_admin_can_create_draft_receipt(): void
     {
         $response = $this->actingAs($this->admin)->post(route('receipts.store'), $this->validPayload());

@@ -15,10 +15,12 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
+  SelectWithAdd,
   useToast,
 } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { parseNumericInput } from "@/lib/numericInput";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import type { DanaCategoryOption, DanaMaterialColorOption } from "./danaProductionTypes";
 
@@ -27,13 +29,19 @@ type PurchaseDetail = {
   number: string;
   date: string;
   personId: number;
-  notes: string | null;
   paidAmount: number;
   status: string;
-  lines: { id: number; categoryId: number; color: string; qtyKg: number; ratePerKg: number }[];
+  lines: { id: number; categoryId: number; color: string; qtyBags?: number; qtyKg: number; ratePerKg: number }[];
 };
 
-type Line = { key: string; category_id: number | ""; color: string; qty_kg: number; rate_per_kg: number };
+type Line = {
+  key: string;
+  category_id: number | "";
+  color: string;
+  qty_bags: number | string;
+  qty_kg: number | string;
+  rate_per_kg: number | string;
+};
 
 type Props = {
   purchase: PurchaseDetail | null;
@@ -61,11 +69,13 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
           key: String(line.id),
           category_id: line.categoryId,
           color: line.color,
+          qty_bags: line.qtyBags ?? "",
           qty_kg: line.qtyKg,
           rate_per_kg: line.ratePerKg,
         }))
-      : [{ key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_kg: 0, rate_per_kg: 0 }],
+      : [{ key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_bags: "", qty_kg: "", rate_per_kg: "" }],
   );
+  const mutationBusy = useMutationBusy();
   const [confirmPost, setConfirmPost] = useState(false);
   const [personModal, setPersonModal] = useState(false);
   const [newPerson, setNewPerson] = useState({ name: "", phone: "" });
@@ -75,30 +85,37 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
   const form = useForm({
     purchase_date: purchase?.date ?? todayIsoDate(),
     person_id: purchase?.personId ? String(purchase.personId) : "",
-    notes: purchase?.notes ?? "",
-    paid_amount: purchase?.paidAmount ?? 0,
     post: false,
   });
+  const [paidAmount, setPaidAmount] = useState(
+    purchase?.paidAmount != null && purchase.paidAmount !== 0 ? String(purchase.paidAmount) : "",
+  );
 
   const totals = useMemo(() => {
-    const totalKg = lines.reduce((sum, line) => sum + (Number(line.qty_kg) || 0), 0);
-    const totalAmount = lines.reduce((sum, line) => sum + (Number(line.qty_kg) || 0) * (Number(line.rate_per_kg) || 0), 0);
-    return { totalKg, totalAmount, outstanding: Math.max(totalAmount - (Number(form.data.paid_amount) || 0), 0) };
-  }, [lines, form.data.paid_amount]);
+    const totalKg = lines.reduce((sum, line) => sum + (parseNumericInput(line.qty_kg) || 0), 0);
+    const totalAmount = lines.reduce(
+      (sum, line) => sum + (parseNumericInput(line.qty_kg) || 0) * (parseNumericInput(line.rate_per_kg) || 0),
+      0,
+    );
+    const paid = parseNumericInput(paidAmount);
+    return { totalKg, totalAmount, paid, outstanding: Math.max(totalAmount - paid, 0) };
+  }, [lines, paidAmount]);
 
   const formError = (form.errors as Record<string, string | undefined>).form;
 
   const submit = (post: boolean) => {
     form.transform((data) => ({
       ...data,
+      paid_amount: parseNumericInput(paidAmount),
       post,
       lines: lines
-        .filter((line) => line.category_id && line.qty_kg > 0)
+        .filter((line) => line.category_id && parseNumericInput(line.qty_kg) > 0)
         .map((line) => ({
           category_id: Number(line.category_id),
           color: line.color,
-          qty_kg: line.qty_kg,
-          rate_per_kg: line.rate_per_kg,
+          qty_bags: parseNumericInput(line.qty_bags),
+          qty_kg: parseNumericInput(line.qty_kg),
+          rate_per_kg: parseNumericInput(line.rate_per_kg),
         })),
     }));
     const options = { onError: () => toast.push({ tone: "danger" as const, title: "Could not save purchase" }) };
@@ -147,10 +164,10 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
           ) : (
             <>
               <OutlineButton href="/dana/purchases">Cancel</OutlineButton>
-              <SecondaryButton type="button" disabled={form.processing} onClick={() => submit(false)}>
+              <SecondaryButton type="button" processing={form.processing} onClick={() => submit(false)}>
                 Save draft
               </SecondaryButton>
-              <PrimaryButton type="button" disabled={form.processing} onClick={() => setConfirmPost(true)}>
+              <PrimaryButton type="button" processing={form.processing} onClick={() => setConfirmPost(true)}>
                 Post purchase
               </PrimaryButton>
             </>
@@ -168,10 +185,9 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
             onChange={(event) => form.setData("purchase_date", event.target.value)}
           />
           <Field label="Supplier" htmlFor="person" required>
-            <div className="flex gap-2">
+            <SelectWithAdd addLabel="Add person" disabled={locked} onAdd={() => setPersonModal(true)}>
               <Select
                 id="person"
-                className="min-w-0 flex-1"
                 value={form.data.person_id}
                 disabled={locked}
                 onChange={(event) => form.setData("person_id", event.target.value)}
@@ -183,39 +199,19 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                   </option>
                 ))}
               </Select>
-              {locked ? null : (
-                <OutlineButton
-                  type="button"
-                  className="shrink-0"
-                  title="Add Person"
-                  aria-label="Add Person"
-                  onClick={() => setPersonModal(true)}
-                >
-                  <Plus className="h-4 w-4" aria-hidden />
-                </OutlineButton>
-              )}
-            </div>
+            </SelectWithAdd>
           </Field>
           <FormField
             id="paid"
-            label="Paid now"
-            type="number"
+            label="Paid amount"
+            type="text"
+            inputMode="decimal"
             min="0"
             step="0.01"
             disabled={locked}
-            value={form.data.paid_amount}
-            onChange={(event) => form.setData("paid_amount", Number(event.target.value) || 0)}
+            value={paidAmount}
+            onChange={(event) => setPaidAmount(event.target.value)}
           />
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="purchase-notes">
-              <Textarea
-                id="purchase-notes"
-                disabled={locked}
-                value={form.data.notes ?? ""}
-                onChange={(event) => form.setData("notes", event.target.value)}
-              />
-            </Field>
-          </div>
         </FormSection>
 
         <FormSection
@@ -228,7 +224,7 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                 onClick={() =>
                   setLines((current) => [
                     ...current,
-                    { key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_kg: 0, rate_per_kg: 0 },
+                    { key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_bags: "", qty_kg: "", rate_per_kg: "" },
                   ])
                 }
               >
@@ -241,12 +237,15 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
           <div className="sm:col-span-2 space-y-3">
             {lines.map((line, index) => (
               <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
-                <div className="md:col-span-4">
+                <div className="md:col-span-3">
                   <Field label="Data type" htmlFor={`p-cat-${line.key}`} required hint={`Line ${index + 1}`}>
-                    <div className="flex gap-2">
+                    <SelectWithAdd
+                      addLabel="Add data type"
+                      disabled={locked}
+                      onAdd={() => setDanaCategoryModalLineKey(line.key)}
+                    >
                       <Select
                         id={`p-cat-${line.key}`}
-                        className="min-w-0 flex-1"
                         value={line.category_id}
                         disabled={locked}
                         onChange={(event) => {
@@ -271,25 +270,14 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                           </option>
                         ))}
                       </Select>
-                      <OutlineButton
-                        type="button"
-                        className="shrink-0"
-                        disabled={locked}
-                        title="Add Data Type"
-                        aria-label="Add Data Type"
-                        onClick={() => setDanaCategoryModalLineKey(line.key)}
-                      >
-                        <Plus className="h-4 w-4" aria-hidden />
-                      </OutlineButton>
-                    </div>
+                    </SelectWithAdd>
                   </Field>
                 </div>
                 <div className="md:col-span-2">
                   <Field label="Color" htmlFor={`p-color-${line.key}`} required>
-                    <div className="flex gap-2">
+                    <SelectWithAdd addLabel="Add color" disabled={locked} onAdd={() => setColorModalLineKey(line.key)}>
                       <Select
                         id={`p-color-${line.key}`}
-                        className="min-w-0 flex-1"
                         value={colorSelectValue(line.color, colors)}
                         disabled={locked}
                         onChange={(event) => {
@@ -308,24 +296,34 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                           </option>
                         ))}
                       </Select>
-                      <OutlineButton
-                        type="button"
-                        className="shrink-0"
-                        disabled={locked}
-                        title="Add Color"
-                        aria-label="Add Color"
-                        onClick={() => setColorModalLineKey(line.key)}
-                      >
-                        <Plus className="h-4 w-4" aria-hidden />
-                      </OutlineButton>
-                    </div>
+                    </SelectWithAdd>
                   </Field>
+                </div>
+                <div className="md:col-span-2">
+                  <FormField
+                    id={`p-bags-${line.key}`}
+                    label="Number of bags"
+                    type="text"
+                    inputMode="numeric"
+                    min="0"
+                    step="1"
+                    disabled={locked}
+                    value={line.qty_bags || ""}
+                    onChange={(event) =>
+                      setLines((current) =>
+                        current.map((entry) =>
+                          entry.key === line.key ? { ...entry, qty_bags: event.target.value } : entry,
+                        ),
+                      )
+                    }
+                  />
                 </div>
                 <div className="md:col-span-2">
                   <FormField
                     id={`p-qty-${line.key}`}
                     label="KG"
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     min="0"
                     step="0.001"
                     disabled={locked}
@@ -333,17 +331,18 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                     onChange={(event) =>
                       setLines((current) =>
                         current.map((entry) =>
-                          entry.key === line.key ? { ...entry, qty_kg: Number(event.target.value) || 0 } : entry,
+                          entry.key === line.key ? { ...entry, qty_kg: event.target.value } : entry,
                         ),
                       )
                     }
                   />
                 </div>
-                <div className="md:col-span-3">
+                <div className="md:col-span-2">
                   <FormField
                     id={`p-rate-${line.key}`}
-                    label="Rate / KG"
-                    type="number"
+                    label="Rate"
+                    type="text"
+                    inputMode="decimal"
                     min="0"
                     step="0.01"
                     disabled={locked}
@@ -351,7 +350,7 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                     onChange={(event) =>
                       setLines((current) =>
                         current.map((entry) =>
-                          entry.key === line.key ? { ...entry, rate_per_kg: Number(event.target.value) || 0 } : entry,
+                          entry.key === line.key ? { ...entry, rate_per_kg: event.target.value } : entry,
                         ),
                       )
                     }
@@ -373,15 +372,18 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
           </div>
         </FormSection>
 
-        <div className="grid gap-3 rounded-lg border border-brand-border bg-white p-4 sm:grid-cols-3">
+        <div className="grid gap-3 rounded-lg border border-brand-border bg-white p-4 sm:grid-cols-4">
           <p className="text-sm">
-            Total KG <span className="block font-semibold tabular-nums">{formatKg(totals.totalKg)} KG</span>
+            Total quantity <span className="block font-semibold tabular-nums">{formatKg(totals.totalKg)} KG</span>
           </p>
           <p className="text-sm">
-            Total value <span className="block font-semibold tabular-nums">{formatPkr(totals.totalAmount)}</span>
+            Total purchase amount <span className="block font-semibold tabular-nums">{formatPkr(totals.totalAmount)}</span>
           </p>
           <p className="text-sm">
-            Outstanding <span className="block font-semibold tabular-nums">{formatPkr(totals.outstanding)}</span>
+            Paid amount <span className="block font-semibold tabular-nums">{formatPkr(totals.paid)}</span>
+          </p>
+          <p className="text-sm">
+            Remaining payable <span className="block font-semibold tabular-nums">{formatPkr(totals.outstanding)}</span>
           </p>
         </div>
       </FormPage>
@@ -392,11 +394,9 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
         description={`This will add ${formatKg(totals.totalKg)} KG of purchased Dana and post ${formatPkr(totals.totalAmount)} to supplier khata.`}
         confirmLabel="Post purchase"
         tone="primary"
+        busy={form.processing}
         onCancel={() => setConfirmPost(false)}
-        onConfirm={() => {
-          setConfirmPost(false);
-          submit(true);
-        }}
+        onConfirm={() => submit(true)}
       />
 
       <QuickAddDanaCategoryModal
@@ -462,7 +462,7 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
               <OutlineButton type="button" onClick={() => setPersonModal(false)}>
                 Cancel
               </OutlineButton>
-              <PrimaryButton type="submit">Save person</PrimaryButton>
+              <PrimaryButton type="submit" processing={mutationBusy}>Save person</PrimaryButton>
             </div>
           </form>
         </div>

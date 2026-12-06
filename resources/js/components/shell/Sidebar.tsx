@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { navGroups, settingsItem } from "@/lib/navigation";
 import { Button } from "@/components/ui/Button";
+import { brandLogoSrc, BRAND_LOGO_HEIGHT, BRAND_LOGO_WIDTH, BRAND_NAME } from "@/lib/brand";
 import { useShell } from "./shell-context";
 
 export function Sidebar() {
@@ -39,7 +40,9 @@ export function Sidebar() {
       )}
     >
       <div className={cx("sidebar-brand flex items-center gap-3", collapsed && "lg:justify-center lg:px-2")}>
-        <div className="sidebar-logo">NS</div>
+        <div className="sidebar-logo">
+          <img src={brandLogoSrc()} alt={BRAND_NAME} width={BRAND_LOGO_WIDTH} height={BRAND_LOGO_HEIGHT} />
+        </div>
         <div className={cx("min-w-0", collapsed && "lg:hidden")}>
           <p className="sidebar-brand-title truncate">NEW SURAJ</p>
           <p className="sidebar-brand-sub truncate">Plastic Industry · MIS</p>

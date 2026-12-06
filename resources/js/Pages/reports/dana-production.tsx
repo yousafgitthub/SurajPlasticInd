@@ -1,4 +1,10 @@
-import { DanaProductionReportPanel } from "@/components/reports/reportPanels";
-export default function Page() {
-  return <DanaProductionReportPanel />;
+import { DanaProductionMysqlReportPanel } from "@/components/reports/MysqlProductionReportPanels";
+import type { DanaMysqlBatch } from "@/reports/mysqlProduction";
+
+export default function Page({
+  report,
+}: {
+  report: { batches: DanaMysqlBatch[]; formula: string };
+}) {
+  return <DanaProductionMysqlReportPanel report={report} />;
 }

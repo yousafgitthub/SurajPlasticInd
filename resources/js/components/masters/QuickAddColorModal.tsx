@@ -39,6 +39,7 @@ export function QuickAddColorModal({ open, onClose, onCreated, inertiaOnly = ["c
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (processing) return;
     setProcessing(true);
     setErrors({});
     router.post(
@@ -85,7 +86,7 @@ export function QuickAddColorModal({ open, onClose, onCreated, inertiaOnly = ["c
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
             Cancel
           </OutlineButton>
-          <PrimaryButton type="submit" form="quick-add-color-form" disabled={processing}>
+          <PrimaryButton type="submit" form="quick-add-color-form" processing={processing}>
             Save color
           </PrimaryButton>
         </>

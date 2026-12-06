@@ -2,6 +2,7 @@
 
 namespace App\Models\Mis;
 
+use App\Support\Mis\MisMath;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -47,5 +48,25 @@ class StockLot extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class, 'lot_id');
+    }
+
+    /**
+     * Delete empty lots this reversal touched that have no remaining movements.
+     * Never deletes lots that still belong to other documents.
+     *
+     * @param  iterable<int|string|null>  $lotIds
+     */
+    public static function deleteEmptyOrphansTouchedBy(iterable $lotIds): void
+    {
+        $ids = collect($lotIds)->filter()->unique()->values()->all();
+        if ($ids === []) {
+            return;
+        }
+
+        static::query()
+            ->whereIn('id', $ids)
+            ->where('available_kg', '<=', MisMath::KG_EPS)
+            ->whereDoesntHave('movements')
+            ->delete();
     }
 }

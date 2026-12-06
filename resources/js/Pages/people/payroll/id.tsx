@@ -1,5 +1,5 @@
-import { PayrollDetailPage } from "@/components/payroll/PayrollDetailPage";
+import { PayrollDetailMysql } from "@/components/payroll/PayrollDetailMysql";
 
-export default function Page({ id }: { id: string }) {
-  return <PayrollDetailPage payrollId={id} />;
+export default function Page(props: Parameters<typeof PayrollDetailMysql>[0]) {
+  return <PayrollDetailMysql {...props} />;
 }

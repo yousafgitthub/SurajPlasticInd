@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, router } from "@inertiajs/react";
 import { Plus, Printer } from "lucide-react";
 import { ListingPage } from "@/components/patterns/ListingPage";
@@ -15,8 +16,8 @@ import {
   type Column,
 } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
-import type { InvoicePaginator, InvoiceRow, SalesPersonOption } from "./salesMysqlTypes";
-import { printInvoiceReceipt } from "./salesThermalReceiptPrint";
+import type { InvoicePaginator, InvoiceRow, SalesInvoiceReceipt, SalesPersonOption } from "./salesMysqlTypes";
+import { InvoiceReceiptPrintDialog } from "./InvoiceReceiptPrintDialog";
 
 type Props = {
   invoices: InvoicePaginator;
@@ -26,6 +27,7 @@ type Props = {
 };
 
 export function InvoiceListMysql({ invoices, summaries, filters, people }: Props) {
+  const [printReceipt, setPrintReceipt] = useState<SalesInvoiceReceipt | null>(null);
   const applyFilters = (patch: Record<string, string>) => {
     router.get("/sales/invoices", { ...filters, ...patch, page: "1" }, { preserveState: true, replace: true });
   };
@@ -45,7 +47,11 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
     { id: "kg", header: "KG", align: "right", cell: (row) => formatKg(row.total_kg) },
     { id: "amount", header: "Total", align: "right", cell: (row) => formatPkr(row.total_amount) },
     { id: "out", header: "Outstanding", align: "right", cell: (row) => formatPkr(row.outstanding_amount) },
-    { id: "pay", header: "Payment", cell: (row) => row.payment_status },
+    {
+      id: "pay",
+      header: "Payment",
+      cell: (row) => <StatusBadge status={row.payment_status} label={row.payment_label ?? row.payment_status} />,
+    },
     { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
     {
       id: "actions",
@@ -60,7 +66,7 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              printInvoiceReceipt(row.receipt);
+              setPrintReceipt(row.receipt);
             }}
           >
             <Printer className="h-4 w-4" aria-hidden />
@@ -76,6 +82,7 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
   ];
 
   return (
+    <>
     <ListingPage
       title="Sales invoices"
       description="Posted invoices reduce finished stock and create customer khata. Initial cash on the invoice is a receipt; later receipts use payment documents."
@@ -164,5 +171,11 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
         }
       />
     </ListingPage>
+    <InvoiceReceiptPrintDialog
+      open={printReceipt !== null}
+      receipt={printReceipt}
+      onClose={() => setPrintReceipt(null)}
+    />
+    </>
   );
 }

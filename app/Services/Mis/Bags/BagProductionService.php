@@ -10,7 +10,9 @@ use App\Models\Mis\Machine;
 use App\Models\Mis\StockLot;
 use App\Models\Mis\StockMovement;
 use App\Services\Mis\DocumentNumberService;
+use App\Services\Mis\UnaccountedProductionService;
 use App\Support\Mis\MisMath;
+use App\Support\Mis\UnaccountedKg;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -19,6 +21,7 @@ final class BagProductionService
     public function __construct(
         private readonly DocumentNumberService $numbers,
         private readonly BagProductionPostingService $posting,
+        private readonly UnaccountedProductionService $unaccounted,
     ) {}
 
     /**
@@ -142,7 +145,6 @@ final class BagProductionService
                 'machine_id' => $payload['machine_id'],
                 'operator' => trim((string) ($payload['operator'] ?? '')),
                 'shift' => trim((string) ($payload['shift'] ?? '')),
-                'notes' => trim((string) ($payload['notes'] ?? '')),
                 'finished_kg' => $totals['finished_kg'],
                 'waste_kg' => $totals['waste_kg'],
                 'total_dana_kg' => $totals['total_dana_kg'],
@@ -347,6 +349,7 @@ final class BagProductionService
     {
         $batch->loadMissing(['inputs.danaLot', 'product', 'hall', 'machine']);
         $categories = DanaCategory::query()->get(['id', 'name'])->keyBy('id');
+        $totals = $this->unaccounted->bagTotals($batch);
 
         return [
             'id' => $batch->id,
@@ -361,10 +364,10 @@ final class BagProductionService
             'operator' => $batch->operator,
             'shift' => $batch->shift,
             'notes' => $batch->notes,
-            'finishedKg' => (float) $batch->finished_kg,
-            'wasteKg' => (float) $batch->waste_kg,
-            'totalDanaKg' => (float) $batch->total_dana_kg,
-            'unaccountedKg' => (float) $batch->unaccounted_kg,
+            'finishedKg' => $totals['finishedKg'],
+            'wasteKg' => $totals['wasteKg'],
+            'totalDanaKg' => $totals['danaKg'],
+            'unaccountedKg' => $totals['unaccountedKg'],
             'status' => $batch->status->value,
             'postedAt' => $batch->posted_at?->toIso8601String(),
             'inputs' => $batch->inputs->map(function ($line) use ($categories) {
@@ -437,7 +440,7 @@ final class BagProductionService
             'total_dana_kg' => MisMath::roundKg($danaKg),
             'finished_kg' => MisMath::roundKg($finished),
             'waste_kg' => MisMath::roundKg($waste),
-            'unaccounted_kg' => MisMath::roundKg($danaKg - $finished - $waste),
+            'unaccounted_kg' => UnaccountedKg::of($danaKg, $finished, $waste),
         ];
     }
 

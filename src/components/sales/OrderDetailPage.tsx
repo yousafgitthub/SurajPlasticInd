@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "@inertiajs/react";
 import { DetailPage } from "@/components/patterns/DetailPage";
 import {
   ConfirmationDialog,
@@ -75,7 +75,6 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
                 { label: "Total", value: formatRs(order.totalAmount) },
                 { label: "Fulfilment", value: <StatusBadge status={order.fulfilmentStatus} /> },
                 { label: "Payment", value: <StatusBadge status={order.paymentStatus} /> },
-                { label: "Notes", value: order.notes || "—" },
               ]}
             />
           </DetailPanel>

@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Mis;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mis\QuickStoreDanaCategoryRequest;
+use App\Http\Requests\Mis\QuickStoreHallRequest;
 use App\Http\Requests\Mis\QuickStoreMaterialCategoryRequest;
 use App\Http\Requests\Mis\QuickStoreMaterialColorRequest;
+use App\Http\Requests\Mis\QuickStoreOperatorRequest;
 use App\Models\Mis\DanaCategory;
+use App\Models\Mis\Hall;
 use App\Models\Mis\MaterialCategory;
 use App\Models\Mis\MaterialColor;
+use App\Models\Mis\Person;
 use App\Support\Mis\MaterialColorCode;
 use Illuminate\Http\RedirectResponse;
 
@@ -57,5 +61,30 @@ class QuickMasterDataController extends Controller
         return back()
             ->with('status', $isScrap ? 'Scrap type added.' : 'Data type added.')
             ->with('createdDanaCategoryId', $category->id);
+    }
+
+    public function storeHall(QuickStoreHallRequest $request): RedirectResponse
+    {
+        $hall = Hall::query()->create([
+            'name' => $request->string('name')->toString(),
+            'is_active' => true,
+        ]);
+
+        return back()
+            ->with('status', 'Production hall added.')
+            ->with('createdHallId', $hall->id);
+    }
+
+    public function storeOperator(QuickStoreOperatorRequest $request): RedirectResponse
+    {
+        $person = app(\App\Services\Mis\People\PersonService::class)->findOrCreateWithRole(
+            $request->string('name')->toString(),
+            $request->string('phone')->toString(),
+            'worker',
+        );
+
+        return back()
+            ->with('status', 'Operator added.')
+            ->with('createdOperatorId', $person->id);
     }
 }

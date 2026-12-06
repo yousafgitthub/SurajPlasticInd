@@ -45,9 +45,16 @@ export const REPORT_CARDS: ReportCard[] = [
     group: "financial",
   },
   {
+    id: "profit-loss",
+    title: "Profit & Loss Report",
+    description: "Monthly sales, material consumed in production, payroll, expenses, gross and net profit.",
+    href: "/reports/profit-loss",
+    group: "financial",
+  },
+  {
     id: "dana-production",
     title: "Dana Production Reports",
-    description: "Hall/machine/operator production, White/Colorful/Self-Waste, scrap, unaccounted.",
+    description: "Posted MySQL Dana batches: input, good output, scrap, and unaccounted KG.",
     href: "/reports/dana-production",
     group: "production",
   },
@@ -69,7 +76,7 @@ export const REPORT_CARDS: ReportCard[] = [
   {
     id: "bag-production",
     title: "Bag Production Reports",
-    description: "Product/hall/machine production, Dana consumption, finished output and waste.",
+    description: "Posted MySQL bag batches: Dana used, finished KG, waste, and unaccounted KG.",
     href: "/reports/bag-production",
     group: "production",
   },

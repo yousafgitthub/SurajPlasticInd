@@ -120,11 +120,8 @@ class DanaPurchaseController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
         ]);
-        $person = Person::query()->create([
-            'name' => $data['name'],
-            'phone' => $data['phone'] ?? '',
-        ]);
-        $person->roles()->create(['role' => 'dana_supplier']);
+        $person = app(\App\Services\Mis\People\PersonService::class)
+            ->findOrCreateWithRole($data['name'], $data['phone'] ?? '', 'dana_supplier');
 
         return back()->with('status', 'Person added.')->with('createdPersonId', $person->id);
     }

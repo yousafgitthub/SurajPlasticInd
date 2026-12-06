@@ -11,12 +11,19 @@ class StoreSalesOrderRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('expected_delivery_date') === '') {
+            $this->merge(['expected_delivery_date' => null]);
+        }
+    }
+
     public function rules(): array
     {
         return [
             'order_date' => ['required', 'date'],
+            'expected_delivery_date' => ['nullable', 'date'],
             'person_id' => ['required', 'integer', 'exists:mis_people,id'],
-            'notes' => ['nullable', 'string'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'integer', 'exists:mis_bag_products,id'],

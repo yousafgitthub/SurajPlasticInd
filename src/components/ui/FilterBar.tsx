@@ -23,7 +23,7 @@ export function FilterSelect({ label, id, children, className, ...props }: Filte
   const selectId = id ?? `filter-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <label className="filter-control" htmlFor={selectId}>
-      <span className="sr-only">{label}</span>
+      <span className="filter-control-label">{label}</span>
       <select id={selectId} className={cx("select", className)} aria-label={label} {...props}>
         {children}
       </select>

@@ -10,6 +10,7 @@ use App\Models\Mis\DanaCategory;
 use App\Models\Mis\DanaProductionBatch;
 use App\Models\Mis\Hall;
 use App\Models\Mis\Machine;
+use App\Models\Mis\Person;
 use App\Models\Mis\StockMovement;
 use App\Services\Mis\Dana\DanaProductionService;
 use Illuminate\Http\RedirectResponse;
@@ -41,7 +42,7 @@ class DanaProductionController extends Controller
             'batch' => null,
             'rawLots' => $this->batches->rawLotOptions(),
             'halls' => $this->hallOptions(),
-            'machines' => $this->machineOptions(),
+            'operators' => $this->operatorOptions(),
             'categories' => $this->categoryOptions(),
             'colors' => MasterDataCatalog::colorOptions(),
         ]);
@@ -85,7 +86,7 @@ class DanaProductionController extends Controller
             'batch' => $this->batches->transformBatch($batch),
             'rawLots' => $this->batches->rawLotOptions($batch),
             'halls' => $this->hallOptions(),
-            'machines' => $this->machineOptions(),
+            'operators' => $this->operatorOptions(),
             'categories' => $this->categoryOptions(),
             'colors' => MasterDataCatalog::colorOptions(),
         ]);
@@ -152,6 +153,21 @@ class DanaProductionController extends Controller
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'hallId' => $machine->hall_id,
+            ])
+            ->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function operatorOptions(): array
+    {
+        return Person::query()
+            ->whereHas('roles', fn ($q) => $q->where('role', 'worker'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'phone'])
+            ->map(fn (Person $person) => [
+                'id' => $person->id,
+                'name' => $person->name,
+                'phone' => $person->phone,
             ])
             ->all();
     }

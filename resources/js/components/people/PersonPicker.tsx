@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { useFactoryStore } from "@/store/FactoryStore";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 import {
   Field,
   Input,
@@ -30,6 +31,7 @@ export function PersonPicker({
 }: PersonPickerProps) {
   const { state, upsertPerson } = useFactoryStore();
   const toast = useToast();
+  const { busy, run } = useSubmitLock();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -79,23 +81,26 @@ export function PersonPicker({
             </OutlineButton>
             <PrimaryButton
               type="button"
-              onClick={() => {
-                const result = upsertPerson({
-                  name,
-                  phone,
-                  roles: [roleFilter],
-                });
-                if (!result.ok) {
-                  setFormError(result.errors[0] ?? "Could not save.");
-                  return;
-                }
-                onChange(result.person.id);
-                setOpen(false);
-                setName("");
-                setPhone("");
-                setFormError("");
-                toast.push({ tone: "success", title: "Person added", description: result.person.name });
-              }}
+              processing={busy}
+              onClick={() =>
+                run(() => {
+                  const result = upsertPerson({
+                    name,
+                    phone,
+                    roles: [roleFilter],
+                  });
+                  if (!result.ok) {
+                    setFormError(result.errors[0] ?? "Could not save.");
+                    return false;
+                  }
+                  onChange(result.person.id);
+                  setOpen(false);
+                  setName("");
+                  setPhone("");
+                  setFormError("");
+                  toast.push({ tone: "success", title: "Person added", description: result.person.name });
+                })
+              }
             >
               Save person
             </PrimaryButton>

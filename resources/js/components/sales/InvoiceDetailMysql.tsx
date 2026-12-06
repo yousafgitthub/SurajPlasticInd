@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { router } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import { Printer } from "lucide-react";
 import { DetailPage } from "@/components/patterns/DetailPage";
 import {
@@ -13,8 +13,10 @@ import {
   useToast,
 } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { InvoiceDetail } from "./salesMysqlTypes";
-import { printInvoiceReceipt, receiptFromInvoiceDetail } from "./salesThermalReceiptPrint";
+import { InvoiceReceiptPrintDialog } from "./InvoiceReceiptPrintDialog";
+import { receiptFromInvoiceDetail } from "./salesThermalReceiptPrint";
 
 export function InvoiceDetailMysql({
   invoice,
@@ -26,7 +28,10 @@ export function InvoiceDetailMysql({
   khata: { entry_type: string; amount: number; note: string }[];
 }) {
   const toast = useToast();
+  const busy = useMutationBusy();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmPost, setConfirmPost] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
   const receipt = useMemo(() => receiptFromInvoiceDetail(invoice), [invoice]);
 
   return (
@@ -39,29 +44,26 @@ export function InvoiceDetailMysql({
           { label: "Invoices", href: "/sales/invoices" },
           { label: invoice.number },
         ]}
-        meta={<StatusBadge status={invoice.status as "draft" | "posted" | "cancelled"} />}
+        meta={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={invoice.status as "draft" | "posted" | "cancelled"} />
+            <StatusBadge status={invoice.paymentStatus} label={invoice.paymentLabel ?? invoice.paymentStatus} />
+          </div>
+        }
         actions={
           <>
             <OutlineButton
               type="button"
               title="Print receipt"
               aria-label={`Print receipt for ${invoice.number}`}
-              onClick={() => printInvoiceReceipt(receipt)}
+              onClick={() => setPrintOpen(true)}
             >
               <Printer className="h-4 w-4" aria-hidden />
               Print receipt
             </OutlineButton>
             {invoice.status === "draft" ? <PrimaryButton href={`/sales/invoices/${invoice.id}/edit`}>Edit draft</PrimaryButton> : null}
             {invoice.status === "draft" ? (
-              <PrimaryButton
-                type="button"
-                onClick={() =>
-                  router.post(`/sales/invoices/${invoice.id}/post`, {}, {
-                    onError: (errors) =>
-                      toast.push({ tone: "danger", title: typeof errors.invoice === "string" ? errors.invoice : "Post failed." }),
-                  })
-                }
-              >
+              <PrimaryButton type="button" processing={busy} onClick={() => setConfirmPost(true)}>
                 Post
               </PrimaryButton>
             ) : null}
@@ -82,21 +84,35 @@ export function InvoiceDetailMysql({
           <DetailPanel title="Header">
             <DetailGrid
               items={[
+                { label: "Invoice number", value: invoice.number },
                 { label: "Date", value: invoice.date },
                 { label: "Customer", value: invoice.personName ?? "—" },
-                { label: "Order", value: invoice.orderNumber ?? "—" },
-                { label: "Payment", value: invoice.paymentStatus },
-                { label: "Notes", value: invoice.notes || "—" },
+                {
+                  label: "Original order",
+                  value: invoice.orderId && invoice.orderNumber ? (
+                    <Link href={`/sales/orders/${invoice.orderId}`} className="font-semibold text-brand-emerald hover:underline">
+                      {invoice.orderNumber}
+                    </Link>
+                  ) : (
+                    "Direct sale"
+                  ),
+                },
+                {
+                  label: "Payment status",
+                  value: <StatusBadge status={invoice.paymentStatus} label={invoice.paymentLabel ?? invoice.paymentStatus} />,
+                },
               ]}
             />
           </DetailPanel>
           <DetailPanel title="Totals">
             <DetailGrid
               items={[
-                { label: "KG", value: `${formatKg(invoice.totalKg)} KG` },
-                { label: "Total", value: formatPkr(invoice.totalAmount) },
-                { label: "Received", value: formatPkr(invoice.receivedAmount) },
-                { label: "Outstanding", value: formatPkr(invoice.outstandingAmount) },
+                { label: "Quantity", value: `${formatKg(invoice.totalKg)} KG` },
+                { label: "Subtotal", value: formatPkr(invoice.subtotal) },
+                { label: "Discount", value: formatPkr(invoice.discount) },
+                { label: "Grand total", value: formatPkr(invoice.totalAmount) },
+                { label: "Paid amount", value: formatPkr(invoice.receivedAmount) },
+                { label: "Remaining balance", value: formatPkr(invoice.outstandingAmount) },
               ]}
             />
           </DetailPanel>
@@ -173,14 +189,30 @@ export function InvoiceDetailMysql({
         </div>
       </DetailPage>
       <ConfirmationDialog
+        open={confirmPost}
+        title="Post this invoice?"
+        description={`This will sell ${formatKg(invoice.totalKg)} KG, deduct finished stock, and record ${formatPkr(invoice.totalAmount)} on the customer khata.`}
+        confirmLabel="Post invoice"
+        tone="primary"
+        busy={busy}
+        onCancel={() => setConfirmPost(false)}
+        onConfirm={() => {
+          router.post(`/sales/invoices/${invoice.id}/post`, {}, {
+            onError: (errors) =>
+              toast.push({ tone: "danger", title: typeof errors.invoice === "string" ? errors.invoice : "Post failed." }),
+          });
+        }}
+      />
+      <InvoiceReceiptPrintDialog open={printOpen} receipt={receipt} onClose={() => setPrintOpen(false)} />
+      <ConfirmationDialog
         open={confirmCancel}
         title="Cancel this invoice?"
         description="Posted stock and invoice khata will be reversed. Related payment documents must be cancelled first."
         confirmLabel="Cancel invoice"
         tone="danger"
+        busy={busy}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
-          setConfirmCancel(false);
           router.post(`/sales/invoices/${invoice.id}/cancel`, {}, {
             onError: (errors) =>
               toast.push({ tone: "danger", title: typeof errors.invoice === "string" ? errors.invoice : "Cancel failed." }),

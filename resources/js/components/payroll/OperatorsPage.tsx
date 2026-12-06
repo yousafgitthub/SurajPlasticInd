@@ -21,16 +21,17 @@ import {
   SummaryCard,
   Table,
   Tabs,
-  Textarea,
   useToast,
   type Column,
 } from "@/components/ui";
 import type { MachineOperator, OperatorPayMethod } from "@/payroll/types";
 import { formatRs } from "@/lib/format";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 import { useFactoryStore } from "@/store/FactoryStore";
 
 export function OperatorsPage() {
   const toast = useToast();
+  const { busy, run } = useSubmitLock();
   const { state, personById, saveOperator, ready, persistenceNote, payableOf } = useFactoryStore();
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState("");
@@ -41,7 +42,6 @@ export function OperatorsPage() {
   const [machineId, setMachineId] = useState("");
   const [perKgRate, setPerKgRate] = useState("5");
   const [paymentMethod, setPaymentMethod] = useState<OperatorPayMethod>("cash");
-  const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmSave, setConfirmSave] = useState(false);
 
@@ -115,12 +115,11 @@ export function OperatorsPage() {
       perKgRate: Number(perKgRate) || 0,
       paymentMethod,
       active: true,
-      notes,
     });
     if (!result.ok) {
       setErrors(result.errors);
       toast.push({ tone: "danger", title: "Could not save", description: result.errors[0] });
-      return;
+      return false;
     }
     setErrors([]);
     setShowForm(false);
@@ -198,7 +197,7 @@ export function OperatorsPage() {
               ))}
             </Select>
           </Field>
-          <FormField id="op-rate" label="Per-KG rate" type="number" min="0" step="0.01" value={perKgRate} onChange={(e) => setPerKgRate(e.target.value)} />
+          <FormField id="op-rate" label="Per-KG rate" type="text" inputMode="decimal" min="0" step="0.01" value={perKgRate} onChange={(e) => setPerKgRate(e.target.value)} />
           <Field label="Payment method" htmlFor="op-method">
             <Select id="op-method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as OperatorPayMethod)}>
               <option value="cash">Cash</option>
@@ -208,14 +207,9 @@ export function OperatorsPage() {
               <option value="other">Other</option>
             </Select>
           </Field>
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="op-notes">
-              <Textarea id="op-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </Field>
-          </div>
           <div className="sm:col-span-2 flex justify-end gap-2">
             <OutlineButton type="button" onClick={() => setShowForm(false)}>Cancel</OutlineButton>
-            <PrimaryButton type="button" onClick={() => setConfirmSave(true)}>Save assignment</PrimaryButton>
+            <PrimaryButton type="button" processing={busy} onClick={() => setConfirmSave(true)}>Save assignment</PrimaryButton>
           </div>
         </FormSection>
       ) : null}
@@ -244,7 +238,6 @@ export function OperatorsPage() {
               <p className="text-sm text-brand-muted">
                 Method: {selected.paymentMethod} · Khata payable {formatRs(payableOf(selected.personId))}
               </p>
-              <p className="mt-1 text-sm">{selected.notes || "No notes"}</p>
             </DetailPanel>
 
             <Tabs
@@ -331,11 +324,9 @@ export function OperatorsPage() {
         description="Links the worker to hall/machine and stores the per-KG rate for Theka."
         confirmLabel="Save"
         tone="primary"
+        busy={busy}
         onCancel={() => setConfirmSave(false)}
-        onConfirm={() => {
-          setConfirmSave(false);
-          persist();
-        }}
+        onConfirm={() => run(persist)}
       />
     </ListingPage>
   );

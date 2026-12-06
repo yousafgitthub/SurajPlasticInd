@@ -12,6 +12,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { formatPkr } from "@/lib/format";
+import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { PaymentDetail } from "./salesMysqlTypes";
 
 export function PaymentDetailMysql({
@@ -22,6 +23,7 @@ export function PaymentDetailMysql({
   khata: { entry_type: string; amount: number; note: string }[];
 }) {
   const toast = useToast();
+  const busy = useMutationBusy();
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   return (
@@ -41,6 +43,7 @@ export function PaymentDetailMysql({
             {payment.status === "draft" ? (
               <PrimaryButton
                 type="button"
+                processing={busy}
                 onClick={() =>
                   router.post(`/sales/payments/${payment.id}/post`, {}, {
                     onError: (errors) =>
@@ -68,7 +71,6 @@ export function PaymentDetailMysql({
                 { label: "Direction", value: payment.direction === "in" ? "Receipt in" : "Payment out" },
                 { label: "Method", value: payment.method },
                 { label: "Reference", value: payment.reference || "—" },
-                { label: "Notes", value: payment.notes || "—" },
               ]}
             />
           </DetailPanel>
@@ -136,9 +138,9 @@ export function PaymentDetailMysql({
         description="Posted khata will be removed and document outstanding amounts will be restored."
         confirmLabel="Cancel payment"
         tone="danger"
+        busy={busy}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
-          setConfirmCancel(false);
           router.post(`/sales/payments/${payment.id}/cancel`, {}, {
             onError: (errors) =>
               toast.push({ tone: "danger", title: typeof errors.payment === "string" ? errors.payment : "Cancel failed." }),

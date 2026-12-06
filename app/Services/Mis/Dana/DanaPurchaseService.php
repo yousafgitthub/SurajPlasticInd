@@ -127,7 +127,6 @@ final class DanaPurchaseService
             $purchase->fill([
                 'purchase_date' => $payload['purchase_date'],
                 'person_id' => $payload['person_id'],
-                'notes' => trim((string) ($payload['notes'] ?? '')),
                 'total_kg' => MisMath::roundKg($totalKg),
                 'total_amount' => MisMath::roundMoney($totalAmount),
                 'paid_amount' => MisMath::roundMoney($paid),
@@ -180,6 +179,7 @@ final class DanaPurchaseService
                 'categoryId' => $line->category_id,
                 'categoryName' => $line->category?->name,
                 'color' => $line->color,
+                'qtyBags' => (int) $line->qty_bags,
                 'qtyKg' => (float) $line->qty_kg,
                 'ratePerKg' => (float) $line->rate_per_kg,
                 'amount' => (float) $line->amount,
@@ -251,6 +251,7 @@ final class DanaPurchaseService
             $out[] = [
                 'category_id' => (int) ($line['category_id'] ?? 0),
                 'color' => trim((string) ($line['color'] ?? '')),
+                'qty_bags' => max(0, (int) ($line['qty_bags'] ?? 0)),
                 'qty_kg' => MisMath::roundKg($qty),
                 'rate_per_kg' => MisMath::roundMoney($rate),
                 'amount' => MisMath::lineAmount($qty, $rate),

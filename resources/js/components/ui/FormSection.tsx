@@ -20,7 +20,7 @@ export function FormSection({ title, description, children, actions, className, 
         </div>
         {actions}
       </header>
-      <div className={cx(layout === "stack" ? "flex flex-col gap-3" : "grid gap-3 sm:grid-cols-2")}>{children}</div>
+      <div className={cx(layout === "stack" ? "flex min-w-0 flex-col gap-3" : "grid min-w-0 gap-4 sm:grid-cols-2")}>{children}</div>
     </section>
   );
 }

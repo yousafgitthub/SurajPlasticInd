@@ -7,6 +7,7 @@ use App\Models\Mis\MaterialCategory;
 use App\Models\Mis\MaterialColor;
 use App\Models\Mis\Person;
 use App\Models\Mis\SortingBatch;
+use App\Models\Mis\StockLot;
 use App\Models\Mis\StockMovement;
 use App\Models\User;
 use App\Services\Mis\PlasticReceiptService;
@@ -107,5 +108,23 @@ class PlasticSortingTest extends TestCase
 
         $response = $this->actingAs($this->admin)->post(route('receipts.cancel', $receipt));
         $response->assertSessionHasErrors('receipt');
+    }
+
+    public function test_cancel_does_not_delete_unrelated_empty_raw_lots(): void
+    {
+        $other = StockLot::query()->create([
+            'stock_kind' => 'raw_plastic',
+            'category_id' => $this->colorfulId,
+            'color' => 'Green',
+            'sorted_state' => 'sorted',
+            'available_kg' => 0,
+            'avg_rate' => 0,
+        ]);
+
+        $this->actingAs($this->admin)->post(route('sorting.store'), $this->sortingPayload());
+        $batch = SortingBatch::query()->firstOrFail();
+        $this->actingAs($this->admin)->post(route('sorting.cancel', $batch))->assertRedirect();
+
+        $this->assertTrue(StockLot::query()->whereKey($other->id)->exists());
     }
 }

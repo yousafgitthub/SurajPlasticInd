@@ -20,7 +20,6 @@ import {
   StatusBadge,
   SummaryCard,
   Tabs,
-  Textarea,
   useToast,
   type Column,
 } from "@/components/ui";
@@ -69,7 +68,6 @@ function SortingForm() {
   const [sourceLotId, setSourceLotId] = useState(unsortedLots[0]?.id ?? "");
   const [hall, setHall] = useState("Hall A");
   const [operator, setOperator] = useState("");
-  const [notes, setNotes] = useState("");
   const [inputKg, setInputKg] = useState("");
   const [remainderKg, setRemainderKg] = useState("0");
   const [outputs, setOutputs] = useState<SortingOutputLine[]>([
@@ -107,7 +105,6 @@ function SortingForm() {
       sourceLotId,
       hall,
       operator,
-      notes,
       inputKg: input,
       outputs: outputs.map((line) => ({ ...line, qtyKg: Number(line.qtyKg) || 0 })),
       unsortedRemainderKg: remainder,
@@ -127,7 +124,6 @@ function SortingForm() {
     setInputKg("");
     setRemainderKg("0");
     setOutputs([blankSortingOutput(state.categories, [])]);
-    setNotes("");
   };
 
   return (
@@ -184,7 +180,7 @@ function SortingForm() {
           <FormField
             id="input-kg"
             label="Input KG"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.001"
             required
@@ -263,7 +259,7 @@ function SortingForm() {
                   <FormField
                     id={`out-qty-${line.id}`}
                     label="KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     required
@@ -293,11 +289,11 @@ function SortingForm() {
           </div>
         </FormSection>
 
-        <FormSection title="Remainder & notes">
+        <FormSection title="Remainder">
           <FormField
             id="remainder"
             label="Unsorted remainder KG"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.001"
             required
@@ -311,11 +307,6 @@ function SortingForm() {
               value={`Classified ${formatKg(classified)} + remainder ${formatKg(remainder)} = ${formatKg(accounted)} / input ${formatKg(input)}`}
             />
           </Field>
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="sort-notes">
-              <Textarea id="sort-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
-            </Field>
-          </div>
         </FormSection>
         <div className="flex flex-wrap justify-end gap-2 border-t border-brand-border pt-4">
           <SecondaryButton type="button" onClick={() => persist("draft")} disabled={!unsortedLots.length}>

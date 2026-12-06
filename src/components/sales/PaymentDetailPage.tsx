@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "@inertiajs/react";
 import { DetailPage } from "@/components/patterns/DetailPage";
 import {
   ConfirmationDialog,
@@ -84,7 +84,6 @@ export function PaymentDetailPage({ paymentId }: { paymentId: string }) {
                 { label: "Method", value: payment.method },
                 { label: "Reference", value: payment.reference || "—" },
                 { label: "Unallocated", value: formatRs(payment.unallocatedAmount) },
-                { label: "Notes", value: payment.notes || "—" },
               ]}
             />
           </DetailPanel>

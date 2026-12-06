@@ -33,16 +33,29 @@ class SalesInvoiceController extends Controller
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request): Response|RedirectResponse
     {
-        $order = null;
+        $fromOrder = null;
         if ($request->filled('order')) {
             $order = SalesCustomerOrder::query()->find($request->integer('order'));
+            if (! $order) {
+                return redirect()->route('sales.orders.index');
+            }
+            if ($order->status->value !== 'posted') {
+                return redirect()->route('sales.orders.show', $order)
+                    ->with('status', 'Post the order before creating an invoice.');
+            }
+            $fromOrder = $this->invoices->transformOrderForInvoice($order);
+            $remaining = collect($fromOrder['lines'] ?? [])->sum(fn ($line) => (float) $line['remainingKg']);
+            if ($remaining <= 0) {
+                return redirect()->route('sales.orders.show', $order)
+                    ->with('status', 'This order is fully invoiced.');
+            }
         }
 
         return Inertia::render('sales/invoices/new', [
             'invoice' => null,
-            'fromOrder' => $this->invoices->transformOrderForInvoice($order),
+            'fromOrder' => $fromOrder,
             'people' => $this->customerOptions(),
             'products' => $this->productOptions(),
             'availableByProduct' => $this->invoices->availableByProduct(),
@@ -87,7 +100,9 @@ class SalesInvoiceController extends Controller
 
         return Inertia::render('sales/invoices/id/edit', [
             'invoice' => $this->invoices->transform($invoice),
-            'fromOrder' => null,
+            'fromOrder' => $invoice->order_id
+                ? $this->invoices->transformOrderForInvoice($invoice->order, $invoice->id)
+                : null,
             'people' => $this->customerOptions(),
             'products' => $this->productOptions(),
             'availableByProduct' => $this->invoices->availableByProduct(),
@@ -127,11 +142,8 @@ class SalesInvoiceController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
         ]);
-        $person = Person::query()->create([
-            'name' => $data['name'],
-            'phone' => $data['phone'] ?? '',
-        ]);
-        $person->roles()->create(['role' => 'customer']);
+        $person = app(\App\Services\Mis\People\PersonService::class)
+            ->findOrCreateWithRole($data['name'], $data['phone'] ?? '', 'customer');
 
         return back()->with('status', 'Person added.')->with('createdPersonId', $person->id);
     }

@@ -1,4 +1,6 @@
-import { KhataReportPanel } from "@/components/reports/reportPanels";
-export default function Page() {
-  return <KhataReportPanel />;
+import { KhataMysqlReportPanel } from "@/components/reports/MysqlFactoryReportPanels";
+import type { MysqlKhataPerson } from "@/reports/mysqlFactory";
+
+export default function Page({ report }: { report: { people: MysqlKhataPerson[] } }) {
+  return <KhataMysqlReportPanel report={report} />;
 }

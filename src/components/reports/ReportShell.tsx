@@ -4,7 +4,6 @@ import { Printer } from "lucide-react";
 import { ListingPage } from "@/components/patterns/ListingPage";
 import { DateRangeFilter, FilterBar, OutlineButton, type DateRange } from "@/components/ui";
 import type { Crumb } from "@/components/ui/Breadcrumb";
-import { useFactoryStore } from "@/store/FactoryStore";
 
 type ReportShellProps = {
   title: string;
@@ -31,12 +30,12 @@ export function ReportShell({
   showDateRange = true,
   limitedNote,
 }: ReportShellProps) {
-  const { persistenceNote, ready } = useFactoryStore();
+  const ready = true;
 
   return (
     <ListingPage
       title={title}
-      description={`${description} ${persistenceNote}`}
+      description={`${description} Figures come from posted MySQL records.`}
       breadcrumbs={breadcrumbs ?? [{ label: "Reports", href: "/reports" }, { label: title }]}
       actions={
         <OutlineButton type="button" onClick={() => window.print()} disabled={!ready}>

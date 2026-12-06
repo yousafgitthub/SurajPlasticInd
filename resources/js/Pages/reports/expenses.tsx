@@ -1,4 +1,6 @@
-import { ExpenseReportPanel } from "@/components/reports/reportPanels";
-export default function Page() {
-  return <ExpenseReportPanel />;
+import { ExpenseMysqlReportPanel } from "@/components/reports/MysqlFactoryReportPanels";
+import type { MysqlExpenseRow } from "@/reports/mysqlFactory";
+
+export default function Page({ report }: { report: { expenses: MysqlExpenseRow[] } }) {
+  return <ExpenseMysqlReportPanel report={report} />;
 }

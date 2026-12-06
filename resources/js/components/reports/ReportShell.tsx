@@ -5,7 +5,6 @@ import { ListingPage } from "@/components/patterns/ListingPage";
 import { DateRangeFilter, FilterBar, OutlineButton, type DateRange } from "@/components/ui";
 import type { Crumb } from "@/components/ui/Breadcrumb";
 import { downloadReportCsv, downloadReportPdf, type ReportExportPayload } from "@/lib/reportDownload";
-import { useFactoryStore } from "@/store/FactoryStore";
 
 type ReportShellProps = {
   title: string;
@@ -21,6 +20,8 @@ type ReportShellProps = {
   exportPayload?: ReportExportPayload | null;
   /** Additional CSV/PDF downloads (e.g. customer vs supplier khata). */
   extraExports?: { label: string; payload: ReportExportPayload }[];
+  dataReady?: boolean;
+  sourceNote?: string;
 };
 
 export function ReportShell({
@@ -36,13 +37,15 @@ export function ReportShell({
   limitedNote,
   exportPayload,
   extraExports,
+  dataReady,
+  sourceNote,
 }: ReportShellProps) {
-  const { persistenceNote, ready } = useFactoryStore();
+  const ready = dataReady ?? true;
 
   return (
     <ListingPage
       title={title}
-      description={`${description} ${persistenceNote}`}
+      description={`${description} ${sourceNote ?? "Figures come from posted MySQL records."}`}
       breadcrumbs={breadcrumbs ?? [{ label: "Reports", href: "/reports" }, { label: title }]}
       actions={
         <div className="flex flex-wrap items-center gap-2">

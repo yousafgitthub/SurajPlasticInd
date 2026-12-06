@@ -69,7 +69,7 @@ export default function Setup() {
           error={form.errors.password_confirmation}
           onChange={(value) => form.setData("password_confirmation", value)}
         />
-        <PrimaryButton type="submit" className="w-full justify-center" disabled={form.processing}>
+        <PrimaryButton type="submit" className="w-full justify-center" processing={form.processing}>
           {form.processing ? "Creating account…" : "Create administrator"}
         </PrimaryButton>
       </form>

@@ -1,5 +1,6 @@
-import { forwardRef } from "react";
+import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
+import { sanitizeNumericText, toNumericInputValue } from "@/lib/numericInput";
 
 type FieldProps = {
   label: string;
@@ -35,9 +36,82 @@ export function Field({ label, hint, error, htmlFor, required, children, classNa
   );
 }
 
+type NumericInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "inputMode"> & {
+  inputMode?: "decimal" | "numeric";
+};
+
+export const NumericInput = forwardRef<HTMLInputElement, NumericInputProps>(function NumericInput(
+  { className, value, onChange, onFocus, onBlur, min, max: _max, step: _step, inputMode = "decimal", ...props },
+  ref,
+) {
+  const minNum = min == null || min === "" ? undefined : Number(min);
+  const allowNegative = minNum != null && minNum < 0;
+  const focusedRef = useRef(false);
+  const [text, setText] = useState(() => toNumericInputValue(value as string | number | null | undefined));
+
+  useLayoutEffect(() => {
+    if (!focusedRef.current) {
+      setText(toNumericInputValue(value as string | number | null | undefined));
+    }
+  }, [value]);
+
+  return (
+    <input
+      {...props}
+      ref={ref}
+      type="text"
+      inputMode={inputMode}
+      autoComplete="off"
+      spellCheck={false}
+      className={cx("input", props["aria-invalid"] && "input-invalid", className)}
+      value={text}
+      onFocus={(event) => {
+        focusedRef.current = true;
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        focusedRef.current = false;
+        onBlur?.(event);
+      }}
+      onChange={(event) => {
+        const next = sanitizeNumericText(event.target.value, { allowNegative });
+        if (next === null) return;
+        setText(next);
+        if (next !== event.target.value) {
+          event.target.value = next;
+        }
+        onChange?.(event);
+      }}
+    />
+  );
+});
+
+function isNumericField(type: React.HTMLInputTypeAttribute | undefined, inputMode: React.HTMLAttributes<HTMLInputElement>["inputMode"]) {
+  return type === "number" || inputMode === "decimal" || inputMode === "numeric";
+}
+
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  function Input({ className, ...props }, ref) {
-    return <input ref={ref} className={cx("input", props["aria-invalid"] && "input-invalid", className)} {...props} />;
+  function Input({ className, type, inputMode, ...props }, ref) {
+    if (isNumericField(type, inputMode)) {
+      return (
+        <NumericInput
+          ref={ref}
+          className={className}
+          inputMode={inputMode === "numeric" ? "numeric" : "decimal"}
+          {...props}
+        />
+      );
+    }
+
+    return (
+      <input
+        ref={ref}
+        type={type}
+        inputMode={inputMode}
+        className={cx("input", props["aria-invalid"] && "input-invalid", className)}
+        {...props}
+      />
+    );
   },
 );
 

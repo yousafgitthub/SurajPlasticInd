@@ -85,6 +85,27 @@ class DanaPurchaseTest extends TestCase
         $this->assertNotNull(KhataEntry::query()->where('entry_type', 'payment')->first());
     }
 
+    public function test_paid_amount_accepts_decimal_text_and_computes_remaining_balance(): void
+    {
+        $this->actingAs($this->admin)->post(route('dana.purchases.store'), $this->payload([
+            'paid_amount' => '1500.50',
+            'lines' => [[
+                'category_id' => $this->whiteDana->id,
+                'color' => 'White',
+                'qty_bags' => 2,
+                'qty_kg' => 40,
+                'rate_per_kg' => 50,
+            ]],
+        ]))->assertRedirect();
+
+        $purchase = DanaPurchase::query()->with('lines')->firstOrFail();
+        $this->assertEqualsWithDelta(40.0, (float) $purchase->total_kg, 0.001);
+        $this->assertEqualsWithDelta(2000.0, (float) $purchase->total_amount, 0.01);
+        $this->assertEqualsWithDelta(1500.50, (float) $purchase->paid_amount, 0.01);
+        $this->assertEqualsWithDelta(499.50, (float) $purchase->outstanding_amount, 0.01);
+        $this->assertSame(2, (int) $purchase->lines->first()->qty_bags);
+    }
+
     public function test_scrap_cannot_be_purchased_and_paid_cannot_exceed_total(): void
     {
         $this->actingAs($this->admin)->post(route('dana.purchases.store'), $this->payload([
@@ -139,6 +160,7 @@ class DanaPurchaseTest extends TestCase
             'lines' => [[
                 'category_id' => $this->whiteDana->id,
                 'color' => 'White',
+                'qty_bags' => 2,
                 'qty_kg' => 40,
                 'rate_per_kg' => 50,
             ]],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useAppRouter as useRouter, useAppSearchParams as useSearchParams } from "@/lib/inertia-navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { PersonPicker } from "@/components/people/PersonPicker";
 import { FormPage } from "@/components/patterns/FormPage";
@@ -14,7 +14,6 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
-  Textarea,
   useToast,
 } from "@/components/ui";
 import { blankInvoiceLine, invoiceTotals, withLineAmount } from "@/sales/utils";
@@ -37,7 +36,6 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
   const [date, setDate] = useState(existing?.date ?? fromOrder?.date ?? todayIsoDate());
   const [personId, setPersonId] = useState(existing?.personId ?? fromOrder?.personId ?? "");
   const [orderId] = useState(existing?.orderId ?? fromOrder?.id ?? "");
-  const [notes, setNotes] = useState(existing?.notes ?? "");
   const [discount, setDiscount] = useState(String(existing?.discount ?? fromOrder?.discount ?? 0));
   const [receivedAmount, setReceivedAmount] = useState(String(existing?.receivedAmount ?? 0));
   const [lines, setLines] = useState<InvoiceLine[]>(
@@ -68,7 +66,6 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
       date,
       personId,
       orderId: orderId || undefined,
-      notes,
       lines,
       discount: Number(discount) || 0,
       receivedAmount: Number(receivedAmount) || 0,
@@ -127,13 +124,8 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
         <FormSection title="Invoice header">
           <FormField id="inv-date" label="Invoice date" type="date" required value={date} disabled={locked} onChange={(e) => setDate(e.target.value)} />
           <PersonPicker value={personId} onChange={setPersonId} roleFilter="customer" label="Customer" />
-          <FormField id="disc" label="Discount" type="number" min="0" step="0.01" value={discount} disabled={locked} onChange={(e) => setDiscount(e.target.value)} />
-          <FormField id="recv" label="Received amount" type="number" min="0" step="0.01" value={receivedAmount} disabled={locked} onChange={(e) => setReceivedAmount(e.target.value)} hint="Optional partial payment on this invoice only." />
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="inv-notes">
-              <Textarea id="inv-notes" value={notes} disabled={locked} onChange={(e) => setNotes(e.target.value)} />
-            </Field>
-          </div>
+          <FormField id="disc" label="Discount" type="text" inputMode="decimal" min="0" step="0.01" value={discount} disabled={locked} onChange={(e) => setDiscount(e.target.value)} />
+          <FormField id="recv" label="Received amount" type="text" inputMode="decimal" min="0" step="0.01" value={receivedAmount} disabled={locked} onChange={(e) => setReceivedAmount(e.target.value)} hint="Optional partial payment on this invoice only." />
         </FormSection>
         <FormSection
           title="Lines"
@@ -172,7 +164,7 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
                     <FormField
                       id={`iq-${line.id}`}
                       label="KG"
-                      type="number"
+                      type="text" inputMode="decimal"
                       min="0"
                       step="0.001"
                       disabled={locked}
@@ -187,7 +179,7 @@ export function InvoiceFormPage({ invoiceId }: { invoiceId?: string }) {
                     <FormField
                       id={`ir-${line.id}`}
                       label="Rate"
-                      type="number"
+                      type="text" inputMode="decimal"
                       min="0"
                       step="0.01"
                       disabled={locked}

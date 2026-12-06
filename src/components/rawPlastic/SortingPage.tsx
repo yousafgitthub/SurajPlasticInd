@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "@inertiajs/react";
 import { Plus, Trash2 } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useAppSearchParams as useSearchParams } from "@/lib/inertia-navigation";
 import { ListingPage } from "@/components/patterns/ListingPage";
 import {
   ConfirmationDialog,
@@ -20,7 +20,6 @@ import {
   StatusBadge,
   SummaryCard,
   Tabs,
-  Textarea,
   useToast,
   type Column,
 } from "@/components/ui";
@@ -69,13 +68,12 @@ function SortingForm() {
   const [sourceLotId, setSourceLotId] = useState(unsortedLots[0]?.id ?? "");
   const [hall, setHall] = useState("Hall A");
   const [operator, setOperator] = useState("");
-  const [notes, setNotes] = useState("");
   const [inputKg, setInputKg] = useState("");
   const [remainderKg, setRemainderKg] = useState("0");
   const [outputs, setOutputs] = useState<SortingOutputLine[]>([
-    blankSortingOutput(state.categories),
-    blankSortingOutput(state.categories),
-    blankSortingOutput(state.categories),
+    blankSortingOutput(state.categories, []),
+    blankSortingOutput(state.categories, []),
+    blankSortingOutput(state.categories, []),
   ]);
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmPost, setConfirmPost] = useState(false);
@@ -93,9 +91,9 @@ function SortingForm() {
     setInputKg(String(qty));
     if (qty >= 1000) {
       setOutputs([
-        { id: "ex1", categoryId: "cat_colorful", color: "Colorful", qtyKg: 300 },
-        { id: "ex2", categoryId: "cat_white", color: "White", qtyKg: 400 },
-        { id: "ex3", categoryId: "cat_milky", color: "Milky", qtyKg: 100 },
+        { id: "ex1", categoryId: "cat_colorful", colorId: "", color: "Colorful", qtyKg: 300 },
+        { id: "ex2", categoryId: "cat_white", colorId: "", color: "White", qtyKg: 400 },
+        { id: "ex3", categoryId: "cat_milky", colorId: "", color: "Milky", qtyKg: 100 },
       ]);
       setRemainderKg("200");
     }
@@ -107,7 +105,6 @@ function SortingForm() {
       sourceLotId,
       hall,
       operator,
-      notes,
       inputKg: input,
       outputs: outputs.map((line) => ({ ...line, qtyKg: Number(line.qtyKg) || 0 })),
       unsortedRemainderKg: remainder,
@@ -126,8 +123,7 @@ function SortingForm() {
     });
     setInputKg("");
     setRemainderKg("0");
-    setOutputs([blankSortingOutput(state.categories)]);
-    setNotes("");
+    setOutputs([blankSortingOutput(state.categories, [])]);
   };
 
   return (
@@ -184,7 +180,7 @@ function SortingForm() {
           <FormField
             id="input-kg"
             label="Input KG"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.001"
             required
@@ -206,7 +202,7 @@ function SortingForm() {
             <OutlineButton
               type="button"
               size="sm"
-              onClick={() => setOutputs((current) => [...current, blankSortingOutput(state.categories)])}
+              onClick={() => setOutputs((current) => [...current, blankSortingOutput(state.categories, [])])}
             >
               <Plus className="h-4 w-4" aria-hidden />
               Add output
@@ -263,7 +259,7 @@ function SortingForm() {
                   <FormField
                     id={`out-qty-${line.id}`}
                     label="KG"
-                    type="number"
+                    type="text" inputMode="decimal"
                     min="0"
                     step="0.001"
                     required
@@ -293,11 +289,11 @@ function SortingForm() {
           </div>
         </FormSection>
 
-        <FormSection title="Remainder & notes">
+        <FormSection title="Remainder">
           <FormField
             id="remainder"
             label="Unsorted remainder KG"
-            type="number"
+            type="text" inputMode="decimal"
             min="0"
             step="0.001"
             required
@@ -311,11 +307,6 @@ function SortingForm() {
               value={`Classified ${formatKg(classified)} + remainder ${formatKg(remainder)} = ${formatKg(accounted)} / input ${formatKg(input)}`}
             />
           </Field>
-          <div className="sm:col-span-2">
-            <Field label="Notes" htmlFor="sort-notes">
-              <Textarea id="sort-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
-            </Field>
-          </div>
         </FormSection>
         <div className="flex flex-wrap justify-end gap-2 border-t border-brand-border pt-4">
           <SecondaryButton type="button" onClick={() => persist("draft")} disabled={!unsortedLots.length}>

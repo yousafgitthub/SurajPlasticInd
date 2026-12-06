@@ -18,7 +18,6 @@ import {
   SearchInput,
   StatusBadge,
   SummaryCard,
-  Textarea,
   sortRows,
   useToast,
   type Column,
@@ -90,7 +89,6 @@ export function PlaceholderPage({ label, group, href }: PlaceholderPageProps) {
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [draftNote, setDraftNote] = useState("");
   const [reference, setReference] = useState("");
 
   const filtered = useMemo(() => {
@@ -248,18 +246,6 @@ export function PlaceholderPage({ label, group, href }: PlaceholderPageProps) {
             onChange={(event) => setReference(event.target.value)}
             placeholder="Auto or manual reference"
           />
-          <div className="sm:col-span-2">
-            <label className="field-label" htmlFor={`${href}-notes`}>
-              Notes
-            </label>
-            <Textarea
-              id={`${href}-notes`}
-              className="mt-1.5"
-              value={draftNote}
-              onChange={(event) => setDraftNote(event.target.value)}
-              placeholder="Optional note"
-            />
-          </div>
         </FormSection>
       </Drawer>
 

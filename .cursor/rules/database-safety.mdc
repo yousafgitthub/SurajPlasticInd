@@ -1,0 +1,13 @@
+---
+description: Mandatory MySQL data safety for Suraj Plastic / ShopLedger
+alwaysApply: true
+---
+
+# Database and data safety
+
+- Do not drop or truncate tables. Do not run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback`, or `db:wipe` against MySQL (Laragon or hosting). Tests may use `RefreshDatabase` only because `phpunit.xml` forces sqlite `:memory:`.
+- Prefer additive migrations. Do not drop columns because UI fields were removed (keep `notes` and similar history columns).
+- Do not delete posted documents or unrelated stock lots. Cancel sets `status = cancelled` and reverses that document’s postings inside `DB::transaction` + `lockForUpdate`.
+- Empty-lot cleanup may only delete lots this reversal touched that have no remaining movements (`StockLot::deleteEmptyOrphansTouchedBy`).
+- Preserve transaction history. Do not change relationships without checking stock, khata, and finance impact.
+- Avoid N+1: eager-load or aggregate. Keep existing Laravel service / FormRequest / Inertia conventions.

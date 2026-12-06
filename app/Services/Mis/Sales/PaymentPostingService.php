@@ -8,6 +8,7 @@ use App\Models\Mis\KhataEntry;
 use App\Models\Mis\PaymentDocument;
 use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\SalesInvoice;
+use App\Services\Mis\DailyClosing\DailyClosingLock;
 use App\Support\Mis\MisMath;
 use App\Support\Mis\SalesMoney;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,8 @@ use RuntimeException;
 
 final class PaymentPostingService
 {
+    public function __construct(private readonly DailyClosingLock $closingLock) {}
+
     public function post(PaymentDocument $document): PaymentDocument
     {
         return DB::transaction(function () use ($document) {
@@ -22,6 +25,7 @@ final class PaymentPostingService
             if ($locked->status !== DocumentStatus::Draft) {
                 throw new RuntimeException('Only draft payments can be posted.');
             }
+            $this->closingLock->assertOpen($locked->payment_date->toDateString(), (string) $locked->method);
 
             $ref = (string) $locked->id;
             if (KhataEntry::query()->where('reference_type', 'payment_doc')->where('reference_id', $ref)->exists()) {
@@ -57,6 +61,9 @@ final class PaymentPostingService
             $locked = PaymentDocument::query()->lockForUpdate()->with('allocations')->findOrFail($document->id);
             if ($locked->status === DocumentStatus::Cancelled) {
                 throw new RuntimeException('Already cancelled.');
+            }
+            if ($locked->status === DocumentStatus::Posted) {
+                $this->closingLock->assertOpen($locked->payment_date->toDateString(), (string) $locked->method);
             }
 
             $ref = (string) $locked->id;

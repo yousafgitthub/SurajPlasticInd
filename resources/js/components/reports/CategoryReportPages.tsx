@@ -4,7 +4,6 @@ import { Link } from "@inertiajs/react";
 import { ListingPage } from "@/components/patterns/ListingPage";
 import { OutlineButton, SummaryCard } from "@/components/ui";
 import { REPORT_CARDS, type ReportCard } from "@/reports/catalog";
-import { useFactoryStore } from "@/store/FactoryStore";
 
 function GroupPage({
   title,
@@ -15,13 +14,12 @@ function GroupPage({
   description: string;
   group: ReportCard["group"];
 }) {
-  const { persistenceNote } = useFactoryStore();
   const cards = REPORT_CARDS.filter((card) => card.group === group);
 
   return (
     <ListingPage
       title={title}
-      description={`${description} ${persistenceNote}`}
+      description={`${description} Figures come from posted MySQL records.`}
       breadcrumbs={[{ label: "Reports", href: "/reports" }, { label: title }]}
       actions={<OutlineButton href="/reports">All reports</OutlineButton>}
       summaries={<SummaryCard label="Reports in group" value={String(cards.length)} />}
@@ -73,7 +71,7 @@ export function FinancialReportsPage() {
   return (
     <GroupPage
       title="Financial Reports"
-      description="Khata, payroll, expenses, and operational money totals. Not labeled as profit."
+      description="Profit & loss, sales, khata, payroll, and expenses from posted MySQL records."
       group="financial"
     />
   );

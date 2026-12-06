@@ -145,7 +145,8 @@ final class DanaProductionPostingService
             $lot->save();
         }
 
+        $lotIds = $moves->pluck('lot_id');
         StockMovement::query()->where('reference_type', 'dana_production')->where('reference_id', $ref)->delete();
-        StockLot::query()->where('available_kg', '<=', MisMath::KG_EPS)->whereIn('stock_kind', ['raw_plastic', 'dana'])->delete();
+        StockLot::deleteEmptyOrphansTouchedBy($lotIds);
     }
 }

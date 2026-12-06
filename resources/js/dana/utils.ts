@@ -156,13 +156,6 @@ export function validateDanaProduction(input: {
     if (!(line.qtyKg > 0)) errors.push(`Waste ${n}: quantity must be greater than 0 KG.`);
   });
 
-  const totals = productionTotals(input.inputs, input.outputs, input.wastes);
-  if (totals.totalGoodOutputKg + totals.totalWasteKg - totals.totalInputKg > KG_EPS) {
-    errors.push(
-      `Good Dana (${totals.totalGoodOutputKg} KG) + scrap (${totals.totalWasteKg} KG) exceeds input (${totals.totalInputKg} KG).`,
-    );
-  }
-
   return errors;
 }
 

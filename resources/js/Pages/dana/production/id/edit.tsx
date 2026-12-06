@@ -3,8 +3,8 @@ import type {
   DanaBatchDetail,
   DanaCategoryOption,
   DanaHallOption,
-  DanaMachineOption,
   DanaMaterialColorOption,
+  DanaOperatorOption,
   DanaRawLotOption,
 } from "@/components/dana/danaProductionTypes";
 
@@ -12,14 +12,14 @@ export default function Page({
   batch,
   rawLots,
   halls,
-  machines,
+  operators,
   categories,
   colors,
 }: {
   batch: DanaBatchDetail;
   rawLots: DanaRawLotOption[];
   halls: DanaHallOption[];
-  machines: DanaMachineOption[];
+  operators: DanaOperatorOption[];
   categories: DanaCategoryOption[];
   colors: DanaMaterialColorOption[];
 }) {
@@ -28,7 +28,7 @@ export default function Page({
       batch={batch}
       rawLots={rawLots}
       halls={halls}
-      machines={machines}
+      operators={operators}
       categories={categories}
       colors={colors}
     />

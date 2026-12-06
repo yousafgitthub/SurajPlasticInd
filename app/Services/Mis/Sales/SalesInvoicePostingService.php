@@ -9,12 +9,18 @@ use App\Models\Mis\SalesCustomerOrder;
 use App\Models\Mis\SalesInvoice;
 use App\Models\Mis\StockLot;
 use App\Models\Mis\StockMovement;
+use App\Services\Mis\DailyClosing\DailyClosingLock;
 use App\Support\Mis\MisMath;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class SalesInvoicePostingService
 {
+    public function __construct(
+        private readonly OrderInvoiceProgress $progress,
+        private readonly DailyClosingLock $closingLock,
+    ) {}
+
     public function post(SalesInvoice $invoice): SalesInvoice
     {
         return DB::transaction(function () use ($invoice) {
@@ -25,6 +31,25 @@ final class SalesInvoicePostingService
 
             if ($locked->status !== DocumentStatus::Draft) {
                 throw new RuntimeException('Only draft invoices can be posted.');
+            }
+            if ((float) $locked->received_amount > 0) {
+                $this->closingLock->assertOpen($locked->invoice_date->toDateString(), 'cash');
+            }
+
+            if ($locked->order_id) {
+                $order = SalesCustomerOrder::query()->lockForUpdate()->with('lines')->find($locked->order_id);
+                if (! $order || $order->status !== DocumentStatus::Posted) {
+                    throw new RuntimeException('Linked order is not available.');
+                }
+                $this->progress->assertWithinRemaining(
+                    $order,
+                    $locked->lines->map(fn ($line) => [
+                        'order_line_id' => $line->order_line_id,
+                        'product_id' => $line->product_id,
+                        'qty_kg' => $line->qty_kg,
+                    ])->all(),
+                    $locked->id,
+                );
             }
 
             $ref = (string) $locked->id;
@@ -90,9 +115,7 @@ final class SalesInvoicePostingService
             if ($locked->order_id) {
                 $order = SalesCustomerOrder::query()->lockForUpdate()->find($locked->order_id);
                 if ($order && $order->status !== DocumentStatus::Cancelled) {
-                    $order->fulfilment_status = 'fulfilled';
-                    $order->payment_status = $locked->payment_status;
-                    $order->save();
+                    $this->progress->sync($order);
                 }
             }
 
@@ -119,6 +142,9 @@ final class SalesInvoicePostingService
             }
 
             if ($locked->status === DocumentStatus::Posted) {
+                if ((float) $locked->received_amount > 0) {
+                    $this->closingLock->assertOpen($locked->invoice_date->toDateString(), 'cash');
+                }
                 $this->undoStock($ref);
                 KhataEntry::query()
                     ->where('reference_type', 'sales_invoice')
@@ -129,6 +155,13 @@ final class SalesInvoicePostingService
             $locked->status = DocumentStatus::Cancelled;
             $locked->posted_at = null;
             $locked->save();
+
+            if ($locked->order_id) {
+                $order = SalesCustomerOrder::query()->lockForUpdate()->find($locked->order_id);
+                if ($order && $order->status !== DocumentStatus::Cancelled) {
+                    $this->progress->sync($order);
+                }
+            }
 
             return $locked;
         });

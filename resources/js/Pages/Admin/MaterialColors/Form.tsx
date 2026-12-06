@@ -107,7 +107,7 @@ export default function MaterialColorForm({ color }: { color?: Color }) {
           </p>
         ) : null}
         <div className="flex gap-2">
-          <PrimaryButton type="submit" disabled={form.processing}>
+          <PrimaryButton type="submit" processing={form.processing}>
             Save
           </PrimaryButton>
           <SecondaryButton href="/admin/material-colors">Cancel</SecondaryButton>

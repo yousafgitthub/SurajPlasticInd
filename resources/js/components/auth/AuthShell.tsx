@@ -1,6 +1,7 @@
 import { Link } from "@inertiajs/react";
 import { BarChart3, Box, Users } from "lucide-react";
 import type { ReactNode } from "react";
+import { brandLogoSrc, BRAND_LOGO_HEIGHT, BRAND_LOGO_WIDTH, BRAND_NAME } from "@/lib/brand";
 
 type AuthShellProps = {
   title: string;
@@ -84,24 +85,7 @@ export function AuthShell({ title, subtitle, children, headerIcon = "lock" }: Au
 function BrandLogo() {
   return (
     <div className="auth-logo">
-      <svg viewBox="0 0 52 52" className="auth-logo-svg" fill="none" aria-hidden>
-        <rect width="52" height="52" rx="14" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.2)" />
-        <path
-          d="M18 20c0-4.4 3.6-8 8-8h0c4.4 0 8 3.6 8 8v2H18v-2Z"
-          stroke="#fff"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <path d="M16 22h20v16c0 3.3-2.7 6-6 6H22c-3.3 0-6-2.7-6-6V22Z" fill="#fff" fillOpacity="0.95" />
-        <path
-          d="M20 40c2-4 4-5 6-5s4 1 6 5"
-          stroke="#79D83B"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          fill="none"
-        />
-        <ellipse cx="26" cy="36" rx="5" ry="3" fill="#79D83B" fillOpacity="0.85" />
-      </svg>
+      <img src={brandLogoSrc()} alt={BRAND_NAME} className="auth-logo-img" width={BRAND_LOGO_WIDTH} height={BRAND_LOGO_HEIGHT} />
     </div>
   );
 }

@@ -141,19 +141,8 @@ final class BagProductionPostingService
             $lot->save();
         }
 
+        $lotIds = $moves->pluck('lot_id');
         StockMovement::query()->where('reference_type', 'bag_production')->where('reference_id', $ref)->delete();
-
-        StockLot::query()
-            ->where('stock_kind', 'dana')
-            ->where('available_kg', '<=', MisMath::KG_EPS)
-            ->whereDoesntHave('movements')
-            ->delete();
-
-        StockLot::query()
-            ->where('stock_kind', 'finished')
-            ->where('available_kg', '<=', MisMath::KG_EPS)
-            ->where('produced_kg', '<=', MisMath::KG_EPS)
-            ->where('sold_kg', '<=', MisMath::KG_EPS)
-            ->delete();
+        StockLot::deleteEmptyOrphansTouchedBy($lotIds);
     }
 }

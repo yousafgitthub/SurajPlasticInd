@@ -5,6 +5,7 @@ import type {
   PayrollLine,
   ThekaEntry,
 } from "./types";
+import { parseNumericInput } from "@/lib/numericInput";
 import { KG_EPS, roundKg, roundMoney } from "@/rawPlastic/utils";
 
 export function thekaEarning(productionKg: number, ratePerKg: number) {
@@ -12,7 +13,7 @@ export function thekaEarning(productionKg: number, ratePerKg: number) {
 }
 
 export function payrollTotals(lines: PayrollLine[], advanceAmount: number, deductionAmount: number, paidAmount: number) {
-  const grossEarning = roundMoney(lines.reduce((sum, line) => sum + line.amount, 0));
+  const grossEarning = roundMoney(lines.reduce((sum, line) => sum + parseNumericInput(line.amount), 0));
   const advance = roundMoney(Math.max(advanceAmount, 0));
   const deduction = roundMoney(Math.max(deductionAmount, 0));
   const netPayable = roundMoney(Math.max(grossEarning - advance - deduction, 0));

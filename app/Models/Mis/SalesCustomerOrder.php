@@ -13,7 +13,7 @@ class SalesCustomerOrder extends Model
     protected $table = 'mis_sales_customer_orders';
 
     protected $fillable = [
-        'legacy_id', 'number', 'order_date', 'person_id', 'notes',
+        'legacy_id', 'number', 'order_date', 'expected_delivery_date', 'person_id', 'notes',
         'subtotal', 'discount', 'total_amount', 'total_kg',
         'fulfilment_status', 'payment_status', 'status', 'created_by', 'posted_at',
     ];
@@ -22,6 +22,7 @@ class SalesCustomerOrder extends Model
     {
         return [
             'order_date' => 'date',
+            'expected_delivery_date' => 'date',
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
             'total_amount' => 'decimal:2',

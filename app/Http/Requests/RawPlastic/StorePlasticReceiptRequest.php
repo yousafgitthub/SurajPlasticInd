@@ -33,9 +33,15 @@ class StorePlasticReceiptRequest extends FormRequest
             $personId = null;
         }
 
+        $paid = $this->input('paid_amount');
+        if ($paid === '' || $paid === null) {
+            $paid = 0;
+        }
+
         $this->merge([
             'lines' => $lines,
             'person_id' => $personId,
+            'paid_amount' => $paid,
         ]);
     }
 
@@ -45,7 +51,6 @@ class StorePlasticReceiptRequest extends FormRequest
             'receipt_date' => ['required', 'date'],
             'person_id' => ['required', 'integer', 'exists:mis_people,id'],
             'vehicle_ref' => ['nullable', 'string', 'max:64'],
-            'notes' => ['nullable', 'string'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.category_id' => ['required', 'integer', Rule::exists('mis_material_categories', 'id')->where('is_active', true)],

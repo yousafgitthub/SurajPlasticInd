@@ -4,7 +4,9 @@ namespace App\Services\Mis\Sales;
 
 use App\Enums\DocumentStatus;
 use App\Models\Mis\DanaPurchase;
+use App\Models\Mis\KhataEntry;
 use App\Models\Mis\PaymentDocument;
+use App\Models\Mis\Person;
 use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\SalesInvoice;
 use App\Services\Mis\DocumentNumberService;
@@ -132,7 +134,6 @@ final class PaymentService
                 'amount' => MisMath::roundMoney($amount),
                 'method' => $payload['method'] ?? 'cash',
                 'reference' => trim((string) ($payload['reference'] ?? '')),
-                'notes' => trim((string) ($payload['notes'] ?? '')),
                 'unallocated_amount' => MisMath::roundMoney($unallocated),
                 'status' => DocumentStatus::Draft,
                 'posted_at' => null,
@@ -146,6 +147,78 @@ final class PaymentService
 
             return $doc->fresh(['allocations', 'person']);
         });
+    }
+
+    public function recordForPerson(int $personId, string $date, float $amount, int $userId): PaymentDocument
+    {
+        $direction = $this->suggestDirection($personId);
+        $allocations = $this->allocateFifo($personId, $direction, $amount);
+
+        $saved = $this->saveDraft(null, [
+            'payment_date' => $date,
+            'person_id' => $personId,
+            'direction' => $direction,
+            'amount' => $amount,
+            'method' => 'cash',
+            'allocations' => $allocations,
+        ], $userId);
+
+        return $this->post($saved->id);
+    }
+
+    public function suggestDirection(int $personId): string
+    {
+        $receivable = (float) KhataEntry::query()
+            ->where('person_id', $personId)
+            ->selectRaw("COALESCE(SUM(CASE
+                WHEN entry_type = 'receivable' THEN amount
+                WHEN entry_type = 'receipt' THEN -amount
+                ELSE 0 END), 0) as net")
+            ->value('net');
+        $payable = (float) KhataEntry::query()
+            ->where('person_id', $personId)
+            ->selectRaw("COALESCE(SUM(CASE
+                WHEN entry_type = 'payable' THEN amount
+                WHEN entry_type = 'payment' THEN -amount
+                ELSE 0 END), 0) as net")
+            ->value('net');
+
+        if ($receivable > 0.001 && $receivable + 0.001 >= $payable) {
+            return 'in';
+        }
+        if ($payable > 0.001) {
+            return 'out';
+        }
+
+        $person = Person::query()->with('roles')->find($personId);
+
+        return $person?->hasRole('customer') ? 'in' : 'out';
+    }
+
+    /**
+     * @return list<array{target_type: string, target_id: string, amount: string}>
+     */
+    public function allocateFifo(int $personId, string $direction, float $amount): array
+    {
+        $left = (float) MisMath::roundMoney($amount);
+        $lines = [];
+        foreach ($this->openTargets($personId, $direction) as $target) {
+            if ($left <= 0.001) {
+                break;
+            }
+            $take = min($left, (float) $target['outstanding']);
+            if ($take <= 0.001) {
+                continue;
+            }
+            $lines[] = [
+                'target_type' => $target['targetType'],
+                'target_id' => (string) $target['id'],
+                'amount' => MisMath::roundMoney($take),
+            ];
+            $left = (float) MisMath::roundMoney($left - $take);
+        }
+
+        return $lines;
     }
 
     public function post(int $id): PaymentDocument

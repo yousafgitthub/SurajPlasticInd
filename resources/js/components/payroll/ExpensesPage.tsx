@@ -27,10 +27,12 @@ import type { ExpenseRecord, OperatorPayMethod } from "@/payroll/types";
 import { expenseHallLabel } from "@/payroll/utils";
 import { formatRs } from "@/lib/format";
 import { todayIsoDate } from "@/rawPlastic/utils";
+import { useSubmitLock } from "@/lib/useSubmitLock";
 import { useFactoryStore } from "@/store/FactoryStore";
 
 export function ExpensesPage() {
   const toast = useToast();
+  const { busy, run } = useSubmitLock();
   const { state, saveExpense, cancelExpense, ready, persistenceNote } = useFactoryStore();
   const [date, setDate] = useState(todayIsoDate());
   const [categoryId, setCategoryId] = useState(state.expenseCategories[0]?.id ?? "");
@@ -121,7 +123,7 @@ export function ExpensesPage() {
     if (!result.ok) {
       setErrors(result.errors);
       toast.push({ tone: "danger", title: "Could not save expense", description: result.errors[0] });
-      return;
+      return false;
     }
     setErrors([]);
     toast.push({
@@ -196,7 +198,7 @@ export function ExpensesPage() {
             ))}
           </Select>
         </Field>
-        <FormField id="ex-amt" label="Amount PKR" type="number" min="0" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <FormField id="ex-amt" label="Amount PKR" type="text" inputMode="decimal" min="0" step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} />
         <Field label="Payment method" htmlFor="ex-method">
           <Select id="ex-method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as OperatorPayMethod)}>
             <option value="cash">Cash</option>
@@ -225,8 +227,8 @@ export function ExpensesPage() {
           </Field>
         </div>
         <div className="sm:col-span-2 flex justify-end gap-2">
-          <SecondaryButton type="button" onClick={() => persist("draft")}>Save draft</SecondaryButton>
-          <PrimaryButton type="button" onClick={() => setConfirmPost(true)}>Post expense</PrimaryButton>
+          <SecondaryButton type="button" processing={busy} onClick={() => run(() => persist("draft"))}>Save draft</SecondaryButton>
+          <PrimaryButton type="button" processing={busy} onClick={() => setConfirmPost(true)}>Post expense</PrimaryButton>
         </div>
       </FormSection>
 
@@ -247,11 +249,9 @@ export function ExpensesPage() {
         description="Writes one finance-log entry. Hall stays single-allocation (no silent multi-hall split)."
         confirmLabel="Post expense"
         tone="primary"
+        busy={busy}
         onCancel={() => setConfirmPost(false)}
-        onConfirm={() => {
-          setConfirmPost(false);
-          persist("posted");
-        }}
+        onConfirm={() => run(() => persist("posted"))}
       />
     </ListingPage>
   );

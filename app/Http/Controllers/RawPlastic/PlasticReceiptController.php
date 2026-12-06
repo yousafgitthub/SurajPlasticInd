@@ -126,11 +126,8 @@ class PlasticReceiptController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
         ]);
-        $person = Person::query()->create([
-            'name' => $data['name'],
-            'phone' => $data['phone'] ?? '',
-        ]);
-        $person->roles()->create(['role' => 'raw_supplier']);
+        $person = app(\App\Services\Mis\People\PersonService::class)
+            ->findOrCreateWithRole($data['name'], $data['phone'] ?? '', 'raw_supplier');
 
         return back()->with('status', 'Person added.')->with('createdPersonId', $person->id);
     }

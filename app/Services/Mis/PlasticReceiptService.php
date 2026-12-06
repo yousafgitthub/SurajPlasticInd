@@ -7,6 +7,7 @@ use App\Models\Mis\MaterialCategory;
 use App\Models\Mis\MaterialColor;
 use App\Support\Mis\MasterDataCatalog;
 use App\Support\Mis\MaterialLineRules;
+use App\Support\Mis\MisMath;
 use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\PlasticReceiptLine;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -105,7 +106,7 @@ final class PlasticReceiptService
             }
 
             $totals = ReceiptValidation::sumLines($lines);
-            $paid = (float) ($payload['paid_amount'] ?? 0);
+            $paid = (float) MisMath::roundMoney((float) ($payload['paid_amount'] ?? 0));
 
             $receipt = $existing ?? new PlasticReceipt;
             if (! $receipt->exists) {
@@ -118,11 +119,10 @@ final class PlasticReceiptService
                 'receipt_date' => $payload['receipt_date'],
                 'person_id' => $payload['person_id'],
                 'vehicle_ref' => trim((string) ($payload['vehicle_ref'] ?? '')),
-                'notes' => trim((string) ($payload['notes'] ?? '')),
                 'total_kg' => $totals['total_kg'],
                 'total_amount' => $totals['total_amount'],
                 'paid_amount' => $paid,
-                'outstanding_amount' => (float) \App\Support\Mis\MisMath::outstanding($totals['total_amount'], $paid),
+                'outstanding_amount' => (float) MisMath::outstanding($totals['total_amount'], $paid),
                 'status' => DocumentStatus::Draft,
             ]);
             $receipt->save();

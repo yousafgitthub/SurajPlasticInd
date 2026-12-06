@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Mis\AppSettingsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -42,12 +44,23 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user?->toInertiaArray(),
             ],
+            'company' => fn () => Schema::hasTable('mis_app_settings')
+                ? app(AppSettingsService::class)->company()
+                : [
+                    'name' => AppSettingsService::DEFAULT_COMPANY_NAME,
+                    'address' => '',
+                    'phone' => '',
+                    'receiptLanguage' => AppSettingsService::DEFAULT_RECEIPT_LANGUAGE,
+                ],
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'createdPersonId' => fn () => $request->session()->get('createdPersonId'),
                 'createdCategoryId' => fn () => $request->session()->get('createdCategoryId'),
                 'createdColorId' => fn () => $request->session()->get('createdColorId'),
                 'createdDanaCategoryId' => fn () => $request->session()->get('createdDanaCategoryId'),
+                'createdHallId' => fn () => $request->session()->get('createdHallId'),
+                'createdOperatorId' => fn () => $request->session()->get('createdOperatorId'),
+                'factoryStoreImported' => fn () => $request->session()->get('factoryStoreImported'),
             ],
         ];
     }
