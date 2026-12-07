@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Mis;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mis\QuickStoreDanaCategoryRequest;
+use App\Http\Requests\Mis\QuickStoreExpenseCategoryRequest;
 use App\Http\Requests\Mis\QuickStoreHallRequest;
 use App\Http\Requests\Mis\QuickStoreMaterialCategoryRequest;
 use App\Http\Requests\Mis\QuickStoreMaterialColorRequest;
 use App\Http\Requests\Mis\QuickStoreOperatorRequest;
 use App\Models\Mis\DanaCategory;
+use App\Models\Mis\ExpenseCategory;
 use App\Models\Mis\Hall;
 use App\Models\Mis\MaterialCategory;
 use App\Models\Mis\MaterialColor;
@@ -61,6 +63,18 @@ class QuickMasterDataController extends Controller
         return back()
             ->with('status', $isScrap ? 'Scrap type added.' : 'Data type added.')
             ->with('createdDanaCategoryId', $category->id);
+    }
+
+    public function storeExpenseCategory(QuickStoreExpenseCategoryRequest $request): RedirectResponse
+    {
+        $category = ExpenseCategory::query()->create([
+            'name' => $request->string('name')->toString(),
+            'is_active' => true,
+        ]);
+
+        return back()
+            ->with('status', 'Expense category added.')
+            ->with('createdExpenseCategoryId', $category->id);
     }
 
     public function storeHall(QuickStoreHallRequest $request): RedirectResponse

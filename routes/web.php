@@ -21,6 +21,8 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
         ->name('mis.quick-master.color.store');
     Route::post('/mis/quick-master/dana-categories', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeDanaCategory'])
         ->name('mis.quick-master.dana-category.store');
+    Route::post('/mis/quick-master/expense-categories', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeExpenseCategory'])
+        ->name('mis.quick-master.expense-category.store');
     Route::post('/mis/quick-master/halls', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeHall'])
         ->name('mis.quick-master.hall.store');
     Route::post('/mis/quick-master/operators', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeOperator'])

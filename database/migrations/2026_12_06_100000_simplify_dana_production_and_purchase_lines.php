@@ -19,15 +19,45 @@ return new class extends Migration
             return;
         }
 
-        Schema::table('mis_dana_production_batches', function (Blueprint $table) {
-            $table->dropForeign(['machine_id']);
-        });
+        $machineFk = DB::selectOne(
+            "SELECT CONSTRAINT_NAME AS name
+             FROM information_schema.KEY_COLUMN_USAGE
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = 'mis_dana_production_batches'
+               AND COLUMN_NAME = 'machine_id'
+               AND REFERENCED_TABLE_NAME IS NOT NULL
+             LIMIT 1"
+        );
 
-        DB::statement('ALTER TABLE mis_dana_production_batches MODIFY machine_id BIGINT UNSIGNED NULL');
+        if ($machineFk !== null) {
+            Schema::table('mis_dana_production_batches', function (Blueprint $table) {
+                $table->dropForeign(['machine_id']);
+            });
+        }
 
-        Schema::table('mis_dana_production_batches', function (Blueprint $table) {
-            $table->foreign('machine_id')->references('id')->on('mis_machines')->nullOnDelete();
-        });
+        $machineColumn = DB::selectOne(
+            "SHOW COLUMNS FROM mis_dana_production_batches WHERE Field = 'machine_id'"
+        );
+
+        if ($machineColumn !== null && strtoupper((string) $machineColumn->Null) === 'NO') {
+            DB::statement('ALTER TABLE mis_dana_production_batches MODIFY machine_id BIGINT UNSIGNED NULL');
+        }
+
+        $machineFkAfter = DB::selectOne(
+            "SELECT CONSTRAINT_NAME AS name
+             FROM information_schema.KEY_COLUMN_USAGE
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = 'mis_dana_production_batches'
+               AND COLUMN_NAME = 'machine_id'
+               AND REFERENCED_TABLE_NAME IS NOT NULL
+             LIMIT 1"
+        );
+
+        if ($machineFkAfter === null) {
+            Schema::table('mis_dana_production_batches', function (Blueprint $table) {
+                $table->foreign('machine_id')->references('id')->on('mis_machines')->nullOnDelete();
+            });
+        }
     }
 
     public function down(): void

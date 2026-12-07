@@ -58,6 +58,7 @@ class HandleInertiaRequests extends Middleware
                 'createdCategoryId' => fn () => $request->session()->get('createdCategoryId'),
                 'createdColorId' => fn () => $request->session()->get('createdColorId'),
                 'createdDanaCategoryId' => fn () => $request->session()->get('createdDanaCategoryId'),
+                'createdExpenseCategoryId' => fn () => $request->session()->get('createdExpenseCategoryId'),
                 'createdHallId' => fn () => $request->session()->get('createdHallId'),
                 'createdOperatorId' => fn () => $request->session()->get('createdOperatorId'),
                 'factoryStoreImported' => fn () => $request->session()->get('factoryStoreImported'),

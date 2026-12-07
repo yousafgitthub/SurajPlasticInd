@@ -31,15 +31,17 @@ class PersonKhataController extends Controller
             ->selectRaw(KhataTransactionService::RemainingSql.' as remaining')
             ->selectRaw(KhataTransactionService::TotalSql.' as total')
             ->selectRaw(KhataTransactionService::PaidSql.' as paid')
-            ->groupBy('person_id');
+            ->groupBy('person_id')
+            ->havingRaw(KhataTransactionService::RemainingSql.' > 0');
 
         $peopleQuery = Person::query()
-            ->leftJoinSub($balances, 'khata_balances', 'khata_balances.person_id', '=', 'mis_people.id')
+            ->joinSub($balances, 'khata_balances', 'khata_balances.person_id', '=', 'mis_people.id')
             ->select('mis_people.id', 'mis_people.name')
-            ->selectRaw('COALESCE(khata_balances.remaining, 0) as remaining')
-            ->selectRaw('COALESCE(khata_balances.total, 0) as total')
-            ->selectRaw('COALESCE(khata_balances.paid, 0) as paid')
-            ->orderBy('mis_people.name');
+            ->selectRaw('khata_balances.remaining as remaining')
+            ->selectRaw('khata_balances.total as total')
+            ->selectRaw('khata_balances.paid as paid')
+            ->orderBy('mis_people.name')
+            ->orderBy('mis_people.id');
         if ($q !== '') {
             $peopleQuery->where('mis_people.name', 'like', '%'.$q.'%');
         }
@@ -51,8 +53,8 @@ class PersonKhataController extends Controller
                 return [
                     'id' => $person->id,
                     'name' => $person->name,
-                    'remaining' => (float) $person->getAttribute('remaining'),
-                    'total' => (float) $person->getAttribute('total'),
+                    'remaining' => round((float) $person->getAttribute('remaining'), 2),
+                    'total' => round((float) $person->getAttribute('total'), 2),
                 ];
             });
 

@@ -61,12 +61,12 @@ Write-Host '==> Upload build zip'
 if ($LASTEXITCODE -ne 0) { throw 'scp upload failed' }
 
 Write-Host '==> Git pull on server'
-Invoke-Ssh "bash -lc 'cd $RemoteRepo && git fetch origin && git checkout master && git pull origin master && git rev-parse --short HEAD'"
+Invoke-Ssh "bash -lc 'cd $RemoteRepo && git checkout -- public/build.zip 2>/dev/null || true && git fetch origin && git checkout master && git pull origin master && git rev-parse --short HEAD'"
 
 Write-Host '==> Extract Vite assets'
 # unzip may exit 1 on Windows-style path warnings; verify manifest afterward.
 Invoke-Ssh @"
-bash -lc 'cd $RemoteRepo && rm -rf public/build && mkdir -p public/build && unzip -o $RemoteZip -d public/build >/dev/null; test -f public/build/manifest.json'
+bash -lc 'cd $RemoteRepo && rm -rf public/build && mkdir -p public/build && unzip -o $RemoteZip -d public/build >/dev/null || true; test -f public/build/manifest.json'
 "@
 
 Write-Host '==> Composer + Artisan (test DB only)'
@@ -75,7 +75,7 @@ Invoke-Ssh "bash -lc 'cd $RemoteRepo && composer install --no-dev --optimize-aut
 Write-Host '==> Test docroot symlinks (build, images, storage)'
 $docroot = '/home/shopoqze/test.shopledgerapp.com'
 $public = '/home/shopoqze/repos/surajplasticind-test/public'
-Invoke-Ssh "bash -lc 'ln -sfn $public/build $docroot/build && ln -sfn $public/images $docroot/images && ln -sfn $public/storage $docroot/storage && ls -la $docroot'"
+Invoke-Ssh "bash -lc 'rm -rf $docroot/build && ln -sfn $public/build $docroot/build && ln -sfn $public/images $docroot/images && ln -sfn $public/storage $docroot/storage && ls -la $docroot'"
 
 Write-Host '==> Smoke check'
 $manifest = & curl.exe -sI 'https://test.shopledgerapp.com/build/manifest.json' 2>$null

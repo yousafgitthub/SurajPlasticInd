@@ -154,7 +154,7 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
         columns={columns}
         rows={people.data}
         rowKey={(row) => String(row.id)}
-        emptyTitle="No people yet"
+        emptyTitle="No outstanding balances"
         rowClassName={(row) => (filters.person === String(row.id) ? "is-selected" : undefined)}
         onRowClick={(row) =>
           router.get("/people/khata", { q: filters.q ?? "", person: String(row.id) }, { preserveState: true })

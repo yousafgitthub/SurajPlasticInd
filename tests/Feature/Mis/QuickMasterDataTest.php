@@ -3,6 +3,9 @@
 namespace Tests\Feature\Mis;
 
 use App\Models\Mis\DanaCategory;
+use App\Models\Mis\Expense;
+use App\Models\Mis\ExpenseCategory;
+use App\Models\Mis\Hall;
 use App\Models\Mis\MaterialCategory;
 use App\Models\Mis\MaterialColor;
 use App\Models\Mis\Person;
@@ -180,11 +183,114 @@ class QuickMasterDataTest extends TestCase
                 ->where('operators', fn ($operators) => collect($operators)->contains(fn ($operator) => ($operator['name'] ?? null) === 'Rashid Operator')));
     }
 
+    public function test_authenticated_user_can_quick_add_expense_category(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('people.expenses.index'))
+            ->post(route('mis.quick-master.expense-category.store'), [
+                'name' => 'Office supplies',
+            ])
+            ->assertRedirect(route('people.expenses.index'))
+            ->assertSessionHas('createdExpenseCategoryId');
+
+        $this->assertDatabaseHas('mis_expense_categories', [
+            'name' => 'Office supplies',
+            'is_active' => 1,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('people.expenses.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('people/expenses')
+                ->where('categories', fn ($categories) => collect($categories)->contains(
+                    fn ($category) => ($category['name'] ?? null) === 'Office supplies',
+                )));
+    }
+
+    public function test_quick_add_expense_category_rejects_duplicate_name_case_insensitive(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('people.expenses.index'))
+            ->post(route('mis.quick-master.expense-category.store'), [
+                'name' => 'electricity',
+            ])
+            ->assertSessionHasErrors('name');
+    }
+
+    public function test_expense_can_be_saved_with_quick_added_category_and_hall(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('people.expenses.index'))
+            ->post(route('mis.quick-master.expense-category.store'), [
+                'name' => 'Transport',
+            ])
+            ->assertSessionHas('createdExpenseCategoryId');
+
+        $this->actingAs($user)
+            ->from(route('people.expenses.index'))
+            ->post(route('mis.quick-master.hall.store'), [
+                'name' => 'Packing Hall',
+            ])
+            ->assertSessionHas('createdHallId');
+
+        $category = ExpenseCategory::query()->where('name', 'Transport')->firstOrFail();
+        $hall = Hall::query()->where('name', 'Packing Hall')->firstOrFail();
+
+        $this->actingAs($user)
+            ->from(route('people.expenses.index'))
+            ->post(route('people.expenses.store'), [
+                'expense_date' => '2026-12-07',
+                'category_id' => $category->id,
+                'hall_ref' => (string) $hall->id,
+                'amount' => 250,
+                'payment_method' => 'cash',
+                'payment_status' => 'paid',
+                'description' => 'Van hire',
+            ])
+            ->assertRedirect(route('people.expenses.index'));
+
+        $expense = Expense::query()->firstOrFail();
+        $this->assertSame($category->id, $expense->category_id);
+        $this->assertSame((string) $hall->id, $expense->hall_ref);
+        $this->assertEqualsWithDelta(250.0, (float) $expense->amount, 0.01);
+        $this->assertSame('Van hire', $expense->description);
+    }
+
+    public function test_quick_add_hall_from_expenses_page_appears_in_hall_options(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('people.expenses.index'))
+            ->post(route('mis.quick-master.hall.store'), [
+                'name' => 'Finishing Hall',
+            ])
+            ->assertRedirect(route('people.expenses.index'))
+            ->assertSessionHas('createdHallId');
+
+        $this->actingAs($user)
+            ->get(route('people.expenses.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('people/expenses')
+                ->where('halls', fn ($halls) => collect($halls)->contains(
+                    fn ($hall) => ($hall['name'] ?? null) === 'Finishing Hall',
+                )));
+    }
+
     public function test_guest_cannot_quick_add_master_data(): void
     {
         $this->post(route('mis.quick-master.category.store'), ['name' => 'X'])->assertRedirect();
         $this->post(route('mis.quick-master.color.store'), ['name' => 'Y'])->assertRedirect();
         $this->post(route('mis.quick-master.dana-category.store'), ['name' => 'Z', 'purpose' => 'good', 'default_color' => 'X'])->assertRedirect();
+        $this->post(route('mis.quick-master.expense-category.store'), ['name' => 'Fuel'])->assertRedirect();
         $this->post(route('mis.quick-master.hall.store'), ['name' => 'Hall Z'])->assertRedirect();
         $this->post(route('mis.quick-master.operator.store'), ['name' => 'Guest Op'])->assertRedirect();
     }

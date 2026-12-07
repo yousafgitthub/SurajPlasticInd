@@ -49,6 +49,28 @@ class DailyClosingTest extends TestCase
         $this->bank = CashAccount::query()->where('code', 'bank')->firstOrFail();
     }
 
+    public function test_cash_section_totals_match_table_row_sums(): void
+    {
+        $this->postPayment('2026-12-06', 'in', 40000, 'cash');
+        $this->postPayment('2026-12-06', 'in', 5000, 'cash');
+        $this->postPayment('2026-12-06', 'out', 18000, 'cash');
+        $this->postPayment('2026-12-06', 'in', 9000, 'bank');
+
+        $report = $this->page('2026-12-06', $this->cash->id);
+        $receivedRows = collect($report['cashIn']);
+        $paidRows = collect($report['cashOut']);
+        $receivedSum = (float) $receivedRows->sum(fn ($row) => (float) $row['amount']);
+        $paidSum = (float) $paidRows->sum(fn ($row) => (float) $row['amount']);
+
+        $this->assertCount(2, $receivedRows);
+        $this->assertCount(1, $paidRows);
+        $this->assertEqualsWithDelta(45000.0, $receivedSum, 0.01);
+        $this->assertEqualsWithDelta(18000.0, $paidSum, 0.01);
+        $this->assertEqualsWithDelta($receivedSum, (float) $report['received'], 0.01);
+        $this->assertEqualsWithDelta($paidSum, (float) $report['paid'], 0.01);
+        $this->assertFalse($receivedRows->contains(fn ($row) => (float) $row['amount'] === 9000.0));
+    }
+
     public function test_empty_day_uses_configured_opening_and_zero_movements(): void
     {
         $this->cash->update(['opening_balance' => 25000]);

@@ -261,14 +261,20 @@ export function DailyClosingPage({ report }: { report: Report }) {
           </div>
         </section>
 
-        <section className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
-          <h2 className="mb-3 text-sm font-semibold text-brand-text">Cash received</h2>
-          <CashTable rows={report.cashIn} empty="No cash received on this date" />
-        </section>
-        <section className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
-          <h2 className="mb-3 text-sm font-semibold text-brand-text">Cash paid</h2>
-          <CashTable rows={report.cashOut} empty="No cash paid on this date" />
-        </section>
+        <CashSection
+          title="Cash received"
+          totalLabel="Total received"
+          rows={report.cashIn}
+          empty="No cash received on this date"
+          amountClass="text-brand-blue"
+        />
+        <CashSection
+          title="Cash paid"
+          totalLabel="Total paid"
+          rows={report.cashOut}
+          empty="No cash paid on this date"
+          amountClass="text-brand-danger"
+        />
 
         <section className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
           <h2 className="mb-3 text-sm font-semibold text-brand-text">Factory operations</h2>
@@ -353,6 +359,37 @@ export function DailyClosingPage({ report }: { report: Report }) {
         }}
       />
     </ListingPage>
+  );
+}
+
+function sumCashRows(rows: CashLine[]) {
+  return rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+}
+
+function CashSection({
+  title,
+  totalLabel,
+  rows,
+  empty,
+  amountClass,
+}: {
+  title: string;
+  totalLabel: string;
+  rows: CashLine[];
+  empty: string;
+  amountClass: string;
+}) {
+  return (
+    <section className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
+      <header className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-sm font-semibold text-brand-text">{title}</h2>
+        <div className="self-end text-right sm:self-auto">
+          <p className="text-xs font-medium text-brand-muted">{totalLabel}</p>
+          <p className={`text-lg font-semibold tabular-nums ${amountClass}`}>{formatRs(sumCashRows(rows))}</p>
+        </div>
+      </header>
+      <CashTable rows={rows} empty={empty} />
+    </section>
   );
 }
 

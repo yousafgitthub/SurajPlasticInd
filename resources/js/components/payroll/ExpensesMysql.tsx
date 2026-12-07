@@ -16,6 +16,7 @@ import {
   SecondaryButton,
   SearchInput,
   Select,
+  SelectWithAdd,
   StatusBadge,
   SummaryCard,
   Textarea,
@@ -27,6 +28,8 @@ import { parseNumericInput } from "@/lib/numericInput";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
+import { QuickAddExpenseCategoryModal } from "@/components/masters/QuickAddExpenseCategoryModal";
+import { QuickAddHallModal } from "@/components/masters/QuickAddHallModal";
 
 type ExpenseRow = {
   id: number;
@@ -60,6 +63,8 @@ export function ExpensesMysql({ expenses, summaries, filters, categories, halls 
   const formError = page.props.errors?.form;
   const [confirmPost, setConfirmPost] = useState(false);
   const [pendingCancel, setPendingCancel] = useState<ExpenseRow | null>(null);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [hallModalOpen, setHallModalOpen] = useState(false);
 
   const form = useForm({
     expense_date: todayIsoDate(),
@@ -182,22 +187,27 @@ export function ExpensesMysql({ expenses, summaries, filters, categories, halls 
           onChange={(event) => form.setData("expense_date", event.target.value)}
         />
         <Field label="Category" htmlFor="ex-cat" required>
-          <Select id="ex-cat" value={form.data.category_id} onChange={(event) => form.setData("category_id", event.target.value)}>
-            {categories.map((category) => (
-              <option key={String(category.id)} value={String(category.id)}>
-                {category.name}
-              </option>
-            ))}
-          </Select>
+          <SelectWithAdd addLabel="Add expense category" onAdd={() => setCategoryModalOpen(true)}>
+            <Select id="ex-cat" value={form.data.category_id} onChange={(event) => form.setData("category_id", event.target.value)}>
+              {categories.length === 0 ? <option value="">No categories</option> : null}
+              {categories.map((category) => (
+                <option key={String(category.id)} value={String(category.id)}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+          </SelectWithAdd>
         </Field>
         <Field label="Hall allocation" htmlFor="ex-hall" required>
-          <Select id="ex-hall" value={form.data.hall_ref} onChange={(event) => form.setData("hall_ref", event.target.value)}>
-            {halls.map((hall) => (
-              <option key={String(hall.id)} value={String(hall.id)}>
-                {hall.name}
-              </option>
-            ))}
-          </Select>
+          <SelectWithAdd addLabel="Add production hall" onAdd={() => setHallModalOpen(true)}>
+            <Select id="ex-hall" value={form.data.hall_ref} onChange={(event) => form.setData("hall_ref", event.target.value)}>
+              {halls.map((hall) => (
+                <option key={String(hall.id)} value={String(hall.id)}>
+                  {hall.name}
+                </option>
+              ))}
+            </Select>
+          </SelectWithAdd>
         </Field>
         <FormField
           id="ex-amt"
@@ -300,6 +310,27 @@ export function ExpensesMysql({ expenses, summaries, filters, categories, halls 
             onError: () => toast.push({ tone: "danger", title: "Could not cancel expense" }),
             onFinish: () => setPendingCancel(null),
           });
+        }}
+      />
+
+      <QuickAddExpenseCategoryModal
+        open={categoryModalOpen}
+        inertiaOnly={["categories", "flash"]}
+        onClose={() => setCategoryModalOpen(false)}
+        onCreated={(id) => {
+          setCategoryModalOpen(false);
+          form.setData("category_id", String(id));
+          toast.push({ tone: "success", title: "Expense category added" });
+        }}
+      />
+      <QuickAddHallModal
+        open={hallModalOpen}
+        inertiaOnly={["halls", "flash"]}
+        onClose={() => setHallModalOpen(false)}
+        onCreated={(id) => {
+          setHallModalOpen(false);
+          form.setData("hall_ref", String(id));
+          toast.push({ tone: "success", title: "Production hall added" });
         }}
       />
     </ListingPage>
