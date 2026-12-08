@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, router, useForm } from "@inertiajs/react";
-import { Plus } from "lucide-react";
+import { AlertCircle, Banknote, BarChart3, Plus, TrendingUp } from "lucide-react";
 import { ListingPage } from "@/components/patterns/ListingPage";
 import {
   Badge,
@@ -195,16 +195,22 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
             <SummaryCard
               className="khata-card-total"
               label="Total"
+              accent="slate"
+              icon={BarChart3}
               value={<span className="khata-amount-total">{formatPkr(ledger.total)}</span>}
             />
             <SummaryCard
               className="khata-card-paid"
               label="Total paid"
+              accent="teal"
+              icon={Banknote}
               value={<span className="khata-amount-paid">{formatPkr(ledger.paid)}</span>}
             />
             <SummaryCard
               className={ledger.receivableRemaining > MONEY_EPS ? "khata-card-remaining" : "khata-card-remaining is-settled"}
               label="Customer receivable"
+              accent="green"
+              icon={TrendingUp}
               value={
                 <span className={remainingClass(ledger.receivableRemaining > MONEY_EPS ? "unpaid" : "paid")}>
                   {formatPkr(Math.max(ledger.receivableRemaining, 0))}
@@ -214,6 +220,8 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
             <SummaryCard
               className={ledger.payableRemaining > MONEY_EPS ? "khata-card-remaining is-partial" : "khata-card-remaining is-settled"}
               label="Supplier payable"
+              accent="orange"
+              icon={AlertCircle}
               value={
                 <span className={remainingClass(ledger.payableRemaining > MONEY_EPS ? "unpaid" : "paid")}>
                   {formatPkr(Math.max(ledger.payableRemaining, 0))}

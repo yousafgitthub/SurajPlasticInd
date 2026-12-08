@@ -1,27 +1,46 @@
 import { cx } from "@/lib/cx";
+import {
+  inferSummaryIcon,
+  resolveSummaryAccent,
+  type SummaryAccent,
+  type SummaryTone,
+} from "@/components/ui/summaryCardTheme";
+import type { LucideIcon } from "lucide-react";
 
 type SummaryCardProps = {
   label: string;
   value: React.ReactNode;
   hint?: string;
-  tone?: "default" | "emerald" | "blue" | "warning" | "danger";
+  tone?: SummaryTone;
+  accent?: SummaryAccent;
+  icon?: LucideIcon;
   className?: string;
 };
 
-const toneClass: Record<NonNullable<SummaryCardProps["tone"]>, string> = {
-  default: "summary-card",
-  emerald: "summary-card summary-card-emerald",
-  blue: "summary-card summary-card-blue",
-  warning: "summary-card summary-card-warning",
-  danger: "summary-card summary-card-danger",
-};
+export function SummaryCard({
+  label,
+  value,
+  hint,
+  tone = "default",
+  accent,
+  icon,
+  className,
+}: SummaryCardProps) {
+  const resolvedAccent = resolveSummaryAccent(tone, accent);
+  const Icon = icon ?? inferSummaryIcon(label);
 
-export function SummaryCard({ label, value, hint, tone = "default", className }: SummaryCardProps) {
   return (
-    <article className={cx(toneClass[tone], className)}>
-      <p className="text-xs font-medium uppercase tracking-wide text-brand-muted">{label}</p>
-      <p className="mt-1 text-xl font-bold tracking-tight text-brand-text">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-brand-muted">{hint}</p> : null}
+    <article className={cx("summary-card", `summary-card--${resolvedAccent}`, className)}>
+      <div className="summary-card-top">
+        <div className="summary-card-main">
+          <p className="summary-card-label">{label}</p>
+          <div className="summary-card-value">{value}</div>
+        </div>
+        <span className="summary-card-icon" aria-hidden>
+          <Icon className="h-5 w-5" strokeWidth={1.75} />
+        </span>
+      </div>
+      {hint ? <p className="summary-card-hint">{hint}</p> : null}
     </article>
   );
 }

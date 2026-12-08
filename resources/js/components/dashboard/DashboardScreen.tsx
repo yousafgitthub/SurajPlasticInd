@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { formatDateTime, formatKgQty, formatPkr, greetingFor } from "@/lib/format";
 import { Button, EmptyState } from "@/components/ui";
+import { SummaryCard } from "@/components/ui/SummaryCard";
+import type { SummaryAccent } from "@/components/ui/summaryCardTheme";
 
 export type DashboardActivity = {
   id: string;
@@ -100,7 +102,30 @@ export type DashboardPayload = {
 
 type AuthUser = { name: string };
 
-type KpiAccent = "teal" | "blue" | "amber" | "violet" | "slate" | "rose" | "cyan";
+type KpiAccent =
+  | "teal"
+  | "blue"
+  | "amber"
+  | "violet"
+  | "slate"
+  | "rose"
+  | "cyan"
+  | "green"
+  | "indigo"
+  | "orange";
+
+const kpiAccentMap: Record<KpiAccent, SummaryAccent> = {
+  teal: "emerald",
+  blue: "blue",
+  amber: "amber",
+  violet: "violet",
+  slate: "slate",
+  rose: "rose",
+  cyan: "cyan",
+  green: "green",
+  indigo: "indigo",
+  orange: "orange",
+};
 
 const quickActions = [
   { label: "Waste purchase", href: "/raw-material/receiving/new", icon: Recycle, tone: "teal" },
@@ -185,7 +210,6 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
             href={stockLinks.rawPlastic}
             icon={Recycle}
             accent="teal"
-            wash="mint"
           />
           <DashboardKpi
             label="Purchased Dana"
@@ -193,15 +217,13 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
             href={stockLinks.dana}
             icon={ShoppingCart}
             accent="blue"
-            wash="sky"
           />
           <DashboardKpi
             label="Manufactured Dana"
             value={formatKgQty(dashboard.stock.manufacturedDanaKg)}
             href={stockLinks.dana}
             icon={Layers}
-            accent="amber"
-            wash="sand"
+            accent="indigo"
           />
           <DashboardKpi
             label="Total Dana"
@@ -210,7 +232,6 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
             href={stockLinks.dana}
             icon={Scale}
             accent="cyan"
-            wash="sky"
           />
           <DashboardKpi
             label="Finished bags"
@@ -218,7 +239,6 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
             href={stockLinks.finished}
             icon={ShoppingBag}
             accent="violet"
-            wash="lilac"
           />
         </div>
       </section>
@@ -239,28 +259,28 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
             value={formatKgQty(dashboard.today.wastePurchasedKg)}
             href="/raw-material/receiving"
             icon={Truck}
-            accent="slate"
+            accent="teal"
           />
           <DashboardKpi
             label="Dana produced"
             value={formatKgQty(dashboard.today.danaProducedKg)}
             href="/dana/production"
             icon={Factory}
-            accent="teal"
+            accent="indigo"
           />
           <DashboardKpi
             label="Bags produced"
             value={formatKgQty(dashboard.today.bagsProducedKg)}
             href="/bags/production"
             icon={Package}
-            accent="blue"
+            accent="cyan"
           />
           <DashboardKpi
             label="Sales"
             value={formatPkr(dashboard.today.salesAmount)}
             href={financeLinks.sales}
             icon={TrendingUp}
-            accent="amber"
+            accent="green"
           />
           <DashboardKpi
             label="Expenses"
@@ -297,7 +317,7 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
             hint={`${dashboard.finance.customerCount} customer(s) with balance`}
             href={financeLinks.khata}
             icon={Users}
-            accent="teal"
+            accent="green"
           />
           <DashboardKpi
             label="Supplier payables"
@@ -305,7 +325,7 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
             hint={`${dashboard.finance.supplierCount} supplier(s) with balance`}
             href={financeLinks.khata}
             icon={CircleDollarSign}
-            accent="amber"
+            accent="orange"
           />
           <DashboardKpi
             label="Posted expenses"
@@ -356,14 +376,14 @@ export function DashboardScreen({ dashboard }: { dashboard: DashboardPayload }) 
               value={formatKgQty(dashboard.production.danaKgThisMonth)}
               hint={`${dashboard.production.danaBatchesThisMonth} batch(es)`}
               icon={Factory}
-              accent="teal"
+              accent="indigo"
             />
             <DashboardKpi
               label="Bag output"
               value={formatKgQty(dashboard.production.bagKgThisMonth)}
               hint={`${dashboard.production.bagBatchesThisMonth} batch(es)`}
               icon={ShoppingBag}
-              accent="blue"
+              accent="cyan"
             />
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -484,9 +504,8 @@ function DashboardKpi({
   value,
   hint,
   href,
-  icon: Icon,
+  icon,
   accent,
-  wash,
 }: {
   label: string;
   value: React.ReactNode;
@@ -494,32 +513,27 @@ function DashboardKpi({
   href?: string;
   icon: LucideIcon;
   accent: KpiAccent;
-  wash?: "mint" | "sky" | "lilac" | "sand";
 }) {
-  const body = (
-    <>
-      <div className="dash-kpi-top">
-        <div>
-          <p className="dash-kpi-label">{label}</p>
-          <p className="dash-kpi-value">{value}</p>
-        </div>
-        <span className={`dash-kpi-icon dash-kpi-icon--round dash-kpi-icon--${accent}`} aria-hidden>
-          <Icon className="h-5 w-5" strokeWidth={1.75} />
-        </span>
-      </div>
-      {hint ? <p className="dash-kpi-hint">{hint}</p> : null}
-    </>
+  const card = (
+    <SummaryCard
+      label={label}
+      value={value}
+      hint={hint}
+      icon={icon}
+      accent={kpiAccentMap[accent]}
+      className="h-full"
+    />
   );
 
   if (href) {
     return (
-      <Link href={href} className={wash ? `dash-kpi dash-kpi--${wash}` : "dash-kpi"}>
-        {body}
+      <Link href={href} className="summary-card-link h-full">
+        {card}
       </Link>
     );
   }
 
-  return <article className={wash ? `dash-kpi dash-kpi--${wash}` : "dash-kpi"}>{body}</article>;
+  return card;
 }
 
 function StockChip({ label, kg, href }: { label: string; kg: number; href: string }) {
