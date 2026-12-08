@@ -4,6 +4,7 @@ namespace App\Services\Mis\Bags;
 
 use App\Models\Mis\BagProduct;
 use App\Support\Mis\MisMath;
+use App\Support\Mis\UnaccountedKg;
 
 final class BagProductionValidation
 {
@@ -41,12 +42,10 @@ final class BagProductionValidation
         }
 
         $finishedKg = (float) ($header['finished_kg'] ?? 0);
-        $wasteKg = (float) ($header['waste_kg'] ?? 0);
-        if (! ($finishedKg > 0)) {
+        if ($finishedKg < 0) {
+            $errors[] = 'Finished production KG cannot be negative.';
+        } elseif (! ($finishedKg > 0)) {
             $errors[] = 'Finished production KG must be greater than 0.';
-        }
-        if ($wasteKg < 0) {
-            $errors[] = 'Waste KG cannot be negative.';
         }
 
         $lotUsage = [];
@@ -55,7 +54,10 @@ final class BagProductionValidation
             if (empty($line['dana_lot_id'])) {
                 $errors[] = "Input {$n}: select a Dana lot.";
             }
-            if ((float) ($line['qty_kg'] ?? 0) <= 0) {
+            $qty = (float) ($line['qty_kg'] ?? 0);
+            if ($qty < 0) {
+                $errors[] = "Input {$n}: consumed KG cannot be negative.";
+            } elseif ($qty <= 0) {
                 $errors[] = "Input {$n}: consumed KG must be greater than 0.";
             }
             $lotId = (int) ($line['dana_lot_id'] ?? 0);
@@ -72,5 +74,29 @@ final class BagProductionValidation
         }
 
         return $errors;
+    }
+
+    /**
+     * Factory bag totals. Finished KG is entered; waste and difference are derived.
+     *
+     * Production difference = finished − Dana consumed.
+     * Production waste = max(0, Dana consumed − finished). Surplus finished is valid.
+     *
+     * @return array{total_dana_kg: string, finished_kg: string, waste_kg: string, difference_kg: string, unaccounted_kg: string}
+     */
+    public static function metrics(float $danaKg, float $finishedKg): array
+    {
+        $dana = (float) MisMath::roundKg($danaKg);
+        $finished = (float) MisMath::roundKg($finishedKg);
+        $waste = (float) MisMath::roundKg(max(0, $dana - $finished));
+        $difference = (float) MisMath::roundKg($finished - $dana);
+
+        return [
+            'total_dana_kg' => MisMath::roundKg($dana),
+            'finished_kg' => MisMath::roundKg($finished),
+            'waste_kg' => MisMath::roundKg($waste),
+            'difference_kg' => MisMath::roundKg($difference),
+            'unaccounted_kg' => UnaccountedKg::of($dana, $finished, $waste),
+        ];
     }
 }

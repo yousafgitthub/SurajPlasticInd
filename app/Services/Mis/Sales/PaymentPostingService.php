@@ -16,6 +16,8 @@ use RuntimeException;
 
 final class PaymentPostingService
 {
+    public const MONEY_EPS = 0.01;
+
     public function __construct(private readonly DailyClosingLock $closingLock) {}
 
     public function post(PaymentDocument $document): PaymentDocument
@@ -32,6 +34,14 @@ final class PaymentPostingService
                 throw new RuntimeException('Payment already posted.');
             }
 
+            if ((float) $locked->unallocated_amount > self::MONEY_EPS) {
+                throw new RuntimeException('Allocate the full payment to open invoices or purchases. Unallocated amount is not allowed.');
+            }
+
+            foreach ($locked->allocations as $allocation) {
+                $this->applyAllocation($allocation->target_type, (string) $allocation->target_id, (float) $allocation->amount, false);
+            }
+
             $postedAt = now();
             KhataEntry::query()->create([
                 'person_id' => $locked->person_id,
@@ -42,10 +52,6 @@ final class PaymentPostingService
                 'reference_id' => $ref,
                 'note' => "{$locked->number} ".($locked->direction === 'in' ? 'receipt' : 'payment')." ({$locked->method})",
             ]);
-
-            foreach ($locked->allocations as $allocation) {
-                $this->applyAllocation($allocation->target_type, (string) $allocation->target_id, (float) $allocation->amount, false);
-            }
 
             $locked->status = DocumentStatus::Posted;
             $locked->posted_at = $postedAt;
@@ -92,7 +98,14 @@ final class PaymentPostingService
         if ($targetType === 'sales_invoice') {
             $invoice = SalesInvoice::query()->lockForUpdate()->find($targetId);
             if (! $invoice || ($invoice->status !== DocumentStatus::Posted && ! $reverse)) {
+                if (! $reverse) {
+                    throw new RuntimeException('Allocate only to posted sales invoices.');
+                }
+
                 return;
+            }
+            if (! $reverse) {
+                $this->assertAllocationWithinOutstanding($amount, (float) $invoice->outstanding_amount, $invoice->number);
             }
             $received = (float) MisMath::roundMoney(max((float) $invoice->received_amount + $delta, 0));
             $invoice->received_amount = MisMath::roundMoney($received);
@@ -106,7 +119,14 @@ final class PaymentPostingService
         if ($targetType === 'plastic_receipt') {
             $receipt = PlasticReceipt::query()->lockForUpdate()->find($targetId);
             if (! $receipt || ($receipt->status !== DocumentStatus::Posted && ! $reverse)) {
+                if (! $reverse) {
+                    throw new RuntimeException('Allocate only to posted plastic receipts.');
+                }
+
                 return;
+            }
+            if (! $reverse) {
+                $this->assertAllocationWithinOutstanding($amount, (float) $receipt->outstanding_amount, $receipt->number);
             }
             $paid = (float) MisMath::roundMoney(max((float) $receipt->paid_amount + $delta, 0));
             $receipt->paid_amount = MisMath::roundMoney($paid);
@@ -119,12 +139,26 @@ final class PaymentPostingService
         if ($targetType === 'dana_purchase') {
             $purchase = DanaPurchase::query()->lockForUpdate()->find($targetId);
             if (! $purchase || ($purchase->status !== DocumentStatus::Posted && ! $reverse)) {
+                if (! $reverse) {
+                    throw new RuntimeException('Allocate only to posted Dana purchases.');
+                }
+
                 return;
+            }
+            if (! $reverse) {
+                $this->assertAllocationWithinOutstanding($amount, (float) $purchase->outstanding_amount, $purchase->number);
             }
             $paid = (float) MisMath::roundMoney(max((float) $purchase->paid_amount + $delta, 0));
             $purchase->paid_amount = MisMath::roundMoney($paid);
             $purchase->outstanding_amount = MisMath::outstanding((float) $purchase->total_amount, $paid);
             $purchase->save();
+        }
+    }
+
+    private function assertAllocationWithinOutstanding(float $amount, float $outstanding, string $number): void
+    {
+        if ($amount - $outstanding > self::MONEY_EPS) {
+            throw new RuntimeException("This payment is more than the outstanding amount on {$number}.");
         }
     }
 }

@@ -30,6 +30,7 @@ export type BagMysqlBatch = {
   totalDanaKg: number;
   finishedKg: number;
   wasteKg: number;
+  differenceKg: number;
   unaccountedKg: number;
   danaKeys: { key: string; type: string; color: string; kg: number }[];
   href: string;
@@ -120,6 +121,7 @@ export function aggregateBagMysql(batches: BagMysqlBatch[], range: DateRange) {
       finishedKg: roundKg(inRange.reduce((sum, row) => sum + row.finishedKg, 0)),
       wasteKg: roundKg(inRange.reduce((sum, row) => sum + row.wasteKg, 0)),
       danaKg: roundKg(inRange.reduce((sum, row) => sum + row.totalDanaKg, 0)),
+      differenceKg: roundKg(inRange.reduce((sum, row) => sum + (row.differenceKg ?? row.finishedKg - row.totalDanaKg), 0)),
       unaccountedKg: roundKg(inRange.reduce((sum, row) => sum + row.unaccountedKg, 0)),
     },
     productRows: Array.from(byProduct.values()).sort((a, b) => b.finishedKg - a.finishedKg),

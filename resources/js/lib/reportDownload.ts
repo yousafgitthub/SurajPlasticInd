@@ -10,6 +10,15 @@ function escapeCsv(value: string | number): string {
   return text;
 }
 
+export function escapeHtml(value: string | number): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export type ReportExportPayload = {
   fileName: string;
   title: string;
@@ -43,16 +52,16 @@ export function downloadReportPdf(payload: ReportExportPayload): void {
       ? `Period: ${payload.range.from || "…"} to ${payload.range.to || "…"}`
       : "";
 
-  const headCells = payload.headers.map((h) => `<th>${h}</th>`).join("");
+  const headCells = payload.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
   const bodyRows = payload.rows
-    .map((row) => `<tr>${row.map((cell) => `<td>${String(cell)}</td>`).join("")}</tr>`)
+    .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
     .join("");
   const totalRow = payload.totalRow?.length
-    ? `<tr class="total">${payload.totalRow.map((cell) => `<td><strong>${String(cell)}</strong></td>`).join("")}</tr>`
+    ? `<tr class="total">${payload.totalRow.map((cell) => `<td><strong>${escapeHtml(cell)}</strong></td>`).join("")}</tr>`
     : "";
 
   const html = `<!DOCTYPE html>
-<html><head><meta charset="utf-8" /><title>${payload.title}</title>
+<html><head><meta charset="utf-8" /><title>${escapeHtml(payload.title)}</title>
 <style>
   @page { size: A4 portrait; margin: 14mm; }
   body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; }
@@ -64,9 +73,9 @@ export function downloadReportPdf(payload: ReportExportPayload): void {
   td.num, th.num { text-align: right; }
   tr.total td { border-top: 2px solid #333; }
 </style></head><body>
-  <h1>${BRAND}</h1>
-  <h2 style="font-size:13px;margin:0 0 8px;">${payload.title}</h2>
-  <p class="meta">${rangeText}${rangeText ? " · " : ""}Generated: ${generated}</p>
+  <h1>${escapeHtml(BRAND)}</h1>
+  <h2 style="font-size:13px;margin:0 0 8px;">${escapeHtml(payload.title)}</h2>
+  <p class="meta">${escapeHtml(rangeText)}${rangeText ? " · " : ""}Generated: ${escapeHtml(generated)}</p>
   <table><thead><tr>${headCells}</tr></thead><tbody>${bodyRows}${totalRow}</tbody></table>
 </body></html>`;
 

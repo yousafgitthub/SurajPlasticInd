@@ -96,9 +96,9 @@ export function BagProductionDetailMysql({
             <DetailGrid
               items={[
                 { label: "Dana consumed", value: `${formatKg(batch.totalDanaKg)} KG` },
-                { label: "Finished", value: `${formatKg(batch.finishedKg)} KG` },
-                { label: "Waste", value: `${formatKg(batch.wasteKg)} KG` },
-                { label: "Unaccounted", value: `${formatKg(batch.unaccountedKg)} KG` },
+                { label: "Finished bags", value: `${formatKg(batch.finishedKg)} KG` },
+                { label: "Production difference", value: `${formatKg(batch.differenceKg ?? batch.finishedKg - batch.totalDanaKg)} KG` },
+                { label: "Production waste", value: `${formatKg(batch.wasteKg)} KG` },
               ]}
             />
           </DetailPanel>

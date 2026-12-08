@@ -5,6 +5,7 @@ namespace App\Services\Mis\Dana;
 use App\Enums\DocumentStatus;
 use App\Models\Mis\DanaPurchase;
 use App\Models\Mis\KhataEntry;
+use App\Models\Mis\PaymentAllocation;
 use App\Models\Mis\StockLot;
 use App\Models\Mis\StockMovement;
 use App\Services\Mis\DailyClosing\DailyClosingLock;
@@ -110,6 +111,16 @@ final class DanaPurchasePostingService
             }
 
             $ref = (string) $locked->id;
+
+            $linkedPayment = PaymentAllocation::query()
+                ->where('target_type', 'dana_purchase')
+                ->where('target_id', $ref)
+                ->whereHas('paymentDocument', fn ($q) => $q->where('status', '!=', DocumentStatus::Cancelled->value))
+                ->exists();
+            if ($linkedPayment) {
+                throw new RuntimeException('Cancel related payment documents before cancelling this Dana purchase.');
+            }
+
             if ($locked->status === DocumentStatus::Posted) {
                 if ((float) $locked->paid_amount > 0) {
                     $this->closingLock->assertOpen($locked->purchase_date->toDateString(), 'cash');

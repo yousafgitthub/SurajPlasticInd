@@ -34,6 +34,16 @@ final class BagProductionPostingService
             }
 
             $postedAt = now();
+            $danaKg = (float) $locked->inputs->sum('qty_kg');
+            $metrics = BagProductionValidation::metrics($danaKg, (float) $locked->finished_kg);
+            $locked->fill([
+                'total_dana_kg' => $metrics['total_dana_kg'],
+                'finished_kg' => $metrics['finished_kg'],
+                'waste_kg' => $metrics['waste_kg'],
+                'unaccounted_kg' => $metrics['unaccounted_kg'],
+            ]);
+            $locked->save();
+
             $danaNames = DanaCategory::query()->pluck('name', 'id');
 
             foreach ($locked->inputs as $input) {

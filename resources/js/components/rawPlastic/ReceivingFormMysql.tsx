@@ -207,7 +207,7 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
         title={isEdit ? `Edit ${receipt?.number}` : "New plastic receipt"}
         breadcrumbs={[
           { label: "Home", href: "/" },
-          { label: "Plastic Receiving", href: "/raw-material/receiving" },
+          { label: "Waste Purchase", href: "/raw-material/receiving" },
           { label: isEdit ? receipt!.number : "New" },
         ]}
         actions={<OutlineButton href="/raw-material/receiving">Back</OutlineButton>}

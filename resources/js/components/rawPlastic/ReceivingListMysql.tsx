@@ -80,12 +80,12 @@ export function ReceivingListMysql({ receipts, filters, people, categories }: Pr
 
   return (
     <ListingPage
-      title="Plastic Receiving"
-      description="Posted receipts update raw plastic stock and supplier khata. Drafts do not move stock."
+      title="Waste Purchase"
+      description="Posted receipts update raw / waste plastic stock and supplier khata. Drafts do not move stock."
       breadcrumbs={[
         { label: "Home", href: "/" },
         { label: "Raw Material" },
-        { label: "Plastic Receiving" },
+        { label: "Waste Purchase" },
       ]}
       actions={
         <PrimaryButton href="/raw-material/receiving/new">
@@ -95,7 +95,7 @@ export function ReceivingListMysql({ receipts, filters, people, categories }: Pr
       }
       summaries={
         <>
-          <SummaryCard label="Posted (this page)" value={String(posted.length)} hint="MySQL" />
+          <SummaryCard label="Posted (this page)" value={String(posted.length)} />
           <SummaryCard label="Posted KG" value={`${formatKg(postedKg)} KG`} tone="emerald" />
           <SummaryCard label="Outstanding" value={formatRs(postedOutstanding)} tone="danger" />
           <SummaryCard label="Total records" value={String(receipts.total)} tone="warning" />

@@ -1,16 +1,21 @@
 @php
     $siteName = config('website.name');
     $tagline = config('website.tagline');
-    $contact = array_filter(config('website.contact', []), fn ($value) => filled($value));
-    $fullTitle = View::hasSection('title') ? trim(View::yieldContent('title')).' · '.$siteName : $siteName;
+    $contactService = app(\App\Support\Website\WebsiteContact::class);
+    $contact = $contactService->details();
+    $pageTitle = View::hasSection('title') ? trim(View::yieldContent('title')) : 'Plastic bag manufacturing';
+    $fullTitle = $pageTitle.' · '.$siteName;
+    $metaDescription = trim(View::yieldContent('meta_description')) ?: ($siteName.' manufactures plastic shopping bags, printed bags, and packaging for business customers in Pakistan.');
+    $canonical = url()->current();
+    $ogImage = asset('images/dash-factory-banner.jpg');
     $nav = [
         ['label' => 'Home', 'route' => 'website.home'],
-        ['label' => 'About Us', 'route' => 'website.about'],
-        ['label' => 'Our Products', 'route' => 'website.products'],
+        ['label' => 'About', 'route' => 'website.about'],
+        ['label' => 'Products', 'route' => 'website.products'],
         ['label' => 'Manufacturing', 'route' => 'website.manufacturing'],
-        ['label' => 'Quality Control', 'route' => 'website.quality'],
+        ['label' => 'Quality', 'route' => 'website.quality'],
         ['label' => 'Gallery', 'route' => 'website.gallery'],
-        ['label' => 'Contact Us', 'route' => 'website.contact'],
+        ['label' => 'Contact', 'route' => 'website.contact'],
     ];
 @endphp
 <!DOCTYPE html>
@@ -18,13 +23,24 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="@yield('meta_description', $tagline.' — '.$siteName.' manufactures plastic bags and packaging for businesses.')">
     <title>{{ $fullTitle }}</title>
+    <meta name="description" content="{{ $metaDescription }}">
+    <link rel="canonical" href="{{ $canonical }}">
+    <meta property="og:site_name" content="{{ $siteName }}">
+    <meta property="og:title" content="{{ $fullTitle }}">
+    <meta property="og:description" content="{{ $metaDescription }}">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ $canonical }}">
+    <meta property="og:image" content="{{ $ogImage }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $fullTitle }}">
+    <meta name="twitter:description" content="{{ $metaDescription }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800" rel="stylesheet">
     @vite(['resources/css/website.css', 'resources/js/website.js'])
 </head>
 <body class="site-body">
+    <a class="site-skip" href="#main-content">Skip to content</a>
     <div class="site-announcement" role="region" aria-label="Announcement">
         <p>{{ $tagline }} — <span>{{ $siteName }}</span></p>
     </div>
@@ -34,17 +50,10 @@
             <a href="{{ route('website.home') }}" class="site-brand" aria-label="{{ $siteName }} — home">
                 @include('website.partials.logo')
                 <span class="site-brand-text">
-                    <span class="site-brand-name">New Suraj Plastic Industry</span>
-                    <span class="site-brand-tag">{{ $tagline }}</span>
+                    <span class="site-brand-name">{{ $siteName }}</span>
+                    <span class="site-brand-tag">Plastic bag manufacturing</span>
                 </span>
             </a>
-
-            <button type="button" class="site-nav-toggle" aria-expanded="false" aria-controls="site-primary-nav" data-site-nav-toggle>
-                <span class="sr-only">Menu</span>
-                <span class="site-nav-toggle-bar" aria-hidden="true"></span>
-                <span class="site-nav-toggle-bar" aria-hidden="true"></span>
-                <span class="site-nav-toggle-bar" aria-hidden="true"></span>
-            </button>
 
             <nav id="site-primary-nav" class="site-nav" aria-label="Primary" data-site-nav>
                 <div class="site-nav-links">
@@ -55,9 +64,20 @@
                 <a href="{{ route('website.quote') }}" class="site-btn site-btn-nav site-nav-cta-mobile">Request a Quote</a>
             </nav>
 
-            <a href="{{ route('website.quote') }}" class="site-btn site-header-cta site-header-cta--desktop">Request a Quote</a>
+            <a href="{{ route('website.quote') }}" class="site-btn site-header-cta">
+                <span class="site-header-cta-full">Request a Quote</span>
+                <span class="site-header-cta-short">Quote</span>
+            </a>
+
+            <button type="button" class="site-nav-toggle" aria-expanded="false" aria-controls="site-primary-nav" data-site-nav-toggle>
+                <span class="sr-only">Menu</span>
+                <span class="site-nav-toggle-bar" aria-hidden="true"></span>
+                <span class="site-nav-toggle-bar" aria-hidden="true"></span>
+                <span class="site-nav-toggle-bar" aria-hidden="true"></span>
+            </button>
         </div>
     </header>
+    <div class="site-nav-backdrop" data-site-nav-backdrop hidden></div>
 
     <main id="main-content">
         @yield('content')
@@ -69,11 +89,11 @@
                 <a href="{{ route('website.home') }}" class="site-brand site-brand-footer">
                     @include('website.partials.logo')
                     <span class="site-brand-text">
-                        <span class="site-brand-name">New Suraj Plastic Industry</span>
+                        <span class="site-brand-name">{{ $siteName }}</span>
                         <span class="site-brand-tag">Plastic bag manufacturing</span>
                     </span>
                 </a>
-                <p class="site-footer-lead">Manufacturing plastic bags and packaging solutions for business customers. No online shop — enquiries and quotations by request.</p>
+                <p class="site-footer-lead">A plastic bag manufacturing factory. This website introduces our products and takes enquiries — it is not an online shop.</p>
             </div>
             <div>
                 <h2 class="site-footer-heading">Explore</h2>
@@ -86,24 +106,11 @@
             </div>
             <div>
                 <h2 class="site-footer-heading">Contact</h2>
-                @if ($contact === [])
-                    <p class="site-muted">Phone, email, and location can be added when configured for this site.</p>
-                @else
-                    <ul class="site-footer-contact">
-                        @isset($contact['address'])
-                            <li>{{ $contact['address'] }}</li>
-                        @endisset
-                        @isset($contact['phone'])
-                            <li><a href="tel:{{ preg_replace('/\s+/', '', $contact['phone']) }}">{{ $contact['phone'] }}</a></li>
-                        @endisset
-                        @isset($contact['email'])
-                            <li><a href="mailto:{{ $contact['email'] }}">{{ $contact['email'] }}</a></li>
-                        @endisset
-                        @isset($contact['whatsapp'])
-                            <li><a href="https://wa.me/{{ preg_replace('/\D+/', '', $contact['whatsapp']) }}" target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
-                        @endisset
-                    </ul>
-                @endif
+                @include('website.partials.contact-details', [
+                    'contactService' => $contactService,
+                    'contact' => $contact,
+                    'emptyMessage' => 'Contact details appear here when they are saved in Settings.',
+                ])
                 <a href="{{ route('login') }}" class="site-footer-staff">Staff login (MIS)</a>
             </div>
         </div>

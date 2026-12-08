@@ -11,12 +11,11 @@ import {
   Globe,
   LayoutDashboard,
   LineChart,
-  Package,
+  Mail,
   PackageCheck,
   PieChart,
   Receipt,
   Recycle,
-  ScrollText,
   Settings,
   ShoppingBag,
   ShoppingCart,
@@ -59,12 +58,13 @@ export const navGroups: NavGroup[] = [
     items: [
       item("Overview", "Dashboard", "/", LayoutDashboard, false),
       item("Overview", "Frontend Website", "/website", Globe, false, true),
+      item("Overview", "Website Enquiries", "/enquiries", Mail, false),
     ],
   },
   {
     label: "Raw Material",
     items: [
-      item("Raw Material", "Plastic Receiving", "/raw-material/receiving", Package, false),
+      item("Raw Material", "Waste Purchase", "/raw-material/receiving", Recycle, false),
       item("Raw Material", "Plastic Sorting", "/raw-material/sorting", Filter, false),
       item("Raw Material", "Raw Plastic Stock", "/raw-material/stock", Boxes, false),
     ],
@@ -75,13 +75,6 @@ export const navGroups: NavGroup[] = [
       item("Dana Operations", "Dana Production", "/dana/production", Factory, false),
       item("Dana Operations", "Dana Inventory", "/dana/inventory", Warehouse, false),
       item("Dana Operations", "Dana Purchases", "/dana/purchases", ShoppingCart, false),
-    ],
-  },
-  {
-    label: "Waste Management",
-    items: [
-      item("Waste Management", "Waste Register", "/waste/register", ScrollText),
-      item("Waste Management", "Waste Stock", "/waste/stock", Recycle),
     ],
   },
   {
@@ -96,6 +89,7 @@ export const navGroups: NavGroup[] = [
     items: [
       item("Sales & Purchases", "Customer Orders", "/sales/orders", ClipboardList, false),
       item("Sales & Purchases", "Sales Invoices", "/sales/invoices", FileText, false),
+      item("Sales & Purchases", "Payments", "/sales/payments", Banknote, false),
       item("Sales & Purchases", "Purchases", "/purchases", Receipt, false),
     ],
   },

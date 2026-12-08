@@ -42,6 +42,12 @@ return [
     'debug' => (bool) env('APP_DEBUG', false),
 
     /*
+    | Enable HSTS and HTTPS-only assumptions only when the host is confirmed on TLS.
+    | Do not set FORCE_HTTPS=true on plain HTTP (local Laragon).
+    */
+    'force_https' => (bool) env('FORCE_HTTPS', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------

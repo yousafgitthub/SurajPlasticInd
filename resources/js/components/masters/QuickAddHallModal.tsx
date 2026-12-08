@@ -29,6 +29,7 @@ export function QuickAddHallModal({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    event.stopPropagation();
     if (processing) return;
     setProcessing(true);
     setErrors({});
@@ -62,7 +63,7 @@ export function QuickAddHallModal({
     <Modal
       open={open}
       title="Add production hall"
-      description="Creates an active production hall for Dana batches."
+      description="Creates an active production hall for production, expenses, and bag batches."
       onClose={() => {
         reset();
         onClose();

@@ -18,6 +18,7 @@ return [
         'email' => env('WEBSITE_EMAIL'),
         'whatsapp' => env('WEBSITE_WHATSAPP'),
         'address' => env('WEBSITE_ADDRESS'),
+        'hours' => env('WEBSITE_HOURS'),
     ],
 
     'quote_inbox' => env('WEBSITE_QUOTE_EMAIL'),

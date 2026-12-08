@@ -1,17 +1,14 @@
 @extends('website.layout')
 
-@section('title', 'Contact Us')
+@section('title', 'Contact')
+@section('meta_description', 'Contact New Suraj Plastic Industry for bag manufacturing enquiries. Name and phone are required.')
 
 @section('content')
-    @php
-        $contact = array_filter(config('website.contact', []), fn ($value) => filled($value));
-    @endphp
-
     <section class="site-page-hero">
         <div class="site-container">
-            <p class="site-eyebrow">Contact Us</p>
+            <p class="site-eyebrow">Contact</p>
             <h1>Enquiries &amp; quotations</h1>
-            <p class="site-page-lead">Reach out for manufacturing enquiries. For detailed requirements, use Request a Quote.</p>
+            <p class="site-page-lead">Reach the factory for manufacturing enquiries. For bag type and quantity, use Request a Quote.</p>
         </div>
     </section>
 
@@ -19,48 +16,39 @@
         <div class="site-container site-contact-grid">
             <div>
                 <h2 class="site-section-title">Contact information</h2>
-                @if ($contact === [])
-                    <p class="site-prose site-muted">When phone, email, WhatsApp, or address are configured for this deployment, they will appear here.</p>
-                @else
-                    <ul class="site-contact-list">
-                        @isset($contact['address'])
-                            <li><span class="site-contact-label">Location</span>{{ $contact['address'] }}</li>
-                        @endisset
-                        @isset($contact['phone'])
-                            <li><span class="site-contact-label">Phone</span><a href="tel:{{ preg_replace('/\s+/', '', $contact['phone']) }}">{{ $contact['phone'] }}</a></li>
-                        @endisset
-                        @isset($contact['email'])
-                            <li><span class="site-contact-label">Email</span><a href="mailto:{{ $contact['email'] }}">{{ $contact['email'] }}</a></li>
-                        @endisset
-                        @isset($contact['whatsapp'])
-                            <li><span class="site-contact-label">WhatsApp</span><a href="https://wa.me/{{ preg_replace('/\D+/', '', $contact['whatsapp']) }}" target="_blank" rel="noopener noreferrer">{{ $contact['whatsapp'] }}</a></li>
-                        @endisset
-                    </ul>
-                @endif
+                @include('website.partials.contact-details', [
+                    'showLabels' => true,
+                    'listClass' => 'site-contact-list',
+                    'emptyMessage' => 'When phone, email, WhatsApp, address, or hours are saved in Settings, they appear here.',
+                ])
                 <p class="site-section-cta"><a href="{{ route('website.quote') }}" class="site-btn">Request a Quote</a></p>
             </div>
 
             <div class="site-form-card">
                 <h2 class="site-h3">Quick enquiry</h2>
                 @if (session('contact_success'))
-                    <div class="site-alert site-alert-success" role="status">Thank you — we received your message and will follow up.</div>
+                    <div class="site-alert site-alert-success" role="status">Thank you. Your message was received and stored for the factory to review.</div>
+                @endif
+                @if ($errors->any())
+                    <div class="site-alert site-alert-error" role="alert">Please correct the highlighted fields and try again.</div>
                 @endif
                 <form method="post" action="{{ route('website.contact.store') }}" class="site-form">
                     @csrf
+                    @include('website.partials.honeypot', ['id' => 'contact-website'])
                     <div class="site-form-field">
                         <label for="contact-name">Your name</label>
                         <input id="contact-name" name="name" type="text" value="{{ old('name') }}" required autocomplete="name">
                         @error('name')<p class="site-field-error">{{ $message }}</p>@enderror
                     </div>
                     <div class="site-form-field">
-                        <label for="contact-email">Email</label>
-                        <input id="contact-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email">
-                        @error('email')<p class="site-field-error">{{ $message }}</p>@enderror
+                        <label for="contact-phone">Contact number</label>
+                        <input id="contact-phone" name="phone" type="tel" value="{{ old('phone') }}" required autocomplete="tel">
+                        @error('phone')<p class="site-field-error">{{ $message }}</p>@enderror
                     </div>
                     <div class="site-form-field">
-                        <label for="contact-phone">Phone <span class="site-optional">(optional)</span></label>
-                        <input id="contact-phone" name="phone" type="tel" value="{{ old('phone') }}" autocomplete="tel">
-                        @error('phone')<p class="site-field-error">{{ $message }}</p>@enderror
+                        <label for="contact-email">Email <span class="site-optional">(optional)</span></label>
+                        <input id="contact-email" name="email" type="email" value="{{ old('email') }}" autocomplete="email">
+                        @error('email')<p class="site-field-error">{{ $message }}</p>@enderror
                     </div>
                     <div class="site-form-field">
                         <label for="contact-message">Message</label>

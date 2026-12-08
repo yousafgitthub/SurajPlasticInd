@@ -9,7 +9,7 @@ class UpdateCompanySettingsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        return $this->user()?->isAdmin() === true;
     }
 
     public function rules(): array
@@ -18,6 +18,9 @@ class UpdateCompanySettingsRequest extends FormRequest
             'company_name' => ['required', 'string', 'max:160'],
             'company_address' => ['nullable', 'string', 'max:500'],
             'company_phone' => ['nullable', 'string', 'max:40'],
+            'company_email' => ['nullable', 'email', 'max:160'],
+            'company_whatsapp' => ['nullable', 'string', 'max:40'],
+            'company_hours' => ['nullable', 'string', 'max:120'],
             'receipt_language' => ['required', 'string', Rule::in(['en', 'ur'])],
         ];
     }

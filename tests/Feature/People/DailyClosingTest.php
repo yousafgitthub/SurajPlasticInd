@@ -9,8 +9,10 @@ use App\Models\Mis\Expense;
 use App\Models\Mis\ExpenseCategory;
 use App\Models\Mis\PayrollDocument;
 use App\Models\Mis\Person;
+use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\SalesInvoice;
 use App\Models\User;
+use App\Services\Mis\Sales\PaymentService;
 use Database\Seeders\MisMasterDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -47,6 +49,7 @@ class DailyClosingTest extends TestCase
         $this->worker->roles()->create(['role' => 'worker']);
         $this->cash = CashAccount::query()->where('code', 'factory_cash')->firstOrFail();
         $this->bank = CashAccount::query()->where('code', 'bank')->firstOrFail();
+        $this->seedOpenDocuments();
     }
 
     public function test_cash_section_totals_match_table_row_sums(): void
@@ -308,6 +311,7 @@ class DailyClosingTest extends TestCase
             'direction' => 'in',
             'amount' => 100,
             'method' => 'cash',
+            'allocations' => app(PaymentService::class)->allocateFifo($this->customer->id, 'in', 100),
             'post' => true,
         ])->assertSessionHasErrors();
     }
@@ -333,6 +337,32 @@ class DailyClosingTest extends TestCase
         return $response->inertiaProps()['report'];
     }
 
+    private function seedOpenDocuments(): void
+    {
+        SalesInvoice::query()->create([
+            'number' => 'INV-DC',
+            'invoice_date' => '2026-12-01',
+            'person_id' => $this->customer->id,
+            'total_amount' => 200000,
+            'received_amount' => 0,
+            'outstanding_amount' => 200000,
+            'payment_status' => 'unpaid',
+            'status' => DocumentStatus::Posted,
+            'posted_at' => now(),
+        ]);
+        PlasticReceipt::query()->create([
+            'number' => 'PR-DC',
+            'receipt_date' => '2026-12-01',
+            'person_id' => $this->supplier->id,
+            'total_kg' => 1,
+            'total_amount' => 200000,
+            'paid_amount' => 0,
+            'outstanding_amount' => 200000,
+            'status' => DocumentStatus::Posted,
+            'posted_at' => now(),
+        ]);
+    }
+
     private function postPayment(string $date, string $direction, float $amount, string $method): void
     {
         $personId = $direction === 'in' ? $this->customer->id : $this->supplier->id;
@@ -342,6 +372,7 @@ class DailyClosingTest extends TestCase
             'direction' => $direction,
             'amount' => $amount,
             'method' => $method,
+            'allocations' => app(PaymentService::class)->allocateFifo($personId, $direction, $amount),
             'post' => true,
         ])->assertRedirect();
     }

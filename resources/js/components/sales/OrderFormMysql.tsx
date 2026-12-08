@@ -19,6 +19,7 @@ import {
 import { formatKg, formatKgQty, formatPkr } from "@/lib/format";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { todayIsoDate } from "@/rawPlastic/utils";
+import { QuickAddProductModal } from "@/components/masters/QuickAddProductModal";
 import type { OrderDetail, SalesPersonOption, SalesProductOption } from "./salesMysqlTypes";
 
 type Line = { key: string; product_id: number | ""; qty_kg: number | string; rate_per_kg: number | string };
@@ -41,6 +42,7 @@ export function OrderFormMysql({ order, people, products, availableByProduct }: 
   const [personModal, setPersonModal] = useState(false);
   const [newPerson, setNewPerson] = useState({ name: "", phone: "" });
   const [confirmPost, setConfirmPost] = useState(false);
+  const [productModalLineKey, setProductModalLineKey] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>(
     order?.lines.length
       ? order.lines.map((line) => ({
@@ -178,27 +180,33 @@ export function OrderFormMysql({ order, people, products, availableByProduct }: 
               <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
                 <div className="md:col-span-5">
                   <Field label={`Product ${index + 1}`} htmlFor={`p-${line.key}`} required>
-                    <Select
-                      id={`p-${line.key}`}
-                      value={line.product_id}
+                    <SelectWithAdd
+                      addLabel="Add product"
                       disabled={locked}
-                      onChange={(event) =>
-                        setLines((current) =>
-                          current.map((entry) =>
-                            entry.key === line.key
-                              ? { ...entry, product_id: event.target.value ? Number(event.target.value) : "" }
-                              : entry,
-                          ),
-                        )
-                      }
+                      onAdd={() => setProductModalLineKey(line.key)}
                     >
-                      <option value="">Select product</option>
-                      {products.map((product) => (
-                        <option key={product.id} value={product.id}>
-                          {product.name} ({formatKgQty(availableByProduct[product.id] ?? 0)})
-                        </option>
-                      ))}
-                    </Select>
+                      <Select
+                        id={`p-${line.key}`}
+                        value={line.product_id}
+                        disabled={locked}
+                        onChange={(event) =>
+                          setLines((current) =>
+                            current.map((entry) =>
+                              entry.key === line.key
+                                ? { ...entry, product_id: event.target.value ? Number(event.target.value) : "" }
+                                : entry,
+                            ),
+                          )
+                        }
+                      >
+                        <option value="">Select product</option>
+                        {products.map((product) => (
+                          <option key={product.id} value={product.id}>
+                            {product.name} ({formatKgQty(availableByProduct[product.id] ?? 0)})
+                          </option>
+                        ))}
+                      </Select>
+                    </SelectWithAdd>
                   </Field>
                 </div>
                 <div className="md:col-span-3">
@@ -338,6 +346,21 @@ export function OrderFormMysql({ order, people, products, availableByProduct }: 
           </form>
         </div>
       ) : null}
+
+      <QuickAddProductModal
+        open={productModalLineKey !== null}
+        inertiaOnly={["products", "flash"]}
+        onClose={() => setProductModalLineKey(null)}
+        onCreated={(id) => {
+          const lineKey = productModalLineKey;
+          setProductModalLineKey(null);
+          if (!lineKey) return;
+          setLines((current) =>
+            current.map((entry) => (entry.key === lineKey ? { ...entry, product_id: id } : entry)),
+          );
+          toast.push({ tone: "success", title: "Product added" });
+        }}
+      />
     </>
   );
 }

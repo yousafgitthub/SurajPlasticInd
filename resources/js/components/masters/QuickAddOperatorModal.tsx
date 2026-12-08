@@ -31,6 +31,7 @@ export function QuickAddOperatorModal({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    event.stopPropagation();
     if (processing) return;
     setProcessing(true);
     setErrors({});
@@ -64,7 +65,7 @@ export function QuickAddOperatorModal({
     <Modal
       open={open}
       title="Add operator"
-      description="Creates an operator that can be selected on future Dana production batches."
+      description="Creates a worker that can be selected on production and payroll."
       onClose={() => {
         reset();
         onClose();

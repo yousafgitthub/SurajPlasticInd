@@ -30,6 +30,7 @@ export function QuickAddExpenseCategoryModal({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    event.stopPropagation();
     if (processing) return;
     setProcessing(true);
     setErrors({});

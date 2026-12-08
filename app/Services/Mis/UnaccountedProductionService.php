@@ -7,6 +7,7 @@ use App\Models\Mis\BagProductionBatch;
 use App\Models\Mis\DanaCategory;
 use App\Models\Mis\DanaProductionBatch;
 use App\Support\Mis\MisMath;
+use App\Support\Mis\ReportFilters;
 use App\Support\Mis\UnaccountedKg;
 use Illuminate\Support\Facades\DB;
 
@@ -101,19 +102,23 @@ final class UnaccountedProductionService
             'danaKg' => $this->kg($danaKg),
             'finishedKg' => $this->kg($finishedKg),
             'wasteKg' => $this->kg($wasteKg),
+            'differenceKg' => $this->kg($finishedKg - $danaKg),
             'unaccountedKg' => $this->kg($unaccountedKg),
             'batchCount' => $batches->count(),
         ];
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array{batches: list<array<string, mixed>>, formula: string}
      */
-    public function danaReport(): array
+    public function danaReport(array $filters = []): array
     {
-        $batches = DanaProductionBatch::query()
+        $query = DanaProductionBatch::query()
             ->with(['hall:id,name', 'machine:id,name', 'inputs', 'outputs.category', 'wastes'])
-            ->where('status', DocumentStatus::Posted)
+            ->where('status', DocumentStatus::Posted);
+        ReportFilters::constrainDate($query, 'batch_date', $filters);
+        $batches = $query
             ->orderByDesc('batch_date')
             ->orderByDesc('id')
             ->get()
@@ -163,18 +168,24 @@ final class UnaccountedProductionService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array{batches: list<array<string, mixed>>, formula: string}
      */
-    public function bagReport(): array
+    public function bagReport(array $filters = []): array
     {
-        $rows = BagProductionBatch::query()
+        $query = BagProductionBatch::query()
             ->with([
                 'product:id,name',
                 'hall:id,name',
                 'machine:id,name',
                 'inputs.danaLot',
             ])
-            ->where('status', DocumentStatus::Posted)
+            ->where('status', DocumentStatus::Posted);
+        ReportFilters::constrainDate($query, 'batch_date', $filters);
+        if (! empty($filters['product_id'])) {
+            $query->where('product_id', $filters['product_id']);
+        }
+        $rows = $query
             ->orderByDesc('batch_date')
             ->orderByDesc('id')
             ->get();
@@ -215,6 +226,7 @@ final class UnaccountedProductionService
                     'totalDanaKg' => $totals['danaKg'],
                     'finishedKg' => $totals['finishedKg'],
                     'wasteKg' => $totals['wasteKg'],
+                    'differenceKg' => $totals['differenceKg'],
                     'unaccountedKg' => $totals['unaccountedKg'],
                     'danaKeys' => array_values(array_map(
                         fn (array $row) => [...$row, 'kg' => $this->kg($row['kg'])],
@@ -228,7 +240,7 @@ final class UnaccountedProductionService
 
         return [
             'batches' => $batches,
-            'formula' => 'Posted bag unaccounted KG = Dana input KG − finished KG − waste KG. Waste is recorded on the batch only. Purchases, sales, expenses, and payments are not included.',
+            'formula' => 'Production difference = finished bags KG − Dana consumed KG. Production waste = max(0, Dana consumed KG − finished bags KG). Finished output may exceed Dana consumed. Waste is recorded on the batch only.',
         ];
     }
 
@@ -264,7 +276,7 @@ final class UnaccountedProductionService
     }
 
     /**
-     * @return array{danaKg: float, finishedKg: float, wasteKg: float, unaccountedKg: float}
+     * @return array{danaKg: float, finishedKg: float, wasteKg: float, differenceKg: float, unaccountedKg: float}
      */
     public function bagTotals(BagProductionBatch $batch): array
     {
@@ -273,10 +285,14 @@ final class UnaccountedProductionService
             : $batch->inputs()->exists();
 
         if (! $hasLines) {
+            $danaKg = $this->kg($batch->total_dana_kg);
+            $finishedKg = $this->kg($batch->finished_kg);
+
             return [
-                'danaKg' => $this->kg($batch->total_dana_kg),
-                'finishedKg' => $this->kg($batch->finished_kg),
+                'danaKg' => $danaKg,
+                'finishedKg' => $finishedKg,
                 'wasteKg' => $this->kg($batch->waste_kg),
+                'differenceKg' => $this->kg($finishedKg - $danaKg),
                 'unaccountedKg' => $this->kg($batch->unaccounted_kg),
             ];
         }
@@ -290,6 +306,7 @@ final class UnaccountedProductionService
             'danaKg' => $this->kg($danaKg),
             'finishedKg' => $this->kg($finishedKg),
             'wasteKg' => $this->kg($wasteKg),
+            'differenceKg' => $this->kg($finishedKg - $danaKg),
             'unaccountedKg' => (float) UnaccountedKg::of($danaKg, $finishedKg, $wasteKg),
         ];
     }

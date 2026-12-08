@@ -12,7 +12,7 @@ class StockLot extends Model
     protected $table = 'mis_stock_lots';
 
     protected $fillable = [
-        'legacy_id', 'stock_kind', 'person_id', 'category_id', 'color', 'sorted_state',
+        'legacy_id', 'lot_identity', 'stock_kind', 'person_id', 'category_id', 'color', 'sorted_state',
         'dana_source', 'product_id', 'waste_type_id', 'available_kg', 'produced_kg',
         'sold_kg', 'adjusted_kg', 'avg_rate', 'source_receipt_id', 'source_batch_id',
         'hall_id', 'last_movement_at',

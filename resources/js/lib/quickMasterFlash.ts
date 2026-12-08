@@ -5,6 +5,9 @@ export type QuickMasterFlash = {
   createdExpenseCategoryId?: number;
   createdHallId?: number;
   createdOperatorId?: number;
+  createdProductId?: number;
+  createdMachineId?: number;
+  createdPersonId?: number;
 };
 
 export function readQuickMasterFlash(page: { props?: { flash?: QuickMasterFlash } }): QuickMasterFlash {

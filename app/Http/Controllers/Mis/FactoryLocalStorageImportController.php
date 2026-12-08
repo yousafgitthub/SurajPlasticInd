@@ -3,23 +3,18 @@
 namespace App\Http\Controllers\Mis;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Mis\ImportFactoryStoreRequest;
 use App\Services\Mis\FactoryLocalStorageImportService;
 use App\Support\Mis\MisUserMessage;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 
 class FactoryLocalStorageImportController extends Controller
 {
     public function __construct(private readonly FactoryLocalStorageImportService $importer) {}
 
-    public function store(Request $request): RedirectResponse
+    public function store(ImportFactoryStoreRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'expenses' => ['nullable', 'array'],
-            'expenses.*' => ['array'],
-            'payrolls' => ['nullable', 'array'],
-            'payrolls.*' => ['array'],
-        ]);
+        $validated = $request->validated();
 
         try {
             $result = $this->importer->import($validated, (int) $request->user()->id);

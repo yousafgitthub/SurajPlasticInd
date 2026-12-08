@@ -33,6 +33,16 @@ type SearchableSelectProps = {
 
 const SEARCH_AFTER = 5;
 
+function ColorSwatch({ code }: { code: string }) {
+  return (
+    <span
+      className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-brand-border"
+      style={{ backgroundColor: code }}
+      aria-hidden
+    />
+  );
+}
+
 export function SearchableSelect({
   id,
   value,
@@ -51,6 +61,7 @@ export function SearchableSelect({
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
@@ -68,16 +79,6 @@ export function SearchableSelect({
   const showEmptyList = options.length === 0;
   const showNoMatches = options.length > 0 && filtered.length === 0;
 
-  function ColorSwatch({ code }: { code: string }) {
-    return (
-      <span
-        className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-brand-border"
-        style={{ backgroundColor: code }}
-        aria-hidden
-      />
-    );
-  }
-
   function placeMenu() {
     const trigger = buttonRef.current;
     if (!trigger) return;
@@ -90,12 +91,22 @@ export function SearchableSelect({
     const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
     const top = openUp ? Math.max(8, rect.top - estimatedHeight - gap) : rect.bottom + gap;
 
-    setMenuStyle({
-      position: "fixed",
-      top,
-      left,
-      width,
-      zIndex: 80,
+    setMenuStyle((current) => {
+      const next = {
+        position: "fixed" as const,
+        top,
+        left,
+        width,
+        zIndex: 80,
+      };
+      if (
+        current.top === next.top &&
+        current.left === next.left &&
+        current.width === next.width
+      ) {
+        return current;
+      }
+      return next;
     });
   }
 
@@ -109,17 +120,22 @@ export function SearchableSelect({
       window.removeEventListener("resize", onReposition);
       window.removeEventListener("scroll", onReposition, true);
     };
-  }, [open, options.length, query, searchable]);
+  }, [open, searchable, options.length]);
 
   useEffect(() => {
     if (!open) return;
-    const onPointer = (event: MouseEvent) => {
+    const frame = window.requestAnimationFrame(() => searchRef.current?.focus());
+    const onPointer = (event: PointerEvent) => {
       const target = event.target as Node;
       if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
       setOpen(false);
+      setQuery("");
     };
-    document.addEventListener("mousedown", onPointer);
-    return () => document.removeEventListener("mousedown", onPointer);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", onPointer);
+    };
   }, [open]);
 
   function closeMenu() {
@@ -132,9 +148,18 @@ export function SearchableSelect({
       ref={menuRef}
       className={cx("searchable-menu rounded-card border border-brand-border bg-white shadow-pop", searchable ? "p-2" : "p-1")}
       style={menuStyle}
+      onPointerDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
     >
       {searchable ? (
-        <Input type="search" value={query} placeholder="Search…" autoFocus onChange={(event) => setQuery(event.target.value)} />
+        <Input
+          ref={searchRef}
+          type="text"
+          autoComplete="off"
+          value={query}
+          placeholder="Search…"
+          onChange={(event) => setQuery(event.target.value)}
+        />
       ) : null}
       <ul className={cx(searchable ? "mt-2 max-h-56 overflow-y-auto" : undefined)} role="listbox">
         {showEmptyList ? (
@@ -154,6 +179,7 @@ export function SearchableSelect({
                   option.value === value && "bg-brand-emerald/15 font-medium",
                   option.disabled && "cursor-not-allowed opacity-50",
                 )}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   if (option.disabled) return;
                   onChange(option.value);
@@ -174,6 +200,7 @@ export function SearchableSelect({
             <button
               type="button"
               className="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm font-medium text-brand-emerald hover:bg-brand-emerald/10"
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 closeMenu();
                 addOption.onClick();

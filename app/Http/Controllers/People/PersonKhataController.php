@@ -28,16 +28,18 @@ class PersonKhataController extends Controller
 
         $balances = KhataEntry::query()
             ->select('person_id')
-            ->selectRaw(KhataTransactionService::RemainingSql.' as remaining')
+            ->selectRaw(KhataTransactionService::ReceivableRemainingSql.' as receivable_remaining')
+            ->selectRaw(KhataTransactionService::PayableRemainingSql.' as payable_remaining')
             ->selectRaw(KhataTransactionService::TotalSql.' as total')
             ->selectRaw(KhataTransactionService::PaidSql.' as paid')
             ->groupBy('person_id')
-            ->havingRaw(KhataTransactionService::RemainingSql.' > 0');
+            ->havingRaw(KhataTransactionService::ReceivableRemainingSql.' > 0 OR '.KhataTransactionService::PayableRemainingSql.' > 0');
 
         $peopleQuery = Person::query()
             ->joinSub($balances, 'khata_balances', 'khata_balances.person_id', '=', 'mis_people.id')
             ->select('mis_people.id', 'mis_people.name')
-            ->selectRaw('khata_balances.remaining as remaining')
+            ->selectRaw('khata_balances.receivable_remaining as receivable_remaining')
+            ->selectRaw('khata_balances.payable_remaining as payable_remaining')
             ->selectRaw('khata_balances.total as total')
             ->selectRaw('khata_balances.paid as paid')
             ->orderBy('mis_people.name')
@@ -50,10 +52,15 @@ class PersonKhataController extends Controller
             ->paginate(20)
             ->withQueryString()
             ->through(function (Person $person) {
+                $receivable = round((float) $person->getAttribute('receivable_remaining'), 2);
+                $payable = round((float) $person->getAttribute('payable_remaining'), 2);
+
                 return [
                     'id' => $person->id,
                     'name' => $person->name,
-                    'remaining' => round((float) $person->getAttribute('remaining'), 2),
+                    'receivableRemaining' => $receivable,
+                    'payableRemaining' => $payable,
+                    'remaining' => round(max($receivable, 0) + max($payable, 0), 2),
                     'total' => round((float) $person->getAttribute('total'), 2),
                 ];
             });
@@ -71,6 +78,8 @@ class PersonKhataController extends Controller
                     'total' => $totals['total'],
                     'paid' => $totals['paid'],
                     'remaining' => $totals['remaining'],
+                    'receivableRemaining' => $totals['receivableRemaining'],
+                    'payableRemaining' => $totals['payableRemaining'],
                     'payments' => $this->transactions->payments($person->id),
                 ];
             }

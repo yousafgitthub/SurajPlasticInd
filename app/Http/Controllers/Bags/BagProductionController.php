@@ -9,6 +9,7 @@ use App\Models\Mis\BagProduct;
 use App\Models\Mis\BagProductionBatch;
 use App\Models\Mis\Hall;
 use App\Models\Mis\Machine;
+use App\Models\Mis\Person;
 use App\Models\Mis\StockMovement;
 use App\Services\Mis\Bags\BagProductionService;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +43,7 @@ class BagProductionController extends Controller
             'products' => $this->productOptions(true),
             'halls' => $this->hallOptions(),
             'machines' => $this->machineOptions(),
+            'operators' => $this->operatorOptions(),
         ]);
     }
 
@@ -85,6 +87,7 @@ class BagProductionController extends Controller
             'products' => $this->productOptions(true),
             'halls' => $this->hallOptions(),
             'machines' => $this->machineOptions(),
+            'operators' => $this->operatorOptions(),
         ]);
     }
 
@@ -166,6 +169,21 @@ class BagProductionController extends Controller
                 'id' => $machine->id,
                 'name' => $machine->name,
                 'hallId' => $machine->hall_id,
+            ])
+            ->all();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function operatorOptions(): array
+    {
+        return Person::query()
+            ->whereHas('roles', fn ($q) => $q->where('role', 'worker'))
+            ->orderBy('name')
+            ->get(['id', 'name', 'phone'])
+            ->map(fn (Person $person) => [
+                'id' => $person->id,
+                'name' => $person->name,
+                'phone' => $person->phone,
             ])
             ->all();
     }

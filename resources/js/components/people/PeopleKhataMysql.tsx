@@ -65,6 +65,8 @@ type PersonRow = {
   id: number;
   name: string;
   remaining: number;
+  receivableRemaining: number;
+  payableRemaining: number;
   total: number;
 };
 
@@ -82,6 +84,8 @@ type Props = {
     total: number;
     paid: number;
     remaining: number;
+    receivableRemaining: number;
+    payableRemaining: number;
     payments: PaymentRow[];
   } | null;
   filters: { person?: string; q?: string };
@@ -109,11 +113,23 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
       },
     },
     {
-      id: "remaining",
-      header: "Remaining",
+      id: "receivable",
+      header: "Customer receivable",
       align: "right",
       cell: (row) => (
-        <span className={remainingClass(khataStatus(row.total, row.remaining))}>{formatPkr(row.remaining)}</span>
+        <span className={row.receivableRemaining > MONEY_EPS ? remainingClass("unpaid") : "khata-amount-muted"}>
+          {formatPkr(Math.max(row.receivableRemaining, 0))}
+        </span>
+      ),
+    },
+    {
+      id: "payable",
+      header: "Supplier payable",
+      align: "right",
+      cell: (row) => (
+        <span className={row.payableRemaining > MONEY_EPS ? remainingClass("unpaid") : "khata-amount-muted"}>
+          {formatPkr(Math.max(row.payableRemaining, 0))}
+        </span>
       ),
     },
     {
@@ -130,7 +146,7 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
     <ListingPage
       className="khata-page"
       title="Khata"
-      description="Outstanding and total for each person."
+      description="Customer receivable and supplier payable are shown separately. People with no open amount on either side are hidden."
       breadcrumbs={[{ label: "Home", href: "/" }, { label: "Khata" }]}
       filters={
         <SearchInput
@@ -187,16 +203,21 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
               value={<span className="khata-amount-paid">{formatPkr(ledger.paid)}</span>}
             />
             <SummaryCard
-              className={
-                detailStatus === "paid" || detailStatus === "empty"
-                  ? "khata-card-remaining is-settled"
-                  : detailStatus === "partial"
-                    ? "khata-card-remaining is-partial"
-                    : "khata-card-remaining"
-              }
-              label="Remaining"
+              className={ledger.receivableRemaining > MONEY_EPS ? "khata-card-remaining" : "khata-card-remaining is-settled"}
+              label="Customer receivable"
               value={
-                <span className={remainingClass(detailStatus)}>{formatPkr(ledger.remaining)}</span>
+                <span className={remainingClass(ledger.receivableRemaining > MONEY_EPS ? "unpaid" : "paid")}>
+                  {formatPkr(Math.max(ledger.receivableRemaining, 0))}
+                </span>
+              }
+            />
+            <SummaryCard
+              className={ledger.payableRemaining > MONEY_EPS ? "khata-card-remaining is-partial" : "khata-card-remaining is-settled"}
+              label="Supplier payable"
+              value={
+                <span className={remainingClass(ledger.payableRemaining > MONEY_EPS ? "unpaid" : "paid")}>
+                  {formatPkr(Math.max(ledger.payableRemaining, 0))}
+                </span>
               }
             />
           </div>
@@ -234,10 +255,16 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
                       </td>
                     </tr>
                   ))}
-                  {detailStatus !== "paid" && detailStatus !== "empty" ? (
+                  {ledger.receivableRemaining > MONEY_EPS ? (
                     <tr className="khata-outstanding-row">
-                      <td colSpan={2}>Outstanding remaining</td>
-                      <td className="text-right tabular-nums">{formatPkr(ledger.remaining)}</td>
+                      <td colSpan={2}>Customer receivable remaining</td>
+                      <td className="text-right tabular-nums">{formatPkr(ledger.receivableRemaining)}</td>
+                    </tr>
+                  ) : null}
+                  {ledger.payableRemaining > MONEY_EPS ? (
+                    <tr className="khata-outstanding-row">
+                      <td colSpan={2}>Supplier payable remaining</td>
+                      <td className="text-right tabular-nums">{formatPkr(ledger.payableRemaining)}</td>
                     </tr>
                   ) : null}
                 </tbody>

@@ -11,12 +11,22 @@ final class KhataTransactionService
         WHEN entry_type IN ('payment','receipt') THEN -amount
         ELSE 0 END), 0)";
 
+    public const ReceivableRemainingSql = "COALESCE(SUM(CASE
+        WHEN entry_type = 'receivable' THEN amount
+        WHEN entry_type = 'receipt' THEN -amount
+        ELSE 0 END), 0)";
+
+    public const PayableRemainingSql = "COALESCE(SUM(CASE
+        WHEN entry_type = 'payable' THEN amount
+        WHEN entry_type = 'payment' THEN -amount
+        ELSE 0 END), 0)";
+
     public const TotalSql = "COALESCE(SUM(CASE WHEN entry_type IN ('payable','receivable') THEN amount ELSE 0 END), 0)";
 
     public const PaidSql = "COALESCE(SUM(CASE WHEN entry_type IN ('payment','receipt') THEN amount ELSE 0 END), 0)";
 
     /**
-     * @return array{total: float, paid: float, remaining: float}
+     * @return array{total: float, paid: float, remaining: float, receivableRemaining: float, payableRemaining: float}
      */
     public function totals(int $personId): array
     {
@@ -24,13 +34,19 @@ final class KhataTransactionService
             ->where('person_id', $personId)
             ->selectRaw(self::TotalSql.' as total')
             ->selectRaw(self::PaidSql.' as paid')
-            ->selectRaw(self::RemainingSql.' as remaining')
+            ->selectRaw(self::ReceivableRemainingSql.' as receivable_remaining')
+            ->selectRaw(self::PayableRemainingSql.' as payable_remaining')
             ->first();
+
+        $receivable = round((float) ($row?->receivable_remaining ?? 0), 2);
+        $payable = round((float) ($row?->payable_remaining ?? 0), 2);
 
         return [
             'total' => round((float) ($row?->total ?? 0), 2),
             'paid' => round((float) ($row?->paid ?? 0), 2),
-            'remaining' => round((float) ($row?->remaining ?? 0), 2),
+            'receivableRemaining' => $receivable,
+            'payableRemaining' => $payable,
+            'remaining' => round(max($receivable, 0) + max($payable, 0), 2),
         ];
     }
 

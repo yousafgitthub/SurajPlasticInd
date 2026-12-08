@@ -1,5 +1,6 @@
 "use client";
 
+import { usePage } from "@inertiajs/react";
 import { useAppPathname as usePathname } from "@/lib/inertia-navigation";
 import { Leaf } from "lucide-react";
 import { useEffect } from "react";
@@ -10,9 +11,13 @@ import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const role = usePage<{ auth?: { user?: { role?: string } } }>().props.auth?.user?.role;
+
   useEffect(() => {
-    migrateFactoryStoreIfNeeded();
-  }, []);
+    if (role === "admin") {
+      migrateFactoryStoreIfNeeded();
+    }
+  }, [role]);
 
   return (
     <ShellProvider>

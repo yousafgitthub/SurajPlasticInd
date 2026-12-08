@@ -52,8 +52,8 @@ class PurchasesHubController extends Controller
             'receipts' => $receipts,
             'danaPurchases' => $purchases,
             'summaries' => [
-                'receiptCount' => PlasticReceipt::query()->count(),
-                'danaCount' => DanaPurchase::query()->count(),
+                'receiptCount' => PlasticReceipt::query()->where('status', $posted)->count(),
+                'danaCount' => DanaPurchase::query()->where('status', $posted)->count(),
                 'plasticOutstanding' => (float) MisMath::roundMoney(
                     (float) PlasticReceipt::query()->where('status', $posted)->sum('outstanding_amount'),
                 ),

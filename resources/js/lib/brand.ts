@@ -10,6 +10,9 @@ export type CompanyProfile = {
   name: string;
   address: string;
   phone: string;
+  email?: string;
+  whatsapp?: string;
+  hours?: string;
   receiptLanguage: ReceiptLanguage;
 };
 
@@ -17,6 +20,9 @@ export const DEFAULT_COMPANY: CompanyProfile = {
   name: BRAND_NAME,
   address: "",
   phone: "",
+  email: "",
+  whatsapp: "",
+  hours: "",
   receiptLanguage: "en",
 };
 
@@ -29,6 +35,9 @@ export function normalizeCompany(company?: Partial<CompanyProfile> | null): Comp
     name: company?.name?.trim() || BRAND_NAME,
     address: company?.address?.trim() || "",
     phone: company?.phone?.trim() || "",
+    email: company?.email?.trim() || "",
+    whatsapp: company?.whatsapp?.trim() || "",
+    hours: company?.hours?.trim() || "",
     receiptLanguage: normalizeReceiptLanguage(company?.receiptLanguage),
   };
 }

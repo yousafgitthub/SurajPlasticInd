@@ -98,6 +98,31 @@ class CompanySettingsTest extends TestCase
         $this->assertSame('', AppSetting::query()->where('setting_key', 'company_phone')->value('setting_value'));
     }
 
+    public function test_admin_can_save_public_website_contact_fields(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->put('/settings', [
+                'company_name' => 'New Suraj Plastic Industry',
+                'company_address' => 'Shop 12, Industrial Area, Lahore',
+                'company_phone' => '0300-1234567',
+                'company_email' => 'office@example.test',
+                'company_whatsapp' => '03001234567',
+                'company_hours' => 'Mon–Sat 9:00–18:00',
+                'receipt_language' => 'en',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->get('/settings')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('company.email', 'office@example.test')
+                ->where('company.whatsapp', '03001234567')
+                ->where('company.hours', 'Mon–Sat 9:00–18:00'));
+    }
+
     public function test_default_receipt_language_is_english(): void
     {
         $admin = User::factory()->admin()->create();

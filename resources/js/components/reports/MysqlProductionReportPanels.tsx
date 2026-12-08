@@ -1,6 +1,7 @@
 import { Link } from "@inertiajs/react";
-import { useMemo, useState } from "react";
-import { DataTable, SummaryCard, type DateRange } from "@/components/ui";
+import { useMemo } from "react";
+import { DataTable, FilterSelect, SummaryCard } from "@/components/ui";
+import { useServerRange } from "@/reports/useServerRange";
 import { formatKg } from "@/lib/format";
 import { ReportBars, ReportDonut, withPalette } from "@/reports/charts";
 import {
@@ -13,7 +14,14 @@ import type { ReportExportPayload } from "@/lib/reportDownload";
 import { ReportSection, ReportShell } from "./ReportShell";
 
 function useRange() {
-  return useState<DateRange>({ from: "", to: "" });
+  const server = useServerRange();
+  return {
+    range: server.range,
+    setRange: server.applyRange,
+    filters: server.filters,
+    options: server.options,
+    applyFilter: server.applyFilter,
+  };
 }
 
 export function DanaProductionMysqlReportPanel({
@@ -21,7 +29,7 @@ export function DanaProductionMysqlReportPanel({
 }: {
   report: { batches: DanaMysqlBatch[]; formula: string };
 }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const data = useMemo(() => aggregateDanaMysql(report.batches, range), [report.batches, range]);
 
   const exportPayload = useMemo((): ReportExportPayload => ({
@@ -151,13 +159,13 @@ export function BagProductionMysqlReportPanel({
 }: {
   report: { batches: BagMysqlBatch[]; formula: string };
 }) {
-  const [range, setRange] = useRange();
+  const { range, setRange, filters, options, applyFilter } = useRange();
   const data = useMemo(() => aggregateBagMysql(report.batches, range), [report.batches, range]);
 
   const exportPayload = useMemo((): ReportExportPayload => ({
     fileName: "bag-production-report",
     title: "Bag Production Report",
-    headers: ["Date", "Batch", "Product", "Hall", "Machine", "Dana KG", "Finished KG", "Waste KG", "Unaccounted KG"],
+    headers: ["Date", "Batch", "Product", "Hall", "Machine", "Dana KG", "Finished KG", "Difference KG", "Waste KG"],
     rows: data.batches.map((batch) => [
       batch.date,
       batch.number,
@@ -166,8 +174,8 @@ export function BagProductionMysqlReportPanel({
       batch.machineName,
       formatKg(batch.totalDanaKg),
       formatKg(batch.finishedKg),
+      formatKg(batch.differenceKg ?? batch.finishedKg - batch.totalDanaKg),
       formatKg(batch.wasteKg),
-      formatKg(batch.unaccountedKg),
     ]),
     totalRow: [
       "",
@@ -177,26 +185,38 @@ export function BagProductionMysqlReportPanel({
       "",
       formatKg(data.totals.danaKg),
       formatKg(data.totals.finishedKg),
+      formatKg(data.totals.differenceKg ?? data.totals.finishedKg - data.totals.danaKg),
       formatKg(data.totals.wasteKg),
-      formatKg(data.totals.unaccountedKg),
     ],
   }), [data]);
 
   return (
     <ReportShell
       title="Bag Production Report"
-      description="Posted bag batches from MySQL. Unaccounted KG = Dana input − finished − waste."
+      description="Posted bag batches. Difference = finished − Dana consumed. Waste = max(0, Dana consumed − finished)."
       range={range}
       onRangeChange={setRange}
+      filters={
+        options.products?.length ? (
+          <FilterSelect label="Product" value={filters.product_id} onChange={(event) => applyFilter("product_id", event.target.value)}>
+            <option value="">All products</option>
+            {options.products.map((row) => (
+              <option key={row.id} value={String(row.id)}>
+                {row.name}
+              </option>
+            ))}
+          </FilterSelect>
+        ) : null
+      }
       dataReady
-      sourceNote="Waste stays on the batch. Purchases, sales, expenses, and payments are not included."
+      sourceNote="Finished output can exceed Dana consumed. Positive difference is not waste. Purchases, sales, expenses, and payments are not included."
       exportPayload={exportPayload}
       summaries={
         <>
-          <SummaryCard label="Finished" value={`${formatKg(data.totals.finishedKg)} KG`} tone="emerald" />
-          <SummaryCard label="Dana used" value={`${formatKg(data.totals.danaKg)} KG`} />
+          <SummaryCard label="Dana consumed" value={`${formatKg(data.totals.danaKg)} KG`} />
+          <SummaryCard label="Finished bags" value={`${formatKg(data.totals.finishedKg)} KG`} tone="emerald" />
+          <SummaryCard label="Difference" value={`${formatKg(data.totals.differenceKg ?? data.totals.finishedKg - data.totals.danaKg)} KG`} tone="blue" />
           <SummaryCard label="Waste" value={`${formatKg(data.totals.wasteKg)} KG`} tone="warning" />
-          <SummaryCard label="Unaccounted" value={`${formatKg(data.totals.unaccountedKg)} KG`} tone="blue" />
         </>
       }
     >
@@ -261,8 +281,8 @@ export function BagProductionMysqlReportPanel({
             { id: "machine", header: "Machine", cell: (r) => r.machineName },
             { id: "dana", header: "Dana", align: "right", cell: (r) => formatKg(r.totalDanaKg) },
             { id: "fin", header: "Finished", align: "right", cell: (r) => formatKg(r.finishedKg) },
+            { id: "diff", header: "Difference", align: "right", cell: (r) => formatKg(r.differenceKg ?? r.finishedKg - r.totalDanaKg) },
             { id: "waste", header: "Waste", align: "right", cell: (r) => formatKg(r.wasteKg) },
-            { id: "un", header: "Unaccounted", align: "right", cell: (r) => formatKg(r.unaccountedKg) },
           ]}
           rows={data.batches}
           rowKey={(r) => String(r.id)}

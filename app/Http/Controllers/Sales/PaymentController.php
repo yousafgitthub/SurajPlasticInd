@@ -8,9 +8,11 @@ use App\Http\Requests\Sales\StorePaymentRequest;
 use App\Models\Mis\KhataEntry;
 use App\Models\Mis\PaymentDocument;
 use App\Models\Mis\Person;
+use App\Services\Mis\People\PersonService;
 use App\Services\Mis\Sales\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -114,6 +116,19 @@ class PaymentController extends Controller
         }
 
         return redirect()->route('sales.payments.show', $payment)->with('status', 'Payment cancelled.');
+    }
+
+    public function storePerson(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'role' => ['required', Rule::in(['customer', 'raw_supplier', 'dana_supplier'])],
+        ]);
+        $person = app(PersonService::class)
+            ->findOrCreateWithRole($data['name'], $data['phone'] ?? '', $data['role']);
+
+        return back()->with('status', 'Person added.')->with('createdPersonId', $person->id);
     }
 
     private function persist(StorePaymentRequest $request, ?PaymentDocument $payment): RedirectResponse

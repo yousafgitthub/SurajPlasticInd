@@ -26,7 +26,7 @@ export function PurchasesHubMysql({ receipts, danaPurchases, summaries }: Props)
   return (
     <ListingPage
       title="Purchases"
-      description="Supplier purchases from Plastic Receiving and Dana Purchases in MySQL. This hub links them — it does not create a second purchase or ledger module."
+      description="Supplier purchases from Waste Purchase and Dana Purchases in MySQL. This hub links them — it does not create a second purchase or ledger module."
       breadcrumbs={[
         { label: "Home", href: "/" },
         { label: "Sales & Purchases" },
@@ -34,7 +34,7 @@ export function PurchasesHubMysql({ receipts, danaPurchases, summaries }: Props)
       ]}
       actions={
         <>
-          <OutlineButton href="/raw-material/receiving/new">New plastic receipt</OutlineButton>
+          <OutlineButton href="/raw-material/receiving/new">New waste purchase</OutlineButton>
           <OutlineButton href="/dana/purchases/new">New Dana purchase</OutlineButton>
         </>
       }

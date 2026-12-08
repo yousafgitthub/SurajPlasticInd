@@ -27,10 +27,13 @@ final class DanaLotService
             'hall_id' => $hallId,
         ];
 
-        return StockLot::query()->lockForUpdate()->firstOrCreate($keys, [
-            'available_kg' => 0,
-            'avg_rate' => MisMath::roundMoney($avgRate),
-            'last_movement_at' => $at,
-        ]);
+        return StockLot::query()->lockForUpdate()->firstOrCreate(
+            ['lot_identity' => StockLotIdentity::hash($keys)],
+            $keys + [
+                'available_kg' => 0,
+                'avg_rate' => MisMath::roundMoney($avgRate),
+                'last_movement_at' => $at,
+            ],
+        );
     }
 }

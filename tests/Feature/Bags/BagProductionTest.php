@@ -94,8 +94,8 @@ class BagProductionTest extends TestCase
         $this->assertSame(DocumentStatus::Draft, $batch->status);
         $this->assertEqualsWithDelta(80.0, (float) $batch->total_dana_kg, 0.001);
         $this->assertEqualsWithDelta(70.0, (float) $batch->finished_kg, 0.001);
-        $this->assertEqualsWithDelta(5.0, (float) $batch->waste_kg, 0.001);
-        $this->assertEqualsWithDelta(5.0, (float) $batch->unaccounted_kg, 0.001);
+        $this->assertEqualsWithDelta(10.0, (float) $batch->waste_kg, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $batch->unaccounted_kg, 0.001);
         $this->assertEqualsWithDelta($available, (float) $lot->fresh()->available_kg, 0.001);
         $this->assertSame(0, StockMovement::query()->where('reference_type', 'bag_production')->count());
         $this->assertSame(0, StockLot::query()->where('stock_kind', 'finished')->count());
@@ -150,33 +150,158 @@ class BagProductionTest extends TestCase
         $this->assertEqualsWithDelta(115.0, (float) $finished->produced_kg, 0.001);
     }
 
-    public function test_finished_kg_may_exceed_dana_consumed(): void
+    public function test_finished_kg_greater_than_dana_is_valid_with_zero_waste(): void
     {
-        $cases = [
-            ['dana' => 50, 'finished' => 100, 'waste' => 0, 'unaccounted' => -50],
-            ['dana' => 50, 'finished' => 70, 'waste' => 5, 'unaccounted' => -25],
-            ['dana' => 100, 'finished' => 80, 'waste' => 10, 'unaccounted' => 10],
-        ];
+        $lot = $this->postedDanaLot(70);
+        $before = (float) $lot->available_kg;
 
-        foreach ($cases as $index => $case) {
-            $lot = $this->postedDanaLot($case['dana']);
-            $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($lot, [
-                'post' => true,
-                'inputs' => [['dana_lot_id' => $lot->id, 'qty_kg' => $case['dana']]],
-                'finished_kg' => $case['finished'],
-                'waste_kg' => $case['waste'],
-            ]))->assertRedirect();
+        $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($lot, [
+            'post' => true,
+            'inputs' => [['dana_lot_id' => $lot->id, 'qty_kg' => 70]],
+            'finished_kg' => 100,
+            'waste_kg' => 40,
+        ]))->assertRedirect();
 
-            $batch = BagProductionBatch::query()->orderByDesc('id')->firstOrFail();
-            $this->assertEqualsWithDelta($case['dana'], (float) $batch->total_dana_kg, 0.001, "case {$index} dana");
-            $this->assertEqualsWithDelta($case['finished'], (float) $batch->finished_kg, 0.001, "case {$index} finished");
-            $this->assertEqualsWithDelta($case['waste'], (float) $batch->waste_kg, 0.001, "case {$index} waste");
-            $this->assertEqualsWithDelta($case['unaccounted'], (float) $batch->unaccounted_kg, 0.001, "case {$index} unaccounted");
-            $this->assertEqualsWithDelta(0.0, (float) $lot->fresh()->available_kg, 0.001, "case {$index} lot remaining");
-        }
+        $batch = BagProductionBatch::query()->firstOrFail();
+        $this->assertSame(DocumentStatus::Posted, $batch->status);
+        $this->assertEqualsWithDelta(70.0, (float) $batch->total_dana_kg, 0.001);
+        $this->assertEqualsWithDelta(100.0, (float) $batch->finished_kg, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $batch->waste_kg, 0.001);
+        $this->assertEqualsWithDelta(-30.0, (float) $batch->unaccounted_kg, 0.001);
+        $this->assertEqualsWithDelta($before - 70, (float) $lot->fresh()->available_kg, 0.001);
+
+        $finished = StockLot::query()->where('stock_kind', 'finished')->where('product_id', $this->product->id)->firstOrFail();
+        $this->assertEqualsWithDelta(100.0, (float) $finished->available_kg, 0.001);
+        $this->assertEqualsWithDelta(100.0, (float) $finished->produced_kg, 0.001);
     }
 
-    public function test_decimal_quantities_save_and_unaccounted_is_correct(): void
+    public function test_finished_kg_less_than_dana_records_calculated_waste(): void
+    {
+        $lot = $this->postedDanaLot(100);
+        $before = (float) $lot->available_kg;
+
+        $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($lot, [
+            'post' => true,
+            'inputs' => [['dana_lot_id' => $lot->id, 'qty_kg' => 100]],
+            'finished_kg' => 90,
+            'waste_kg' => 0,
+        ]))->assertRedirect();
+
+        $batch = BagProductionBatch::query()->firstOrFail();
+        $this->assertEqualsWithDelta(100.0, (float) $batch->total_dana_kg, 0.001);
+        $this->assertEqualsWithDelta(90.0, (float) $batch->finished_kg, 0.001);
+        $this->assertEqualsWithDelta(10.0, (float) $batch->waste_kg, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $batch->unaccounted_kg, 0.001);
+        $this->assertEqualsWithDelta($before - 100, (float) $lot->fresh()->available_kg, 0.001);
+
+        $finished = StockLot::query()->where('stock_kind', 'finished')->where('product_id', $this->product->id)->firstOrFail();
+        $this->assertEqualsWithDelta(90.0, (float) $finished->available_kg, 0.001);
+        $this->assertSame(0, StockLot::query()->where('stock_kind', 'waste')->count());
+    }
+
+    public function test_equal_dana_and_finished_has_zero_waste(): void
+    {
+        $lot = $this->postedDanaLot(100);
+        $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($lot, [
+            'post' => true,
+            'inputs' => [['dana_lot_id' => $lot->id, 'qty_kg' => 100]],
+            'finished_kg' => 100,
+            'waste_kg' => 25,
+        ]))->assertRedirect();
+
+        $batch = BagProductionBatch::query()->firstOrFail();
+        $this->assertEqualsWithDelta(0.0, (float) $batch->waste_kg, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $batch->unaccounted_kg, 0.001);
+    }
+
+    public function test_multiple_dana_input_rows_are_summed(): void
+    {
+        $first = $this->postedDanaLot(40);
+        $second = $this->postedDanaLot(30);
+
+        $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($first, [
+            'post' => true,
+            'inputs' => [
+                ['dana_lot_id' => $first->id, 'qty_kg' => 40],
+                ['dana_lot_id' => $second->id, 'qty_kg' => 30],
+            ],
+            'finished_kg' => 100,
+            'waste_kg' => 99,
+        ]))->assertRedirect();
+
+        $batch = BagProductionBatch::query()->firstOrFail();
+        $this->assertEqualsWithDelta(70.0, (float) $batch->total_dana_kg, 0.001);
+        $this->assertEqualsWithDelta(100.0, (float) $batch->finished_kg, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $batch->waste_kg, 0.001);
+        $this->assertSame(2, $batch->inputs()->count());
+        $this->assertEqualsWithDelta(0.0, (float) $first->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $second->fresh()->available_kg, 0.001);
+
+        $finished = StockLot::query()->where('stock_kind', 'finished')->where('product_id', $this->product->id)->firstOrFail();
+        $this->assertEqualsWithDelta(100.0, (float) $finished->available_kg, 0.001);
+    }
+
+    public function test_negative_quantities_are_rejected(): void
+    {
+        $lot = $this->postedDanaLot(80);
+
+        $this->actingAs($this->admin)
+            ->from(route('bags.production.create'))
+            ->post(route('bags.production.store'), $this->payload($lot, [
+                'finished_kg' => -10,
+            ]))
+            ->assertSessionHasErrors('finished_kg');
+
+        $this->actingAs($this->admin)
+            ->from(route('bags.production.create'))
+            ->post(route('bags.production.store'), $this->payload($lot, [
+                'inputs' => [['dana_lot_id' => $lot->id, 'qty_kg' => -5]],
+            ]))
+            ->assertSessionHasErrors('inputs.0.qty_kg');
+
+        $this->assertSame(0, BagProductionBatch::query()->count());
+    }
+
+    public function test_client_submitted_waste_and_difference_are_ignored(): void
+    {
+        $lot = $this->postedDanaLot(70);
+        $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($lot, [
+            'post' => true,
+            'inputs' => [['dana_lot_id' => $lot->id, 'qty_kg' => 70]],
+            'finished_kg' => 100,
+            'waste_kg' => 55,
+            'difference_kg' => 1,
+            'unaccounted_kg' => 999,
+        ]))->assertRedirect();
+
+        $batch = BagProductionBatch::query()->firstOrFail();
+        $this->assertEqualsWithDelta(0.0, (float) $batch->waste_kg, 0.001);
+        $this->assertEqualsWithDelta(-30.0, (float) $batch->unaccounted_kg, 0.001);
+        $this->assertEqualsWithDelta(100.0, (float) $batch->finished_kg, 0.001);
+        $this->assertEqualsWithDelta(70.0, (float) $batch->total_dana_kg, 0.001);
+    }
+
+    public function test_same_idempotency_key_does_not_post_a_second_batch(): void
+    {
+        $lot = $this->postedDanaLot(80);
+        $key = (string) \Illuminate\Support\Str::uuid();
+        $payload = $this->payload($lot, ['post' => true]);
+
+        $this->actingAs($this->admin)
+            ->withHeaders(['Idempotency-Key' => $key])
+            ->post(route('bags.production.store'), $payload)
+            ->assertRedirect();
+
+        $this->actingAs($this->admin)
+            ->withHeaders(['Idempotency-Key' => $key])
+            ->post(route('bags.production.store'), $payload)
+            ->assertRedirect();
+
+        $this->assertSame(1, BagProductionBatch::query()->count());
+        $this->assertSame(2, StockMovement::query()->where('reference_type', 'bag_production')->count());
+    }
+
+    public function test_decimal_quantities_save_and_waste_is_calculated(): void
     {
         $lot = $this->postedDanaLot(90);
 
@@ -189,8 +314,180 @@ class BagProductionTest extends TestCase
         $batch = BagProductionBatch::query()->firstOrFail();
         $this->assertEqualsWithDelta(80.25, (float) $batch->total_dana_kg, 0.001);
         $this->assertEqualsWithDelta(70.50, (float) $batch->finished_kg, 0.001);
-        $this->assertEqualsWithDelta(4.25, (float) $batch->waste_kg, 0.001);
-        $this->assertEqualsWithDelta(5.50, (float) $batch->unaccounted_kg, 0.001);
+        $this->assertEqualsWithDelta(9.75, (float) $batch->waste_kg, 0.001);
+        $this->assertEqualsWithDelta(0.0, (float) $batch->unaccounted_kg, 0.001);
+    }
+
+    public function test_dana_options_group_same_category_and_color_across_lots(): void
+    {
+        $this->postedPurchasedDanaLot(100);
+        $this->postedPurchasedDanaLot(300);
+        $this->postedPurchasedDanaLot(50, 'Blue');
+
+        $this->actingAs($this->admin)
+            ->get(route('bags.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bags/production/new')
+                ->where('danaLots', function ($lots) {
+                    $rows = collect($lots);
+                    $white = $rows->first(fn ($lot) => ($lot['color'] ?? null) === 'White');
+                    $blue = $rows->first(fn ($lot) => ($lot['color'] ?? null) === 'Blue');
+
+                    return $rows->count() === 2
+                        && $white
+                        && $blue
+                        && ($white['categoryName'] ?? null) === 'Washing Dana — White'
+                        && ($blue['categoryName'] ?? null) === 'Washing Dana — White'
+                        && abs((float) $white['availableKg'] - 400.0) < 0.001
+                        && abs((float) $blue['availableKg'] - 50.0) < 0.001;
+                }));
+    }
+
+    public function test_same_color_different_dana_types_stay_separate_with_names(): void
+    {
+        $crystal = DanaCategory::query()->create([
+            'legacy_id' => 'dana_crystal_test',
+            'name' => 'Crystal - dana',
+            'kind' => 'washing',
+            'default_color' => 'Natural',
+            'creates_dana_stock' => true,
+            'is_active' => true,
+        ]);
+
+        $this->postedPurchasedDanaLot(100, 'Natural');
+        $this->postedPurchasedDanaLot(400, 'Natural', $crystal);
+
+        $this->actingAs($this->admin)
+            ->get(route('bags.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bags/production/new')
+                ->where('danaLots', function ($lots) {
+                    $rows = collect($lots)->where('color', 'Natural')->values();
+                    $washing = $rows->first(fn ($lot) => ($lot['categoryName'] ?? null) === 'Washing Dana — White');
+                    $crystal = $rows->first(fn ($lot) => ($lot['categoryName'] ?? null) === 'Crystal - dana');
+
+                    return $rows->count() === 2
+                        && $washing
+                        && $crystal
+                        && abs((float) $washing['availableKg'] - 100.0) < 0.001
+                        && abs((float) $crystal['availableKg'] - 400.0) < 0.001;
+                }));
+    }
+
+    public function test_grouped_dana_input_allocates_fifo_across_underlying_lots(): void
+    {
+        $first = $this->postedPurchasedDanaLot(100);
+        $second = $this->postedPurchasedDanaLot(300);
+
+        $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($first, [
+            'inputs' => [[
+                'category_id' => $this->whiteDana->id,
+                'color' => 'White',
+                'qty_kg' => 250,
+            ]],
+            'finished_kg' => 240,
+            'post' => true,
+        ]))->assertRedirect();
+
+        $this->assertEqualsWithDelta(0.0, (float) $first->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(150.0, (float) $second->fresh()->available_kg, 0.001);
+
+        $batch = BagProductionBatch::query()->with('inputs')->firstOrFail();
+        $this->assertCount(2, $batch->inputs);
+        $this->assertEqualsWithDelta(100.0, (float) $batch->inputs[0]->qty_kg, 0.001);
+        $this->assertEqualsWithDelta(150.0, (float) $batch->inputs[1]->qty_kg, 0.001);
+        $this->assertSame($first->id, (int) $batch->inputs[0]->dana_lot_id);
+        $this->assertSame($second->id, (int) $batch->inputs[1]->dana_lot_id);
+    }
+
+    public function test_purchased_and_manufactured_dana_of_same_type_are_grouped(): void
+    {
+        $purchased = $this->postedPurchasedDanaLot(100);
+        $manufactured = $this->postedDanaLot(80);
+
+        $this->actingAs($this->admin)
+            ->get(route('bags.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bags/production/new')
+                ->where('danaLots', function ($lots) {
+                    $rows = collect($lots);
+
+                    return $rows->count() === 1
+                        && abs((float) ($rows->first()['availableKg'] ?? 0) - 180.0) < 0.001;
+                }));
+
+        $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($purchased, [
+            'inputs' => [[
+                'category_id' => $this->whiteDana->id,
+                'color' => 'White',
+                'qty_kg' => 150,
+            ]],
+            'finished_kg' => 140,
+            'post' => true,
+        ]))->assertRedirect();
+
+        $this->assertEqualsWithDelta(0.0, (float) $purchased->fresh()->available_kg, 0.001);
+        $this->assertEqualsWithDelta(30.0, (float) $manufactured->fresh()->available_kg, 0.001);
+    }
+
+    public function test_grouped_dana_input_rejects_insufficient_combined_stock(): void
+    {
+        $this->postedPurchasedDanaLot(10);
+        $this->postedPurchasedDanaLot(10);
+
+        $this->actingAs($this->admin)->post(route('bags.production.store'), [
+            'batch_date' => now('Asia/Karachi')->toDateString(),
+            'product_id' => $this->product->id,
+            'hall_id' => $this->hall->id,
+            'machine_id' => $this->bagMachine->id,
+            'operator' => 'Imran',
+            'shift' => 'Day',
+            'notes' => 'Test bag batch',
+            'inputs' => [[
+                'category_id' => $this->whiteDana->id,
+                'color' => 'White',
+                'qty_kg' => 25,
+            ]],
+            'finished_kg' => 20,
+            'post' => false,
+        ])->assertSessionHasErrors();
+    }
+
+    public function test_create_form_includes_workers_for_operator_dropdown(): void
+    {
+        $worker = Person::query()->create(['name' => 'Bag Operator', 'phone' => '']);
+        $worker->roles()->create(['role' => 'worker']);
+
+        $this->actingAs($this->admin)
+            ->get(route('bags.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bags/production/new')
+                ->has('operators')
+                ->where('operators', fn ($operators) => collect($operators)->contains(
+                    fn ($operator) => ($operator['name'] ?? null) === 'Bag Operator',
+                )));
+    }
+
+    public function test_draft_batch_keeps_existing_free_text_operator_on_edit(): void
+    {
+        $lot = $this->postedDanaLot();
+        $this->actingAs($this->admin)->post(route('bags.production.store'), $this->payload($lot, [
+            'operator' => 'Imran Free Text',
+        ]))->assertRedirect();
+
+        $batch = BagProductionBatch::query()->firstOrFail();
+        $this->assertSame('Imran Free Text', $batch->operator);
+
+        $this->actingAs($this->admin)
+            ->get(route('bags.production.edit', $batch))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bags/production/id/edit')
+                ->where('batch.operator', 'Imran Free Text'));
     }
 
     public function test_operator_and_finished_kg_are_required(): void
@@ -292,6 +589,28 @@ class BagProductionTest extends TestCase
             'waste_kg' => 5,
             'post' => false,
         ], $overrides);
+    }
+
+    private function postedPurchasedDanaLot(float $qtyKg = 40, string $color = 'White', ?DanaCategory $category = null): StockLot
+    {
+        $category ??= $this->whiteDana;
+
+        $this->actingAs($this->admin)->post(route('dana.purchases.store'), [
+            'purchase_date' => now('Asia/Karachi')->toDateString(),
+            'person_id' => $this->supplier->id,
+            'notes' => 'Dana for bags',
+            'paid_amount' => 0,
+            'lines' => [[
+                'category_id' => $category->id,
+                'color' => $color,
+                'qty_bags' => 1,
+                'qty_kg' => $qtyKg,
+                'rate_per_kg' => 50,
+            ]],
+            'post' => true,
+        ])->assertRedirect();
+
+        return StockLot::query()->where('stock_kind', 'dana')->orderByDesc('id')->firstOrFail();
     }
 
     private function postedDanaLot(float $goodKg = 80): StockLot

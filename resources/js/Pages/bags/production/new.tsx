@@ -4,6 +4,7 @@ import type {
   BagDanaLotOption,
   BagHallOption,
   BagMachineOption,
+  BagOperatorOption,
   BagProductOption,
 } from "@/components/bags/bagProductionTypes";
 
@@ -13,12 +14,14 @@ export default function Page({
   products,
   halls,
   machines,
+  operators,
 }: {
   batch: BagBatchDetail | null;
   danaLots: BagDanaLotOption[];
   products: BagProductOption[];
   halls: BagHallOption[];
   machines: BagMachineOption[];
+  operators: BagOperatorOption[];
 }) {
   return (
     <BagProductionFormMysql
@@ -27,6 +30,7 @@ export default function Page({
       products={products}
       halls={halls}
       machines={machines}
+      operators={operators}
     />
   );
 }

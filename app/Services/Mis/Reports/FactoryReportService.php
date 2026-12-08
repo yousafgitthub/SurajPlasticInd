@@ -19,20 +19,27 @@ use App\Models\Mis\SortingBatch;
 use App\Models\Mis\StockLot;
 use App\Models\Mis\StockMovement;
 use App\Support\Mis\MisMath;
+use App\Support\Mis\ReportFilters;
 
 final class FactoryReportService
 {
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function rawPlastic(): array
+    public function rawPlastic(array $filters = []): array
     {
         $posted = DocumentStatus::Posted->value;
 
-        $receipts = PlasticReceipt::query()
+        $receiptQuery = PlasticReceipt::query()
             ->with(['person:id,name', 'lines.category:id,name'])
-            ->where('status', $posted)
+            ->where('status', $posted);
+        ReportFilters::constrainDate($receiptQuery, 'receipt_date', $filters);
+        if (! empty($filters['person_id'])) {
+            $receiptQuery->where('person_id', $filters['person_id']);
+        }
+        $receipts = $receiptQuery
             ->orderByDesc('receipt_date')
             ->orderByDesc('id')
             ->get()
@@ -57,9 +64,11 @@ final class FactoryReportService
             })
             ->all();
 
-        $sortings = SortingBatch::query()
+        $sortingQuery = SortingBatch::query()
             ->with('outputs')
-            ->where('status', $posted)
+            ->where('status', $posted);
+        ReportFilters::constrainDate($sortingQuery, 'batch_date', $filters);
+        $sortings = $sortingQuery
             ->orderByDesc('batch_date')
             ->orderByDesc('id')
             ->get()
@@ -96,14 +105,18 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function danaStock(): array
+    public function danaStock(array $filters = []): array
     {
-        $lots = StockLot::query()
+        $lotQuery = StockLot::query()
             ->where('stock_kind', 'dana')
-            ->where('available_kg', '>', MisMath::KG_EPS)
-            ->get(['id', 'category_id', 'color', 'dana_source', 'available_kg']);
+            ->where('available_kg', '>', MisMath::KG_EPS);
+        if (! empty($filters['color'])) {
+            $lotQuery->where('color', $filters['color']);
+        }
+        $lots = $lotQuery->get(['id', 'category_id', 'color', 'dana_source', 'available_kg']);
 
         $categories = DanaCategory::query()->pluck('name', 'id');
         $typeRows = [];
@@ -130,8 +143,15 @@ final class FactoryReportService
             }
         }
 
-        $movements = StockMovement::query()
-            ->whereHas('lot', fn ($q) => $q->where('stock_kind', 'dana'))
+        $movementQuery = StockMovement::query()
+            ->whereHas('lot', function ($q) use ($filters) {
+                $q->where('stock_kind', 'dana');
+                if (! empty($filters['color'])) {
+                    $q->where('color', $filters['color']);
+                }
+            });
+        ReportFilters::constrainDate($movementQuery, 'occurred_at', $filters);
+        $movements = $movementQuery
             ->orderByDesc('occurred_at')
             ->limit(200)
             ->get(['id', 'movement_type', 'qty_kg', 'occurred_at', 'note'])
@@ -158,16 +178,19 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function waste(): array
+    public function waste(array $filters = []): array
     {
         $posted = DocumentStatus::Posted->value;
         $rows = [];
 
-        $danaBatches = DanaProductionBatch::query()
+        $danaQuery = DanaProductionBatch::query()
             ->with(['wastes.category:id,name', 'hall:id,name', 'machine:id,name'])
-            ->where('status', $posted)
+            ->where('status', $posted);
+        ReportFilters::constrainDate($danaQuery, 'batch_date', $filters);
+        $danaBatches = $danaQuery
             ->orderByDesc('batch_date')
             ->get();
 
@@ -185,10 +208,12 @@ final class FactoryReportService
             }
         }
 
-        $bagBatches = BagProductionBatch::query()
+        $bagQuery = BagProductionBatch::query()
             ->with(['hall:id,name', 'machine:id,name'])
             ->where('status', $posted)
-            ->where('waste_kg', '>', MisMath::KG_EPS)
+            ->where('waste_kg', '>', MisMath::KG_EPS);
+        ReportFilters::constrainDate($bagQuery, 'batch_date', $filters);
+        $bagBatches = $bagQuery
             ->orderByDesc('batch_date')
             ->get();
 
@@ -211,13 +236,18 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function finishedStock(): array
+    public function finishedStock(array $filters = []): array
     {
-        $lots = StockLot::query()
+        $lotQuery = StockLot::query()
             ->with('product:id,name')
-            ->where('stock_kind', 'finished')
+            ->where('stock_kind', 'finished');
+        if (! empty($filters['product_id'])) {
+            $lotQuery->where('product_id', $filters['product_id']);
+        }
+        $lots = $lotQuery
             ->orderByDesc('available_kg')
             ->get();
 
@@ -235,15 +265,19 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function khata(): array
+    public function khata(array $filters = []): array
     {
-        $people = Person::query()
+        $peopleQuery = Person::query()
             ->with('roles')
             ->whereHas('khataEntries')
-            ->orderBy('name')
-            ->get();
+            ->orderBy('name');
+        if (! empty($filters['person_id'])) {
+            $peopleQuery->where('id', $filters['person_id']);
+        }
+        $people = $peopleQuery->get();
 
         $entriesByPerson = KhataEntry::query()
             ->orderBy('entry_date')
@@ -289,13 +323,19 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function payroll(): array
+    public function payroll(array $filters = []): array
     {
-        $payrolls = PayrollDocument::query()
+        $payrollQuery = PayrollDocument::query()
             ->with('person:id,name')
-            ->where('status', '!=', DocumentStatus::Cancelled)
+            ->where('status', '!=', DocumentStatus::Cancelled);
+        ReportFilters::constrainDate($payrollQuery, 'period_end', $filters);
+        if (! empty($filters['person_id'])) {
+            $payrollQuery->where('person_id', $filters['person_id']);
+        }
+        $payrolls = $payrollQuery
             ->orderByDesc('period_end')
             ->orderByDesc('id')
             ->get()
@@ -315,9 +355,10 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function expenses(): array
+    public function expenses(array $filters = []): array
     {
         $hallNames = Hall::query()->get(['id', 'name', 'legacy_id']);
         $map = ['general' => 'General', 'hall_general' => 'General'];
@@ -328,22 +369,36 @@ final class FactoryReportService
             }
         }
 
-        $expenses = Expense::query()
-            ->with('category:id,name')
-            ->where('status', DocumentStatus::Posted)
+        $expenseQuery = Expense::query()
+            ->with(['category:id,name', 'person:id,name'])
+            ->where('status', DocumentStatus::Posted);
+        ReportFilters::constrainDate($expenseQuery, 'expense_date', $filters);
+        if (! empty($filters['category_id'])) {
+            $expenseQuery->where('category_id', $filters['category_id']);
+        }
+        if (! empty($filters['person_id'])) {
+            $expenseQuery->where('person_id', $filters['person_id']);
+        }
+        $expenses = $expenseQuery
             ->orderByDesc('expense_date')
             ->orderByDesc('id')
             ->get()
             ->map(function (Expense $expense) use ($map) {
                 $hallRef = (string) $expense->hall_ref;
+                $amount = (float) $expense->amount;
+                $paid = (float) $expense->paid_amount;
 
                 return [
                     'id' => $expense->id,
                     'date' => $expense->expense_date?->format('Y-m-d'),
                     'number' => $expense->number,
                     'categoryName' => $expense->category?->name ?? '—',
+                    'personName' => $expense->person?->name,
                     'hallName' => $map[$hallRef] ?? ($hallRef === '' ? 'General' : $hallRef),
-                    'amount' => (float) $expense->amount,
+                    'amount' => $amount,
+                    'paidAmount' => $paid,
+                    'remainingAmount' => (float) MisMath::outstanding($amount, $paid),
+                    'paymentStatus' => $expense->payment_status,
                     'paymentMethod' => $expense->payment_method,
                     'description' => $expense->description,
                 ];
@@ -354,13 +409,19 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function danaPurchases(): array
+    public function danaPurchases(array $filters = []): array
     {
-        $purchases = DanaPurchase::query()
+        $purchaseQuery = DanaPurchase::query()
             ->with('person:id,name')
-            ->where('status', DocumentStatus::Posted)
+            ->where('status', DocumentStatus::Posted);
+        ReportFilters::constrainDate($purchaseQuery, 'purchase_date', $filters);
+        if (! empty($filters['person_id'])) {
+            $purchaseQuery->where('person_id', $filters['person_id']);
+        }
+        $purchases = $purchaseQuery
             ->orderByDesc('purchase_date')
             ->orderByDesc('id')
             ->get()
@@ -380,13 +441,19 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function sales(): array
+    public function sales(array $filters = []): array
     {
-        $invoices = SalesInvoice::query()
+        $invoiceQuery = SalesInvoice::query()
             ->with('person:id,name')
-            ->where('status', DocumentStatus::Posted)
+            ->where('status', DocumentStatus::Posted);
+        ReportFilters::constrainDate($invoiceQuery, 'invoice_date', $filters);
+        if (! empty($filters['person_id'])) {
+            $invoiceQuery->where('person_id', $filters['person_id']);
+        }
+        $invoices = $invoiceQuery
             ->orderByDesc('invoice_date')
             ->orderByDesc('id')
             ->get()
@@ -407,12 +474,18 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function payments(): array
+    public function payments(array $filters = []): array
     {
-        $payments = PaymentDocument::query()
-            ->where('status', DocumentStatus::Posted)
+        $paymentQuery = PaymentDocument::query()
+            ->where('status', DocumentStatus::Posted);
+        ReportFilters::constrainDate($paymentQuery, 'payment_date', $filters);
+        if (! empty($filters['person_id'])) {
+            $paymentQuery->where('person_id', $filters['person_id']);
+        }
+        $payments = $paymentQuery
             ->orderByDesc('payment_date')
             ->get(['id', 'payment_date', 'amount'])
             ->map(fn (PaymentDocument $payment) => [
@@ -426,30 +499,32 @@ final class FactoryReportService
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function financialOverview(): array
+    public function financialOverview(array $filters = []): array
     {
         return [
-            ...$this->rawPlastic(),
-            ...$this->danaPurchases(),
-            ...$this->sales(),
-            ...$this->expenses(),
-            ...$this->payroll(),
-            ...$this->payments(),
-            ...$this->khata(),
+            ...$this->rawPlastic($filters),
+            ...$this->danaPurchases($filters),
+            ...$this->sales($filters),
+            ...$this->expenses($filters),
+            ...$this->payroll($filters),
+            ...$this->payments($filters),
+            ...$this->khata($filters),
             'note' => 'Totals are operational money from posted MySQL documents. This is not a profit report — full costing is not defined.',
         ];
     }
 
     /**
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function stock(): array
+    public function stock(array $filters = []): array
     {
         return [
-            'dana' => $this->danaStock(),
-            'finished' => $this->finishedStock(),
+            'dana' => $this->danaStock($filters),
+            'finished' => $this->finishedStock($filters),
         ];
     }
 }

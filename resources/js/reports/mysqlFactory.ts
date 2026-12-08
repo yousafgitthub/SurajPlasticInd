@@ -81,8 +81,12 @@ export type MysqlExpenseRow = {
   date: string;
   number: string;
   categoryName: string;
+  personName?: string | null;
   hallName: string;
   amount: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  paymentStatus?: string;
   paymentMethod: string;
   description: string;
 };
@@ -247,9 +251,13 @@ export function aggregateExpenses(expenses: MysqlExpenseRow[], range: DateRange)
     hall.count += 1;
     byHall.set(expense.hallName, hall);
   }
+  const total = roundMoney(rows.reduce((sum, row) => sum + row.amount, 0));
+  const paid = roundMoney(rows.reduce((sum, row) => sum + (row.paidAmount ?? 0), 0));
   return {
     expenses: rows,
-    total: roundMoney(rows.reduce((sum, row) => sum + row.amount, 0)),
+    total,
+    paid,
+    remaining: roundMoney(Math.max(total - paid, 0)),
     categoryRows: Array.from(byCategory.values()).sort((a, b) => b.amount - a.amount),
     hallRows: Array.from(byHall.values()).sort((a, b) => b.amount - a.amount),
   };

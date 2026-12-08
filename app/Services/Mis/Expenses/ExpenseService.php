@@ -6,6 +6,7 @@ use App\Enums\DocumentStatus;
 use App\Models\Mis\Expense;
 use App\Models\Mis\ExpenseCategory;
 use App\Models\Mis\Hall;
+use App\Models\Mis\Person;
 use App\Services\Mis\DocumentNumberService;
 use App\Support\Mis\MisMath;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -28,7 +29,7 @@ final class ExpenseService
     public function paginate(array $filters): LengthAwarePaginator
     {
         $query = Expense::query()
-            ->with('category:id,name')
+            ->with(['category:id,name', 'person:id,name'])
             ->orderByDesc('expense_date')
             ->orderByDesc('id');
 
@@ -41,6 +42,12 @@ final class ExpenseService
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
+        if (! empty($filters['payment_status'])) {
+            $query->where('payment_status', $filters['payment_status']);
+        }
+        if (! empty($filters['person_id'])) {
+            $query->where('person_id', $filters['person_id']);
+        }
         if (! empty($filters['from'])) {
             $query->whereDate('expense_date', '>=', $filters['from']);
         }
@@ -51,7 +58,9 @@ final class ExpenseService
             $needle = '%'.$filters['q'].'%';
             $query->where(function ($inner) use ($needle) {
                 $inner->where('number', 'like', $needle)
-                    ->orWhere('description', 'like', $needle);
+                    ->orWhere('description', 'like', $needle)
+                    ->orWhere('attachment_name', 'like', $needle)
+                    ->orWhereHas('person', fn ($person) => $person->where('name', 'like', $needle));
             });
         }
 
@@ -64,18 +73,23 @@ final class ExpenseService
     }
 
     /**
-     * @return array{postedCount: int, postedAmount: float}
+     * @return array{postedCount: int, postedAmount: float, postedPaidAmount: float, postedOutstandingAmount: float}
      */
     public function postedSummaries(): array
     {
         $row = Expense::query()
             ->where('status', DocumentStatus::Posted)
-            ->selectRaw('COUNT(*) as posted_count, COALESCE(SUM(amount), 0) as posted_amount')
+            ->selectRaw('COUNT(*) as posted_count, COALESCE(SUM(amount), 0) as posted_amount, COALESCE(SUM(paid_amount), 0) as posted_paid_amount')
             ->first();
+
+        $postedAmount = (float) ($row->posted_amount ?? 0);
+        $postedPaid = (float) ($row->posted_paid_amount ?? 0);
 
         return [
             'postedCount' => (int) ($row->posted_count ?? 0),
-            'postedAmount' => (float) ($row->posted_amount ?? 0),
+            'postedAmount' => $postedAmount,
+            'postedPaidAmount' => $postedPaid,
+            'postedOutstandingAmount' => (float) MisMath::outstanding($postedAmount, $postedPaid),
         ];
     }
 
@@ -95,20 +109,21 @@ final class ExpenseService
             throw new InvalidArgumentException('Enter an expense amount greater than zero.');
         }
 
+        $paidAmount = $this->resolvePaidAmount($payload, $amount);
+        if ($paidAmount - $amount > 0.01) {
+            throw new InvalidArgumentException('Paid amount cannot be more than the expense total.');
+        }
+
         $date = (string) ($payload['expense_date'] ?? '');
         if ($date === '') {
             throw new InvalidArgumentException('Enter the expense date.');
         }
 
         $hallRef = $this->normalizeHallRef((string) ($payload['hall_ref'] ?? self::GENERAL_HALL));
-
         $method = (string) ($payload['payment_method'] ?? 'cash');
-        $paymentStatus = (string) ($payload['payment_status'] ?? 'paid');
-        if (! in_array($paymentStatus, ['paid', 'unpaid'], true)) {
-            $paymentStatus = 'paid';
-        }
+        $personId = $this->resolvePersonId($payload['person_id'] ?? null);
 
-        return DB::transaction(function () use ($existing, $payload, $category, $amount, $date, $hallRef, $method, $paymentStatus, $userId) {
+        return DB::transaction(function () use ($existing, $payload, $category, $amount, $paidAmount, $date, $hallRef, $method, $personId, $userId) {
             if ($existing) {
                 $locked = Expense::query()->lockForUpdate()->findOrFail($existing->id);
                 if ($locked->status !== DocumentStatus::Draft) {
@@ -126,17 +141,19 @@ final class ExpenseService
             $doc->fill([
                 'expense_date' => $date,
                 'category_id' => $category->id,
+                'person_id' => $personId,
                 'hall_ref' => $hallRef,
                 'amount' => $amount,
+                'paid_amount' => $paidAmount,
                 'payment_method' => $method,
                 'description' => trim((string) ($payload['description'] ?? '')),
                 'attachment_name' => trim((string) ($payload['attachment_name'] ?? '')),
-                'payment_status' => $paymentStatus,
+                'payment_status' => $this->paymentStatus($amount, $paidAmount),
                 'status' => DocumentStatus::Draft,
             ]);
             $doc->save();
 
-            return $doc->fresh('category');
+            return $doc->fresh(['category', 'person']);
         });
     }
 
@@ -162,6 +179,22 @@ final class ExpenseService
             ->map(fn (ExpenseCategory $category) => [
                 'id' => $category->id,
                 'name' => $category->name,
+            ])
+            ->all();
+    }
+
+    /**
+     * @return list<array{id: int, name: string}>
+     */
+    public function personOptions(): array
+    {
+        return Person::query()
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get(['id', 'name'])
+            ->map(fn (Person $person) => [
+                'id' => $person->id,
+                'name' => $person->name,
             ])
             ->all();
     }
@@ -219,7 +252,7 @@ final class ExpenseService
      */
     public function transform(Expense $expense): array
     {
-        $expense->loadMissing('category');
+        $expense->loadMissing(['category', 'person']);
 
         return $this->listRow($expense, $this->hallNameMap());
     }
@@ -231,6 +264,8 @@ final class ExpenseService
     private function listRow(Expense $expense, array $hallNames): array
     {
         $hallRef = (string) $expense->hall_ref;
+        $amount = (float) $expense->amount;
+        $paid = (float) $expense->paid_amount;
 
         return [
             'id' => $expense->id,
@@ -238,15 +273,53 @@ final class ExpenseService
             'date' => $expense->expense_date?->format('Y-m-d'),
             'category_id' => $expense->category_id,
             'category' => $expense->category?->name ?? '—',
+            'person_id' => $expense->person_id,
+            'person' => $expense->person?->name,
             'hall_ref' => $hallRef === '' ? self::GENERAL_HALL : $hallRef,
             'hall' => $this->labelFromMap($hallRef, $hallNames),
-            'amount' => (float) $expense->amount,
+            'amount' => $amount,
+            'paid_amount' => $paid,
+            'remaining_amount' => (float) MisMath::outstanding($amount, $paid),
             'payment_method' => $expense->payment_method,
             'payment_status' => $expense->payment_status,
             'description' => $expense->description,
             'attachment_name' => $expense->attachment_name,
             'status' => $expense->status->value,
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolvePaidAmount(array $payload, float $amount): float
+    {
+        if (array_key_exists('paid_amount', $payload) && $payload['paid_amount'] !== '' && $payload['paid_amount'] !== null) {
+            return (float) MisMath::roundMoney((float) $payload['paid_amount']);
+        }
+
+        $status = (string) ($payload['payment_status'] ?? 'paid');
+
+        return $status === 'unpaid' ? 0.0 : $amount;
+    }
+
+    private function resolvePersonId(mixed $personId): ?int
+    {
+        $id = (int) $personId;
+
+        return $id > 0 ? $id : null;
+    }
+
+    private function paymentStatus(float $amount, float $paidAmount): string
+    {
+        $remaining = (float) MisMath::outstanding($amount, $paidAmount);
+        if ($remaining <= 0.01) {
+            return 'paid';
+        }
+        if ($paidAmount <= 0.01) {
+            return 'unpaid';
+        }
+
+        return 'partial';
     }
 
     /**

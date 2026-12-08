@@ -6,15 +6,18 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Mis\QuickStoreDanaCategoryRequest;
 use App\Http\Requests\Mis\QuickStoreExpenseCategoryRequest;
 use App\Http\Requests\Mis\QuickStoreHallRequest;
+use App\Http\Requests\Mis\QuickStoreMachineRequest;
 use App\Http\Requests\Mis\QuickStoreMaterialCategoryRequest;
 use App\Http\Requests\Mis\QuickStoreMaterialColorRequest;
 use App\Http\Requests\Mis\QuickStoreOperatorRequest;
+use App\Http\Requests\Mis\QuickStoreProductRequest;
+use App\Models\Mis\BagProduct;
 use App\Models\Mis\DanaCategory;
 use App\Models\Mis\ExpenseCategory;
 use App\Models\Mis\Hall;
+use App\Models\Mis\Machine;
 use App\Models\Mis\MaterialCategory;
 use App\Models\Mis\MaterialColor;
-use App\Models\Mis\Person;
 use App\Support\Mis\MaterialColorCode;
 use Illuminate\Http\RedirectResponse;
 
@@ -100,5 +103,30 @@ class QuickMasterDataController extends Controller
         return back()
             ->with('status', 'Operator added.')
             ->with('createdOperatorId', $person->id);
+    }
+
+    public function storeProduct(QuickStoreProductRequest $request): RedirectResponse
+    {
+        $product = BagProduct::query()->create([
+            'name' => $request->string('name')->toString(),
+            'is_active' => true,
+        ]);
+
+        return back()
+            ->with('status', 'Product added.')
+            ->with('createdProductId', $product->id);
+    }
+
+    public function storeMachine(QuickStoreMachineRequest $request): RedirectResponse
+    {
+        $machine = Machine::query()->create([
+            'hall_id' => $request->integer('hall_id'),
+            'name' => $request->string('name')->toString(),
+            'is_active' => true,
+        ]);
+
+        return back()
+            ->with('status', 'Machine added.')
+            ->with('createdMachineId', $machine->id);
     }
 }

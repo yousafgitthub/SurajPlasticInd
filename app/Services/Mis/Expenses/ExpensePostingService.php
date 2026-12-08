@@ -29,6 +29,8 @@ final class ExpensePostingService
                 throw new RuntimeException('Expense already posted.');
             }
 
+            // Posted cost is the full expense total. Unpaid/partial amounts are not
+            // written to Khata until an owner-approved credit-expense rule exists.
             FinanceLogEntry::query()->create([
                 'log_date' => $locked->expense_date,
                 'entry_type' => 'expense_out',

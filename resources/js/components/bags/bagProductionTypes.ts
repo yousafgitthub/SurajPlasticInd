@@ -3,11 +3,12 @@ import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTy
 export type BagHallOption = { id: number; name: string };
 export type BagMachineOption = { id: number; name: string; hallId: number };
 export type BagProductOption = { id: number; name: string; active?: boolean };
+export type BagOperatorOption = { id: number; name: string; phone?: string | null };
 export type BagDanaLotOption = {
-  id: number;
+  key: string;
+  categoryId: number;
   categoryName?: string;
   color: string;
-  source: string | null;
   availableKg: number;
 };
 
@@ -19,6 +20,7 @@ export type BagBatchRow = {
   finished_kg: number;
   waste_kg: number;
   total_dana_kg: number;
+  difference_kg?: number;
   unaccounted_kg: number;
   status: string;
   product?: { id: number; name: string } | null;
@@ -42,10 +44,19 @@ export type BagBatchDetail = {
   finishedKg: number;
   wasteKg: number;
   totalDanaKg: number;
+  differenceKg?: number;
   unaccountedKg: number;
   status: string;
   postedAt?: string | null;
-  inputs: { id: number; danaLotId: number; qtyKg: number; lotLabel: string }[];
+  inputs: {
+    id: number;
+    danaLotId: number;
+    qtyKg: number;
+    lotLabel: string;
+    categoryId?: number;
+    color?: string;
+    groupKey?: string;
+  }[];
 };
 
 export type BagMovementRow = {

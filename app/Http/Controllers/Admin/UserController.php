@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\User;
+use App\Services\Admin\LastAdministratorGuard;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -72,16 +74,30 @@ class UserController extends Controller
 
     public function update(UpdateUserRequest $request, User $user): RedirectResponse
     {
-        $user->name = $request->string('name')->toString();
-        $user->email = $request->string('email')->toString();
-        $user->role = $request->enum('role', UserRole::class);
-        $user->is_active = $request->boolean('is_active', true);
+        DB::transaction(function () use ($request, $user): void {
+            $target = User::query()->lockForUpdate()->findOrFail($user->id);
+            User::query()
+                ->where('role', UserRole::Admin)
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
 
-        if ($request->filled('password')) {
-            $user->password = $request->string('password')->toString();
-        }
+            $newRole = $request->enum('role', UserRole::class);
+            $newActive = $request->has('is_active') ? $request->boolean('is_active') : (bool) $target->is_active;
+            app(LastAdministratorGuard::class)->assertCanChange($target, $newRole, $newActive);
 
-        $user->save();
+            $target->name = $request->string('name')->toString();
+            $target->email = $request->string('email')->toString();
+            $target->role = $newRole;
+            $target->is_active = $newActive;
+
+            if ($request->filled('password')) {
+                $target->password = $request->string('password')->toString();
+            }
+
+            $target->save();
+        });
 
         return redirect()->route('admin.users.index')->with('status', 'User updated.');
     }

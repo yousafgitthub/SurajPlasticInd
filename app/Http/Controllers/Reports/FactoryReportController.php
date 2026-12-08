@@ -3,8 +3,14 @@
 namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
+use App\Models\Mis\BagProduct;
+use App\Models\Mis\ExpenseCategory;
+use App\Models\Mis\Person;
+use App\Models\Mis\StockLot;
+use App\Support\Mis\MisMath;
 use App\Services\Mis\Reports\FactoryReportService;
 use App\Services\Mis\Reports\ProfitLossService;
+use App\Support\Mis\ReportFilters;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -37,64 +43,137 @@ class FactoryReportController extends Controller
         return Inertia::render('reports/financial');
     }
 
-    public function rawPlastic(): Response
+    public function rawPlastic(Request $request): Response
     {
-        return Inertia::render('reports/raw-plastic', ['report' => $this->reports->rawPlastic()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/raw-plastic', [
+            'report' => $this->reports->rawPlastic($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['people' => $this->peopleOptions()],
+        ]);
     }
 
-    public function suppliers(): Response
+    public function suppliers(Request $request): Response
     {
-        return Inertia::render('reports/suppliers', ['report' => $this->reports->rawPlastic()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/suppliers', [
+            'report' => $this->reports->rawPlastic($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['people' => $this->peopleOptions()],
+        ]);
     }
 
-    public function danaStock(): Response
+    public function danaStock(Request $request): Response
     {
-        return Inertia::render('reports/dana-stock', ['report' => $this->reports->danaStock()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/dana-stock', [
+            'report' => $this->reports->danaStock($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['colors' => $this->danaColorOptions()],
+        ]);
     }
 
-    public function waste(): Response
+    public function waste(Request $request): Response
     {
-        return Inertia::render('reports/waste', ['report' => $this->reports->waste()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/waste', [
+            'report' => $this->reports->waste($filters),
+            'filters' => ReportFilters::toInertia($filters),
+        ]);
     }
 
-    public function finishedStock(): Response
+    public function finishedStock(Request $request): Response
     {
-        return Inertia::render('reports/finished-stock', ['report' => $this->reports->finishedStock()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/finished-stock', [
+            'report' => $this->reports->finishedStock($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['products' => $this->productOptions()],
+        ]);
     }
 
-    public function khata(): Response
+    public function khata(Request $request): Response
     {
-        return Inertia::render('reports/khata', ['report' => $this->reports->khata()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/khata', [
+            'report' => $this->reports->khata($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['people' => $this->peopleOptions()],
+        ]);
     }
 
-    public function payroll(): Response
+    public function payroll(Request $request): Response
     {
-        return Inertia::render('reports/payroll', ['report' => $this->reports->payroll()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/payroll', [
+            'report' => $this->reports->payroll($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['people' => $this->peopleOptions()],
+        ]);
     }
 
-    public function expenses(): Response
+    public function expenses(Request $request): Response
     {
-        return Inertia::render('reports/expenses', ['report' => $this->reports->expenses()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/expenses', [
+            'report' => $this->reports->expenses($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => [
+                'categories' => ExpenseCategory::query()->orderBy('name')->get(['id', 'name']),
+                'people' => $this->peopleOptions(),
+            ],
+        ]);
     }
 
-    public function overview(): Response
+    public function overview(Request $request): Response
     {
-        return Inertia::render('reports/overview', ['report' => $this->reports->financialOverview()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/overview', [
+            'report' => $this->reports->financialOverview($filters),
+            'filters' => ReportFilters::toInertia($filters),
+        ]);
     }
 
-    public function danaPurchase(): Response
+    public function danaPurchase(Request $request): Response
     {
-        return Inertia::render('reports/dana-purchase', ['report' => $this->reports->danaPurchases()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/dana-purchase', [
+            'report' => $this->reports->danaPurchases($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['people' => $this->peopleOptions()],
+        ]);
     }
 
-    public function sales(): Response
+    public function sales(Request $request): Response
     {
-        return Inertia::render('reports/sales', ['report' => $this->reports->sales()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/sales', [
+            'report' => $this->reports->sales($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['people' => $this->peopleOptions()],
+        ]);
     }
 
-    public function stock(): Response
+    public function stock(Request $request): Response
     {
-        return Inertia::render('reports/stock-report', ['report' => $this->reports->stock()]);
+        $filters = ReportFilters::fromRequest($request);
+
+        return Inertia::render('reports/stock-report', [
+            'report' => $this->reports->stock($filters),
+            'filters' => ReportFilters::toInertia($filters),
+            'filterOptions' => ['products' => $this->productOptions()],
+        ]);
     }
 
     public function profitLoss(Request $request): Response
@@ -134,5 +213,41 @@ class FactoryReportController extends Controller
                 'section' => $section,
             ],
         ]);
+    }
+
+    /** @return list<array{id: int, name: string}> */
+    private function peopleOptions(): array
+    {
+        return Person::query()
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Person $person) => ['id' => $person->id, 'name' => $person->name])
+            ->all();
+    }
+
+    /** @return list<array{id: string, name: string}> */
+    private function danaColorOptions(): array
+    {
+        return StockLot::query()
+            ->where('stock_kind', 'dana')
+            ->where('available_kg', '>', MisMath::KG_EPS)
+            ->whereNotNull('color')
+            ->where('color', '!=', '')
+            ->distinct()
+            ->orderBy('color')
+            ->pluck('color')
+            ->map(fn ($color) => ['id' => (string) $color, 'name' => (string) $color])
+            ->values()
+            ->all();
+    }
+
+    /** @return list<array{id: int, name: string}> */
+    private function productOptions(): array
+    {
+        return BagProduct::query()
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (BagProduct $product) => ['id' => $product->id, 'name' => $product->name])
+            ->all();
     }
 }

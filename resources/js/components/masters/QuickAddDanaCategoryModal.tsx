@@ -29,6 +29,7 @@ export function QuickAddDanaCategoryModal({ open, purpose, onClose, onCreated, i
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    event.stopPropagation();
     if (processing) return;
     setProcessing(true);
     setErrors({});

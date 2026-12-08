@@ -4,6 +4,7 @@ namespace App\Services\Mis;
 
 use App\Enums\DocumentStatus;
 use App\Models\Mis\KhataEntry;
+use App\Models\Mis\PaymentAllocation;
 use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\SortingBatch;
 use App\Models\Mis\StockLot;
@@ -126,6 +127,15 @@ final class PlasticReceiptPostingService
             }
 
             $receiptRef = (string) $locked->id;
+
+            $linkedPayment = PaymentAllocation::query()
+                ->where('target_type', 'plastic_receipt')
+                ->where('target_id', $receiptRef)
+                ->whereHas('paymentDocument', fn ($q) => $q->where('status', '!=', DocumentStatus::Cancelled->value))
+                ->exists();
+            if ($linkedPayment) {
+                throw new RuntimeException('Cancel related payment documents before cancelling this receipt.');
+            }
 
             if ($locked->status === DocumentStatus::Posted) {
                 if ((float) $locked->paid_amount > 0) {

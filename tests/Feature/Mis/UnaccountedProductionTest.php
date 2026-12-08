@@ -257,10 +257,10 @@ class UnaccountedProductionTest extends TestCase
         $today = now(DashboardService::TIMEZONE)->toDateString();
         $bags = app(UnaccountedProductionService::class)->bagsForDate($today);
         $this->assertNotNull($bags);
-        $this->assertEqualsWithDelta(5.0, $bags['unaccountedKg'], 0.001);
+        $this->assertEqualsWithDelta(0.0, $bags['unaccountedKg'], 0.001);
         $this->assertEqualsWithDelta(100.0, $bags['danaKg'], 0.001);
         $this->assertEqualsWithDelta(90.0, $bags['finishedKg'], 0.001);
-        $this->assertEqualsWithDelta(5.0, $bags['wasteKg'], 0.001);
+        $this->assertEqualsWithDelta(10.0, $bags['wasteKg'], 0.001);
 
         $this->actingAs($this->admin)
             ->get(route('reports.bag-production'))
@@ -268,7 +268,9 @@ class UnaccountedProductionTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('reports/bag-production')
                 ->has('report.batches', 1)
-                ->where('report.batches.0.unaccountedKg', fn ($value) => (float) $value === 5.0)
+                ->where('report.batches.0.unaccountedKg', fn ($value) => (float) $value === 0.0)
+                ->where('report.batches.0.wasteKg', fn ($value) => (float) $value === 10.0)
+                ->where('report.batches.0.differenceKg', fn ($value) => (float) $value === -10.0)
                 ->where('report.batches.0.totalDanaKg', fn ($value) => (float) $value === 100.0));
     }
 

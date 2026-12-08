@@ -28,25 +28,36 @@ export function Modal({ open, title, description, onClose, children, footer, siz
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
+  const focusedOpenRef = useRef(false);
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      focusedOpenRef.current = false;
+      return;
+    }
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
-    const initialFocus =
-      panelRef.current?.querySelector<HTMLElement>(
-        '.modal-body input:not([disabled]), .modal-body select:not([disabled]), .modal-body textarea:not([disabled])',
-      ) ??
-      panelRef.current?.querySelector<HTMLElement>(
-        '.modal-footer button:not([disabled]), .modal-body button:not([disabled])',
-      );
-    initialFocus?.focus();
+    if (!focusedOpenRef.current) {
+      const initialFocus =
+        panelRef.current?.querySelector<HTMLElement>(
+          ".modal-body input:not([disabled]), .modal-body select:not([disabled]), .modal-body textarea:not([disabled])",
+        ) ??
+        panelRef.current?.querySelector<HTMLElement>(
+          ".modal-footer button:not([disabled]), .modal-body button:not([disabled])",
+        );
+      initialFocus?.focus();
+      focusedOpenRef.current = true;
+    }
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCloseRef.current();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
       if (event.key !== "Tab" || !panelRef.current) return;
       const nodes = panelRef.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -74,7 +85,12 @@ export function Modal({ open, title, description, onClose, children, footer, siz
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={onClose}>
+    <div
+      className="modal-backdrop"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onCloseRef.current();
+      }}
+    >
       <div
         ref={panelRef}
         role="dialog"
@@ -82,7 +98,7 @@ export function Modal({ open, title, description, onClose, children, footer, siz
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         className={cx("modal-panel", sizeClass[size])}
-        onMouseDown={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
       >
         <header className="modal-header">
           <div>

@@ -27,10 +27,17 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
         ->name('mis.quick-master.hall.store');
     Route::post('/mis/quick-master/operators', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeOperator'])
         ->name('mis.quick-master.operator.store');
+    Route::post('/mis/quick-master/products', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeProduct'])
+        ->name('mis.quick-master.product.store');
+    Route::post('/mis/quick-master/machines', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeMachine'])
+        ->name('mis.quick-master.machine.store');
 
     Route::get('/', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
     Route::get('/settings', [\App\Http\Controllers\SettingsController::class, 'edit'])->name('settings.edit');
-    Route::put('/settings', [\App\Http\Controllers\SettingsController::class, 'update'])->name('settings.update');
+    Route::put('/settings', [\App\Http\Controllers\SettingsController::class, 'update'])
+        ->middleware('admin')
+        ->name('settings.update');
+    Route::get('/enquiries', [\App\Http\Controllers\Website\WebsiteEnquiryAdminController::class, 'index'])->name('enquiries.index');
     Route::get('/waste/register', [PageController::class, 'show'])->defaults('page', 'waste/register');
     Route::get('/waste/stock', [PageController::class, 'show'])->defaults('page', 'waste/stock');
 
@@ -136,6 +143,7 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
         Route::get('/sales/payments', 'index')->name('sales.payments.index');
         Route::get('/sales/payments/new', 'create')->name('sales.payments.create');
         Route::post('/sales/payments', 'store')->name('sales.payments.store');
+        Route::post('/sales/payments/person', 'storePerson')->name('sales.payments.person.store');
         Route::get('/sales/payments/{payment}', 'show')->name('sales.payments.show');
         Route::get('/sales/payments/{payment}/edit', 'edit')->name('sales.payments.edit');
         Route::put('/sales/payments/{payment}', 'update')->name('sales.payments.update');
@@ -148,6 +156,7 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
     Route::controller(\App\Http\Controllers\People\ExpenseController::class)->group(function () {
         Route::get('/people/expenses', 'index')->name('people.expenses.index');
         Route::post('/people/expenses', 'store')->name('people.expenses.store');
+        Route::post('/people/expenses/person', 'storePerson')->name('people.expenses.person.store');
         Route::post('/people/expenses/{expense}/cancel', 'cancel')->name('people.expenses.cancel');
     });
 
@@ -160,6 +169,7 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
     });
 
     Route::post('/mis/factory-store/import', [\App\Http\Controllers\Mis\FactoryLocalStorageImportController::class, 'store'])
+        ->middleware('admin')
         ->name('mis.factory-store.import');
 
     Route::get('/reports', [\App\Http\Controllers\Reports\FactoryReportController::class, 'hub'])->name('reports.hub');

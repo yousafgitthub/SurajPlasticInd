@@ -62,7 +62,7 @@ export function BagProductionListMysql({ batches, summaries, filters, products, 
   return (
     <ListingPage
       title="Bag Production"
-      description="Posted batches consume Dana and add finished bag stock. Waste and unaccounted KG stay on the batch and are not treated as waste stock."
+      description="Posted batches consume Dana and add the entered finished bag KG. Waste is calculated from any Dana shortfall and is not waste stock."
       breadcrumbs={[
         { label: "Home", href: "/" },
         { label: "Bag Production" },

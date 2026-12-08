@@ -17,14 +17,29 @@ class StoreExpenseRequest extends FormRequest
         return [
             'expense_date' => ['required', 'date'],
             'category_id' => ['required', 'integer', 'exists:mis_expense_categories,id'],
+            'person_id' => ['nullable', 'integer', 'exists:mis_people,id'],
             'hall_ref' => ['required', 'string', 'max:64'],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'paid_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['nullable', Rule::in(['cash', 'bank', 'jazzcash', 'easypaisa', 'other'])],
-            'payment_status' => ['nullable', Rule::in(['paid', 'unpaid'])],
+            'payment_status' => ['nullable', Rule::in(['paid', 'unpaid', 'partial'])],
             'description' => ['nullable', 'string', 'max:500'],
             'attachment_name' => ['nullable', 'string', 'max:255'],
             'post' => ['sometimes', 'boolean'],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+            $amount = (float) $this->input('amount', 0);
+            if ($this->filled('paid_amount') && (float) $this->input('paid_amount') - $amount > 0.01) {
+                $validator->errors()->add('paid_amount', 'Paid amount cannot be more than the expense total.');
+            }
+        });
     }
 
     public function messages(): array
@@ -33,6 +48,7 @@ class StoreExpenseRequest extends FormRequest
             'category_id.required' => 'Select an expense category.',
             'amount.required' => 'Enter the expense amount.',
             'amount.min' => 'Amount must be greater than zero.',
+            'paid_amount.min' => 'Paid amount cannot be negative.',
         ];
     }
 }

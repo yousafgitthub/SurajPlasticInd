@@ -329,8 +329,12 @@ final class PaymentService
             $errors[] = 'Amount must be greater than 0.';
         }
         $allocated = (float) MisMath::roundMoney(array_sum(array_map(fn ($line) => (float) $line['amount'], $allocations)));
-        if ($allocated - $amount > MisMath::KG_EPS) {
+        if ($allocated - $amount > PaymentPostingService::MONEY_EPS) {
             $errors[] = "Allocations ({$allocated}) exceed payment amount ({$amount}).";
+        }
+        $unallocated = (float) MisMath::roundMoney(max($amount - $allocated, 0));
+        if ($unallocated > PaymentPostingService::MONEY_EPS) {
+            $errors[] = 'Allocate the full payment to open invoices or purchases. Unallocated amount is not allowed.';
         }
 
         $direction = (string) ($header['direction'] ?? '');
@@ -373,7 +377,7 @@ final class PaymentService
                 if ($direction !== 'in') {
                     $errors[] = 'Customer invoice allocations require an incoming receipt.';
                 }
-                if ($amount - (float) $invoice->outstanding_amount > 0.001) {
+                if ($amount - (float) $invoice->outstanding_amount > PaymentPostingService::MONEY_EPS) {
                     $errors[] = "Allocation exceeds outstanding on {$invoice->number}.";
                 }
             }
@@ -388,7 +392,7 @@ final class PaymentService
                 if ($direction !== 'out') {
                     $errors[] = 'Supplier receipt allocations require an outgoing payment.';
                 }
-                if ($amount - (float) $receipt->outstanding_amount > 0.001) {
+                if ($amount - (float) $receipt->outstanding_amount > PaymentPostingService::MONEY_EPS) {
                     $errors[] = "Allocation exceeds outstanding on {$receipt->number}.";
                 }
             }
@@ -403,7 +407,7 @@ final class PaymentService
                 if ($direction !== 'out') {
                     $errors[] = 'Dana purchase allocations require an outgoing payment.';
                 }
-                if ($amount - (float) $purchase->outstanding_amount > 0.001) {
+                if ($amount - (float) $purchase->outstanding_amount > PaymentPostingService::MONEY_EPS) {
                     $errors[] = "Allocation exceeds outstanding on {$purchase->number}.";
                 }
             }

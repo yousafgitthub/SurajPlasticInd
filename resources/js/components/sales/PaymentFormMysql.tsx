@@ -11,8 +11,10 @@ import {
   PrimaryButton,
   SecondaryButton,
   Select,
+  SelectWithAdd,
   useToast,
 } from "@/components/ui";
+import { QuickAddPersonModal } from "@/components/masters/QuickAddPersonModal";
 import { formatPkr } from "@/lib/format";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import type { OpenTarget, PaymentDetail, SalesPersonOption } from "./salesMysqlTypes";
@@ -34,6 +36,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
   const toast = useToast();
   const locked = payment?.status === "posted" || payment?.status === "cancelled";
   const [confirmPost, setConfirmPost] = useState(false);
+  const [personModalOpen, setPersonModalOpen] = useState(false);
   const defaultType = (prefill?.direction ?? payment?.direction ?? "in") === "in" ? "sales_invoice" : "plastic_receipt";
   const [allocations, setAllocations] = useState<Alloc[]>(
     payment?.allocations.length
@@ -74,6 +77,13 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
   };
 
   const submit = (post: boolean) => {
+    if (unallocated > 0.01) {
+      toast.push({
+        tone: "danger",
+        title: `Allocate the remaining ${formatPkr(unallocated)} to open documents.`,
+      });
+      return;
+    }
     form.transform((data) => ({
       ...data,
       amount: Number(data.amount) || 0,
@@ -98,7 +108,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
     <>
       <FormPage
         title={payment ? `Edit ${payment.number}` : "New payment"}
-        description="Posted receipts and payments each create one khata row. Allocations reduce outstanding on the selected documents."
+        description="Allocate the full amount to open invoices or purchases. Unallocated payments are not allowed."
         breadcrumbs={[
           { label: "Home", href: "/" },
           { label: "Payments", href: "/sales/payments" },
@@ -132,22 +142,24 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
             onChange={(event) => form.setData("payment_date", event.target.value)}
           />
           <Field label="Person" htmlFor="person" required>
-            <Select
-              id="person"
-              value={form.data.person_id}
-              disabled={locked}
-              onChange={(event) => {
-                form.setData("person_id", event.target.value);
-                reloadTargets(event.target.value, form.data.direction);
-              }}
-            >
-              <option value="">Select person</option>
-              {people.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </Select>
+            <SelectWithAdd addLabel="Add person" disabled={locked} onAdd={() => setPersonModalOpen(true)}>
+              <Select
+                id="person"
+                value={form.data.person_id}
+                disabled={locked}
+                onChange={(event) => {
+                  form.setData("person_id", event.target.value);
+                  reloadTargets(event.target.value, form.data.direction);
+                }}
+              >
+                <option value="">Select person</option>
+                {people.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </Select>
+            </SelectWithAdd>
           </Field>
           <Field label="Direction" htmlFor="direction" required>
             <Select
@@ -199,7 +211,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
 
         <FormSection
           title="Allocations"
-          description="Optional. Unallocated amount stays on the payment document."
+          description="Required. Allocate the full payment amount to open documents."
           actions={
             locked ? null : (
               <OutlineButton
@@ -220,7 +232,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
         >
           <div className="sm:col-span-2 space-y-3">
             {allocations.length === 0 ? (
-              <p className="text-sm text-brand-muted">No allocations. The full amount will remain unallocated.</p>
+              <p className="text-sm text-red-700">Add allocations that cover the full payment amount.</p>
             ) : null}
             {allocations.map((line, index) => (
               <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
@@ -296,8 +308,16 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
             Allocated <span className="block font-semibold tabular-nums">{formatPkr(allocated)}</span>
           </p>
           <p className="text-sm">
-            Unallocated <span className="block font-semibold tabular-nums">{formatPkr(unallocated)}</span>
+            Unallocated{" "}
+            <span className={`block font-semibold tabular-nums ${unallocated > 0.01 ? "text-red-700" : ""}`}>
+              {formatPkr(unallocated)}
+            </span>
           </p>
+          {unallocated > 0.01 ? (
+            <p className="sm:col-span-3 text-sm text-red-700">
+              Allocate the remaining {formatPkr(unallocated)} before saving or posting.
+            </p>
+          ) : null}
         </div>
       </FormPage>
 
@@ -310,6 +330,27 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
         busy={form.processing}
         onCancel={() => setConfirmPost(false)}
         onConfirm={() => submit(true)}
+      />
+
+      <QuickAddPersonModal
+        open={personModalOpen}
+        endpoint="/sales/payments/person"
+        title="Add person"
+        description="Creates a customer or supplier for this payment. An existing person with the same name is reused."
+        showRole
+        defaultRole={form.data.direction === "out" ? "raw_supplier" : "customer"}
+        inertiaOnly={["people", "openTargets", "flash"]}
+        onClose={() => setPersonModalOpen(false)}
+        onCreated={(id) => {
+          setPersonModalOpen(false);
+          form.setData("person_id", String(id));
+          router.get(
+            payment ? `/sales/payments/${payment.id}/edit` : "/sales/payments/new",
+            { person: String(id), direction: form.data.direction, invoice: prefill?.invoiceId ?? "" },
+            { preserveState: true, preserveScroll: true, only: ["people", "openTargets", "flash"] },
+          );
+          toast.push({ tone: "success", title: "Person added" });
+        }}
       />
     </>
   );

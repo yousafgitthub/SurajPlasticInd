@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Mis;
 
+use App\Models\Mis\BagProduct;
 use App\Models\Mis\DanaCategory;
 use App\Models\Mis\Expense;
 use App\Models\Mis\ExpenseCategory;
 use App\Models\Mis\Hall;
+use App\Models\Mis\Machine;
 use App\Models\Mis\MaterialCategory;
 use App\Models\Mis\MaterialColor;
 use App\Models\Mis\Person;
@@ -293,5 +295,150 @@ class QuickMasterDataTest extends TestCase
         $this->post(route('mis.quick-master.expense-category.store'), ['name' => 'Fuel'])->assertRedirect();
         $this->post(route('mis.quick-master.hall.store'), ['name' => 'Hall Z'])->assertRedirect();
         $this->post(route('mis.quick-master.operator.store'), ['name' => 'Guest Op'])->assertRedirect();
+        $this->post(route('mis.quick-master.product.store'), ['name' => 'New Line'])->assertRedirect();
+        $this->post(route('mis.quick-master.machine.store'), ['name' => 'Bag 9', 'hall_id' => 1])->assertRedirect();
+        $this->post(route('sales.payments.person.store'), ['name' => 'Buyer', 'role' => 'customer'])->assertRedirect();
+    }
+
+    public function test_authenticated_user_can_quick_add_bag_product(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('bags.production.create'))
+            ->post(route('mis.quick-master.product.store'), [
+                'name' => 'Inline Crystal Lite',
+            ])
+            ->assertRedirect(route('bags.production.create'))
+            ->assertSessionHas('createdProductId');
+
+        $this->assertDatabaseHas('mis_bag_products', [
+            'name' => 'Inline Crystal Lite',
+            'is_active' => 1,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('bags.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bags/production/new')
+                ->where('products', fn ($products) => collect($products)->contains(
+                    fn ($product) => ($product['name'] ?? null) === 'Inline Crystal Lite',
+                )));
+    }
+
+    public function test_quick_add_bag_product_rejects_duplicate_name_case_insensitive(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('bags.production.create'))
+            ->post(route('mis.quick-master.product.store'), [
+                'name' => 'suraj',
+            ])
+            ->assertSessionHasErrors('name');
+    }
+
+    public function test_authenticated_user_can_quick_add_machine_for_a_hall(): void
+    {
+        $user = User::factory()->create();
+        $hall = Hall::query()->where('legacy_id', 'hall_a')->firstOrFail();
+
+        $this->actingAs($user)
+            ->from(route('bags.production.create'))
+            ->post(route('mis.quick-master.machine.store'), [
+                'hall_id' => $hall->id,
+                'name' => 'Bag Line 9',
+            ])
+            ->assertRedirect(route('bags.production.create'))
+            ->assertSessionHas('createdMachineId');
+
+        $machine = Machine::query()->where('name', 'Bag Line 9')->firstOrFail();
+        $this->assertSame($hall->id, $machine->hall_id);
+        $this->assertTrue($machine->is_active);
+
+        $this->actingAs($user)
+            ->get(route('bags.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bags/production/new')
+                ->where('machines', fn ($machines) => collect($machines)->contains(
+                    fn ($entry) => ($entry['name'] ?? null) === 'Bag Line 9' && (int) $entry['hallId'] === $hall->id,
+                )));
+    }
+
+    public function test_quick_add_machine_rejects_duplicate_name_in_the_same_hall(): void
+    {
+        $user = User::factory()->create();
+        $hall = Hall::query()->where('legacy_id', 'hall_a')->firstOrFail();
+        $existing = Machine::query()->where('hall_id', $hall->id)->firstOrFail();
+
+        $this->actingAs($user)
+            ->from(route('bags.production.create'))
+            ->post(route('mis.quick-master.machine.store'), [
+                'hall_id' => $hall->id,
+                'name' => $existing->name,
+            ])
+            ->assertSessionHasErrors('name');
+    }
+
+    public function test_payment_form_can_quick_add_a_person(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('sales.payments.create'))
+            ->post(route('sales.payments.person.store'), [
+                'name' => 'Payment Customer',
+                'phone' => '03110001111',
+                'role' => 'customer',
+            ])
+            ->assertRedirect(route('sales.payments.create'))
+            ->assertSessionHas('createdPersonId');
+
+        $person = Person::query()->where('name', 'Payment Customer')->firstOrFail();
+        $this->assertTrue($person->roles()->where('role', 'customer')->exists());
+
+        $this->actingAs($user)
+            ->get(route('sales.payments.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('sales/payments/new')
+                ->where('people', fn ($people) => collect($people)->contains(
+                    fn ($entry) => ($entry['name'] ?? null) === 'Payment Customer',
+                )));
+    }
+
+    public function test_quick_added_product_and_worker_can_be_saved_on_a_bag_batch(): void
+    {
+        $user = User::factory()->create();
+        $hall = Hall::query()->where('legacy_id', 'hall_a')->firstOrFail();
+        $machine = Machine::query()->where('legacy_id', 'mach_bag_1')->firstOrFail();
+
+        $this->actingAs($user)
+            ->from(route('bags.production.create'))
+            ->post(route('mis.quick-master.product.store'), ['name' => 'Quick Bag'])
+            ->assertSessionHas('createdProductId');
+        $this->actingAs($user)
+            ->from(route('bags.production.create'))
+            ->post(route('mis.quick-master.operator.store'), ['name' => 'Quick Worker'])
+            ->assertSessionHas('createdOperatorId');
+
+        $product = BagProduct::query()->where('name', 'Quick Bag')->firstOrFail();
+        $this->assertTrue(Person::query()->where('name', 'Quick Worker')->whereHas('roles', fn ($q) => $q->where('role', 'worker'))->exists());
+
+        $this->actingAs($user)
+            ->get(route('bags.production.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bags/production/new')
+                ->where('operators', fn ($operators) => collect($operators)->contains(
+                    fn ($operator) => ($operator['name'] ?? null) === 'Quick Worker',
+                ))
+                ->where('products', fn ($products) => collect($products)->contains(
+                    fn ($entry) => ($entry['name'] ?? null) === 'Quick Bag',
+                )));
+
+        $this->assertSame($hall->id, $machine->hall_id);
     }
 }

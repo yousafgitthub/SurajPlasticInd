@@ -67,8 +67,8 @@ export const REPORT_CARDS: ReportCard[] = [
   },
   {
     id: "waste",
-    title: "Waste Reports",
-    description: "Production scrap from Dana and bag batches. Waste stock module (Phase 6) is not built.",
+    title: "Production Scrap Report",
+    description: "Production scrap from posted Dana and bag batches. This is a scrap report, not a waste stock ledger.",
     href: "/reports/waste",
     group: "stock",
     limited: true,

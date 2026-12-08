@@ -2,6 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const toggle = document.querySelector("[data-site-nav-toggle]");
   const nav = document.querySelector("[data-site-nav]");
   const header = document.querySelector(".site-header");
+  const backdrop = document.querySelector("[data-site-nav-backdrop]");
 
   if (!toggle || !nav) {
     return;
@@ -22,21 +23,28 @@ document.addEventListener("DOMContentLoaded", () => {
       nav.classList.remove("is-open");
       toggle.setAttribute("aria-expanded", "false");
       document.body.classList.remove("site-nav-open");
+      backdrop?.classList.remove("is-visible");
+      backdrop?.setAttribute("hidden", "");
       return;
     }
 
     nav.classList.toggle("is-open", open);
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
     document.body.classList.toggle("site-nav-open", open);
-
+    backdrop?.classList.toggle("is-visible", open);
     if (open) {
+      backdrop?.removeAttribute("hidden");
       syncMenuOffset();
+    } else {
+      backdrop?.setAttribute("hidden", "");
     }
   };
 
   toggle.addEventListener("click", () => {
     setOpen(!nav.classList.contains("is-open"));
   });
+
+  backdrop?.addEventListener("click", () => setOpen(false));
 
   nav.querySelectorAll("a").forEach((link) => {
     link.addEventListener("click", () => setOpen(false));

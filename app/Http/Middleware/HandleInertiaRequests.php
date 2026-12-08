@@ -50,6 +50,9 @@ class HandleInertiaRequests extends Middleware
                     'name' => AppSettingsService::DEFAULT_COMPANY_NAME,
                     'address' => '',
                     'phone' => '',
+                    'email' => '',
+                    'whatsapp' => '',
+                    'hours' => '',
                     'receiptLanguage' => AppSettingsService::DEFAULT_RECEIPT_LANGUAGE,
                 ],
             'flash' => [
@@ -61,6 +64,8 @@ class HandleInertiaRequests extends Middleware
                 'createdExpenseCategoryId' => fn () => $request->session()->get('createdExpenseCategoryId'),
                 'createdHallId' => fn () => $request->session()->get('createdHallId'),
                 'createdOperatorId' => fn () => $request->session()->get('createdOperatorId'),
+                'createdProductId' => fn () => $request->session()->get('createdProductId'),
+                'createdMachineId' => fn () => $request->session()->get('createdMachineId'),
                 'factoryStoreImported' => fn () => $request->session()->get('factoryStoreImported'),
             ],
         ];

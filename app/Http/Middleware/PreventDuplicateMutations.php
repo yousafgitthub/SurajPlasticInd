@@ -8,12 +8,15 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 final class PreventDuplicateMutations
 {
+    public const PROCESSING_TTL_MINUTES = 15;
+
     /** @var list<string> */
     private array $except = [
         'login',
@@ -105,24 +108,52 @@ final class PreventDuplicateMutations
 
     private function replayOrReject(int $userId, string $key, string $hash): Response
     {
-        $existing = IdempotencyKey::query()
-            ->where('user_id', $userId)
-            ->where('key', $key)
-            ->first();
+        $decision = DB::transaction(function () use ($userId, $key, $hash): RedirectResponse|string {
+            $existing = IdempotencyKey::query()
+                ->where('user_id', $userId)
+                ->where('key', $key)
+                ->lockForUpdate()
+                ->first();
 
-        if (! $existing) {
-            abort(409, 'Duplicate submission was rejected.');
+            if (! $existing) {
+                return 'missing';
+            }
+
+            if ($existing->payload_hash !== $hash) {
+                return 'mismatch';
+            }
+
+            if ($existing->status === 'completed' && $existing->redirect_to) {
+                return redirect()->to($existing->redirect_to);
+            }
+
+            if ($existing->status === 'processing' && $this->isStale($existing)) {
+                $existing->update(['status' => 'abandoned']);
+
+                return 'abandoned';
+            }
+
+            return 'processing';
+        });
+
+        if ($decision instanceof RedirectResponse) {
+            return $decision;
         }
 
-        if ($existing->payload_hash !== $hash) {
-            abort(409, 'This submission key was already used for a different request.');
-        }
+        $message = match ($decision) {
+            'abandoned' => 'The previous attempt did not finish recording. Check the document list, then submit again if it was not saved.',
+            'mismatch' => 'This submission key was already used for a different request.',
+            default => 'This request is already being processed.',
+        };
 
-        if ($existing->status === 'completed' && $existing->redirect_to) {
-            return redirect()->to($existing->redirect_to);
-        }
+        abort(409, $message);
+    }
 
-        abort(409, 'This request is already being processed.');
+    private function isStale(IdempotencyKey $existing): bool
+    {
+        $stamp = $existing->updated_at ?? $existing->created_at;
+
+        return $stamp !== null && $stamp->lte(now()->subMinutes(self::PROCESSING_TTL_MINUTES));
     }
 
     private function isUniqueViolation(QueryException $exception): bool

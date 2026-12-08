@@ -1,35 +1,34 @@
 @extends('website.layout')
 
 @section('title', 'Gallery')
+@section('meta_description', 'Photographs from New Suraj Plastic Industry showing bag production and film manufacturing.')
 
 @section('content')
     <section class="site-page-hero">
         <div class="site-container">
             <p class="site-eyebrow">Gallery</p>
-            <h1>Factory &amp; products</h1>
-            <p class="site-page-lead">Machinery, manufacturing, and finished plastic bag products from our operations.</p>
+            <h1>Factory photographs</h1>
+            <p class="site-page-lead">These are the factory photographs currently available on this site. Additional product and floor photos can be added when they are supplied.</p>
         </div>
     </section>
 
     <section class="site-section">
         <div class="site-container">
-            <div class="site-gallery-grid">
-                @foreach ([
-                    ['Factory machinery', 'Bag production equipment on the floor.', asset('images/dash-factory-banner.jpg'), 'center'],
-                    ['Manufacturing process', 'Film extrusion and line work.', asset('images/auth-plastic-manufacturing.jpg'), 'center'],
-                    ['Finished bags', 'Packaged carry and shop bags.', asset('images/dash-factory-banner.jpg'), '70% center'],
-                    ['Product photography', 'Printed and customized bag formats.', asset('images/auth-plastic-manufacturing.jpg'), '40% center'],
-                    ['Material & granules', 'Plastic dana stage before extrusion.', asset('images/dash-factory-banner.jpg'), 'bottom'],
-                    ['Production detail', 'Operators at manufacturing lines.', asset('images/auth-plastic-manufacturing.jpg'), 'center top'],
-                ] as $item)
-                    <figure class="site-gallery-item">
-                        <div class="site-gallery-media" style="background-image: url('{{ $item[2] }}'); background-position: {{ $item[3] }};"></div>
-                        <figcaption>
-                            <strong>{{ $item[0] }}</strong>
-                            <span>{{ $item[1] }}</span>
-                        </figcaption>
-                    </figure>
-                @endforeach
+            <div class="site-gallery-grid site-gallery-grid-real">
+                <figure class="site-gallery-item">
+                    <img src="{{ asset('images/dash-factory-banner.jpg') }}" alt="Bag production floor at New Suraj Plastic Industry" width="800" height="520" loading="lazy">
+                    <figcaption>
+                        <strong>Bag production floor</strong>
+                        <span>Manufacturing hall used for plastic bag production.</span>
+                    </figcaption>
+                </figure>
+                <figure class="site-gallery-item">
+                    <img src="{{ asset('images/auth-plastic-manufacturing.jpg') }}" alt="Plastic film manufacturing equipment" width="800" height="520" loading="lazy">
+                    <figcaption>
+                        <strong>Film manufacturing</strong>
+                        <span>Equipment used in plastic film and bag production.</span>
+                    </figcaption>
+                </figure>
             </div>
         </div>
     </section>

@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\People;
 
+use App\Enums\DocumentStatus;
 use App\Models\Mis\KhataEntry;
 use App\Models\Mis\PaymentDocument;
 use App\Models\Mis\Person;
+use App\Models\Mis\PlasticReceipt;
+use App\Models\Mis\SalesInvoice;
 use App\Models\User;
 use App\Support\SetupState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -78,6 +81,8 @@ class PersonKhataBalanceTest extends TestCase
                 ->where('ledger.total', fn ($value) => (float) $value === 0.0)
                 ->where('ledger.paid', fn ($value) => (float) $value === 0.0)
                 ->where('ledger.remaining', fn ($value) => (float) $value === 0.0)
+                ->where('ledger.receivableRemaining', fn ($value) => (float) $value === 0.0)
+                ->where('ledger.payableRemaining', fn ($value) => (float) $value === 0.0)
                 ->has('ledger.payments', 0));
     }
 
@@ -87,13 +92,14 @@ class PersonKhataBalanceTest extends TestCase
         SetupState::forgetCachedState();
         $person = Person::query()->create(['name' => 'Customer Ali', 'phone' => '']);
         $person->roles()->create(['role' => 'customer']);
+        $invoice = $this->postedInvoice($person, 50000, 'INV-KH-1');
         KhataEntry::query()->create([
             'person_id' => $person->id,
             'entry_date' => '2026-12-01',
             'entry_type' => 'receivable',
             'amount' => 50000,
             'reference_type' => 'sales_invoice',
-            'reference_id' => '1',
+            'reference_id' => (string) $invoice->id,
             'note' => 'invoice',
         ]);
 
@@ -104,6 +110,8 @@ class PersonKhataBalanceTest extends TestCase
                 ->where('ledger.total', fn ($value) => (float) $value === 50000.0)
                 ->where('ledger.paid', fn ($value) => (float) $value === 0.0)
                 ->where('ledger.remaining', fn ($value) => (float) $value === 50000.0)
+                ->where('ledger.receivableRemaining', fn ($value) => (float) $value === 50000.0)
+                ->where('ledger.payableRemaining', fn ($value) => (float) $value === 0.0)
                 ->has('ledger.payments', 0));
 
         $this->actingAs($admin)->post(route('people.khata.payments.store', $person), [
@@ -153,13 +161,14 @@ class PersonKhataBalanceTest extends TestCase
         SetupState::forgetCachedState();
         $person = Person::query()->create(['name' => 'Supplier Ahmed', 'phone' => '']);
         $person->roles()->create(['role' => 'raw_supplier']);
+        $receipt = $this->postedReceipt($person, 30000, 'PR-KH-1');
         KhataEntry::query()->create([
             'person_id' => $person->id,
             'entry_date' => '2026-12-01',
             'entry_type' => 'payable',
             'amount' => 30000,
             'reference_type' => 'plastic_receipt',
-            'reference_id' => '1',
+            'reference_id' => (string) $receipt->id,
             'note' => 'receipt',
         ]);
 
@@ -303,9 +312,70 @@ class PersonKhataBalanceTest extends TestCase
                 ->where('people.data.0.id', $customer->id)
                 ->where('people.data.0.total', fn ($value) => (float) $value === 50000.0)
                 ->where('people.data.0.remaining', fn ($value) => (float) $value === 35000.0)
+                ->where('people.data.0.receivableRemaining', fn ($value) => (float) $value === 35000.0)
+                ->where('people.data.0.payableRemaining', fn ($value) => (float) $value === 0.0)
                 ->where('people.data.1.id', $supplier->id)
                 ->where('people.data.1.total', fn ($value) => (float) $value === 30000.0)
-                ->where('people.data.1.remaining', fn ($value) => (float) $value === 22000.0));
+                ->where('people.data.1.remaining', fn ($value) => (float) $value === 22000.0)
+                ->where('people.data.1.receivableRemaining', fn ($value) => (float) $value === 0.0)
+                ->where('people.data.1.payableRemaining', fn ($value) => (float) $value === 22000.0));
+    }
+
+    public function test_same_person_shows_customer_receivable_and_supplier_payable_separately(): void
+    {
+        $admin = User::factory()->admin()->create();
+        SetupState::forgetCachedState();
+        $person = $this->personWithEntries('Dual Role', [
+            ['receivable', 50000],
+            ['payable', 30000],
+        ]);
+        $person->roles()->create(['role' => 'customer']);
+        $person->roles()->create(['role' => 'raw_supplier']);
+
+        $this->actingAs($admin)
+            ->get('/people/khata')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('people.data', 1)
+                ->where('people.data.0.id', $person->id)
+                ->where('people.data.0.receivableRemaining', fn ($value) => (float) $value === 50000.0)
+                ->where('people.data.0.payableRemaining', fn ($value) => (float) $value === 30000.0)
+                ->where('people.data.0.remaining', fn ($value) => (float) $value === 80000.0)
+                ->where('people.data.0.total', fn ($value) => (float) $value === 80000.0));
+
+        $this->actingAs($admin)
+            ->get('/people/khata?person='.$person->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('ledger.receivableRemaining', fn ($value) => (float) $value === 50000.0)
+                ->where('ledger.payableRemaining', fn ($value) => (float) $value === 30000.0)
+                ->where('ledger.remaining', fn ($value) => (float) $value === 80000.0));
+    }
+
+    public function test_person_settled_on_both_sides_is_hidden_from_khata_list(): void
+    {
+        $admin = User::factory()->admin()->create();
+        SetupState::forgetCachedState();
+        $this->personWithEntries('Settled Dual', [
+            ['receivable', 100],
+            ['receipt', 100],
+            ['payable', 50],
+            ['payment', 50],
+        ]);
+        $open = $this->personWithEntries('Still Open', [
+            ['receivable', 100],
+            ['receipt', 100],
+            ['payable', 40],
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/people/khata')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('people.data', 1)
+                ->where('people.data.0.id', $open->id)
+                ->where('people.data.0.receivableRemaining', fn ($value) => (float) $value === 0.0)
+                ->where('people.data.0.payableRemaining', fn ($value) => (float) $value === 40.0));
     }
 
     public function test_khata_pagination_counts_unique_people_with_outstanding(): void
@@ -380,5 +450,35 @@ class PersonKhataBalanceTest extends TestCase
         }
 
         return $person;
+    }
+
+    private function postedInvoice(Person $person, float $amount, string $number): SalesInvoice
+    {
+        return SalesInvoice::query()->create([
+            'number' => $number,
+            'invoice_date' => '2026-12-01',
+            'person_id' => $person->id,
+            'total_amount' => $amount,
+            'received_amount' => 0,
+            'outstanding_amount' => $amount,
+            'payment_status' => 'unpaid',
+            'status' => DocumentStatus::Posted,
+            'posted_at' => now(),
+        ]);
+    }
+
+    private function postedReceipt(Person $person, float $amount, string $number): PlasticReceipt
+    {
+        return PlasticReceipt::query()->create([
+            'number' => $number,
+            'receipt_date' => '2026-12-01',
+            'person_id' => $person->id,
+            'total_kg' => 1,
+            'total_amount' => $amount,
+            'paid_amount' => 0,
+            'outstanding_amount' => $amount,
+            'status' => DocumentStatus::Posted,
+            'posted_at' => now(),
+        ]);
     }
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { DataTable, Pagination, SearchInput, SummaryCard, type DateRange } from "@/components/ui";
+import { DataTable, FilterSelect, Pagination, SearchInput, SummaryCard } from "@/components/ui";
+import { useServerRange } from "@/reports/useServerRange";
 import { formatKg, formatRs } from "@/lib/format";
 import { ReportBars, ReportDonut, withPalette } from "@/reports/charts";
 import { matchesQuery, pageSlice } from "@/reports/filters";
@@ -35,7 +36,75 @@ const PAGE_SIZE = 10;
 const SOURCE = "Figures come from posted MySQL records.";
 
 function useRange() {
-  return useState<DateRange>({ from: "", to: "" });
+  const server = useServerRange();
+  return {
+    range: server.range,
+    setRange: server.applyRange,
+    filters: server.filters,
+    options: server.options,
+    applyFilter: server.applyFilter,
+  };
+}
+
+function ExtraFilters({
+  person,
+  category,
+  product,
+  color,
+  extra,
+}: {
+  person?: boolean;
+  category?: boolean;
+  product?: boolean;
+  color?: boolean;
+  extra?: React.ReactNode;
+}) {
+  const { filters, options, applyFilter } = useRange();
+  return (
+    <>
+      {person && options.people?.length ? (
+        <FilterSelect label="Person" value={filters.person_id} onChange={(event) => applyFilter("person_id", event.target.value)}>
+          <option value="">All people</option>
+          {options.people.map((row) => (
+            <option key={row.id} value={String(row.id)}>
+              {row.name}
+            </option>
+          ))}
+        </FilterSelect>
+      ) : null}
+      {category && options.categories?.length ? (
+        <FilterSelect label="Category" value={filters.category_id} onChange={(event) => applyFilter("category_id", event.target.value)}>
+          <option value="">All categories</option>
+          {options.categories.map((row) => (
+            <option key={row.id} value={String(row.id)}>
+              {row.name}
+            </option>
+          ))}
+        </FilterSelect>
+      ) : null}
+      {product && options.products?.length ? (
+        <FilterSelect label="Product" value={filters.product_id} onChange={(event) => applyFilter("product_id", event.target.value)}>
+          <option value="">All products</option>
+          {options.products.map((row) => (
+            <option key={row.id} value={String(row.id)}>
+              {row.name}
+            </option>
+          ))}
+        </FilterSelect>
+      ) : null}
+      {color && options.colors?.length ? (
+        <FilterSelect label="Color" value={filters.color} onChange={(event) => applyFilter("color", event.target.value)}>
+          <option value="">All colors</option>
+          {options.colors.map((row) => (
+            <option key={row.id} value={String(row.id)}>
+              {row.name}
+            </option>
+          ))}
+        </FilterSelect>
+      ) : null}
+      {extra}
+    </>
+  );
 }
 
 export function RawPlasticMysqlReportPanel({
@@ -43,7 +112,7 @@ export function RawPlasticMysqlReportPanel({
 }: {
   report: { receipts: MysqlReceipt[]; sortings: MysqlSorting[]; sortedStockKg: number; unsortedStockKg: number };
 }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const [page, setPage] = useState(1);
   const data = useMemo(() => aggregateRawPlastic(report, range), [report, range]);
   const rows = pageSlice(data.receipts, page, PAGE_SIZE);
@@ -64,6 +133,7 @@ export function RawPlasticMysqlReportPanel({
         setRange(value);
         setPage(1);
       }}
+      filters={<ExtraFilters person />}
       dataReady
       sourceNote={SOURCE}
       exportPayload={exportPayload}
@@ -134,7 +204,7 @@ export function RawPlasticMysqlReportPanel({
 }
 
 export function SupplierMysqlReportPanel({ report }: { report: { receipts: MysqlReceipt[] } }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const rowsAll = useMemo(
@@ -156,7 +226,12 @@ export function SupplierMysqlReportPanel({ report }: { report: { receipts: Mysql
       }}
       dataReady
       sourceNote={SOURCE}
-      filters={<SearchInput value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Search supplier" />}
+      filters={
+        <ExtraFilters
+          person
+          extra={<SearchInput value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Search supplier" />}
+        />
+      }
       exportPayload={{
         fileName: "supplier-plastic-summary",
         title: "Supplier-wise Waste Purchase Summary",
@@ -200,7 +275,7 @@ export function DanaStockMysqlReportPanel({
 }: {
   report: { typeRows: MysqlDanaTypeRow[]; movements: MysqlMovement[]; bagConsumptionKg: number };
 }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const data = useMemo(() => aggregateDanaStock(report), [report]);
   const movements = useMemo(
     () =>
@@ -219,6 +294,7 @@ export function DanaStockMysqlReportPanel({
       description="Current Dana availability, source split, and movement history."
       range={range}
       onRangeChange={setRange}
+      filters={<ExtraFilters color />}
       dataReady
       sourceNote={SOURCE}
       exportPayload={{
@@ -272,7 +348,7 @@ export function DanaStockMysqlReportPanel({
 }
 
 export function WasteMysqlReportPanel({ report }: { report: { rows: MysqlWasteRow[]; note: string } }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const data = useMemo(() => aggregateWaste(report.rows, range), [report.rows, range]);
 
   return (
@@ -328,6 +404,7 @@ export function FinishedStockMysqlReportPanel({ report }: { report: { rows: Mysq
       range={{ from: "", to: "" }}
       onRangeChange={() => undefined}
       showDateRange={false}
+      filters={<ExtraFilters product />}
       dataReady
       sourceNote={SOURCE}
       exportPayload={{
@@ -364,7 +441,7 @@ export function FinishedStockMysqlReportPanel({ report }: { report: { rows: Mysq
 }
 
 export function KhataMysqlReportPanel({ report }: { report: { people: MysqlKhataPerson[] } }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const rowsAll = useMemo(
@@ -386,11 +463,16 @@ export function KhataMysqlReportPanel({ report }: { report: { people: MysqlKhata
       }}
       dataReady
       sourceNote={SOURCE}
-      filters={<SearchInput value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Search person" />}
+      filters={
+        <ExtraFilters
+          person
+          extra={<SearchInput value={query} onChange={(value) => { setQuery(value); setPage(1); }} placeholder="Search person" />}
+        />
+      }
       exportPayload={{
         fileName: "khata-report",
         title: "Customer & Supplier Khata Report",
-        headers: ["Person", "Roles", "Payable (PKR)", "Receivable (PKR)", "Net (PKR)"],
+        headers: ["Person", "Roles", "Supplier payable (PKR)", "Customer receivable (PKR)", "Net (PKR)"],
         rows: exportRows(rowsAll),
       }}
       extraExports={[
@@ -426,9 +508,9 @@ export function KhataMysqlReportPanel({ report }: { report: { people: MysqlKhata
           columns={[
             { id: "name", header: "Person", cell: (row) => row.name },
             { id: "roles", header: "Roles", cell: (row) => row.roles || "—" },
-            { id: "pay", header: "Payable", align: "right", cell: (row) => formatRs(row.payable) },
-            { id: "rec", header: "Receivable", align: "right", cell: (row) => formatRs(row.receivable) },
-            { id: "bal", header: "Net balance", align: "right", cell: (row) => formatRs(row.balance) },
+            { id: "pay", header: "Supplier payable", align: "right", cell: (row) => formatRs(row.payable) },
+            { id: "rec", header: "Customer receivable", align: "right", cell: (row) => formatRs(row.receivable) },
+            { id: "bal", header: "Net", align: "right", cell: (row) => formatRs(row.balance) },
             { id: "ppay", header: "Period payables", align: "right", cell: (row) => formatRs(row.periodPayable) },
             { id: "prec", header: "Period receipts", align: "right", cell: (row) => formatRs(row.periodReceipts) },
           ]}
@@ -443,7 +525,7 @@ export function KhataMysqlReportPanel({ report }: { report: { people: MysqlKhata
 }
 
 export function PayrollMysqlReportPanel({ report }: { report: { payrolls: MysqlPayrollRow[] } }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const data = useMemo(() => aggregatePayroll(report.payrolls, range), [report.payrolls, range]);
 
   return (
@@ -452,6 +534,7 @@ export function PayrollMysqlReportPanel({ report }: { report: { payrolls: MysqlP
       description="Posted payroll documents with paid and remaining wages."
       range={range}
       onRangeChange={setRange}
+      filters={<ExtraFilters person />}
       dataReady
       sourceNote={SOURCE}
       exportPayload={{
@@ -489,7 +572,7 @@ export function PayrollMysqlReportPanel({ report }: { report: { payrolls: MysqlP
 }
 
 export function ExpenseMysqlReportPanel({ report }: { report: { expenses: MysqlExpenseRow[] } }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const data = useMemo(() => aggregateExpenses(report.expenses, range), [report.expenses, range]);
 
   return (
@@ -498,21 +581,33 @@ export function ExpenseMysqlReportPanel({ report }: { report: { expenses: MysqlE
       description="Posted expenses by category and hall allocation."
       range={range}
       onRangeChange={setRange}
+      filters={<ExtraFilters person category />}
       dataReady
       sourceNote={SOURCE}
       exportPayload={{
         fileName: "expense-report",
         title: "Expense Report",
-        headers: ["Date", "Reference", "Category", "Hall", "Amount (PKR)", "Method"],
-        rows: data.expenses.map((row) => [row.date, row.number, row.categoryName, row.hallName, formatRs(row.amount), row.paymentMethod]),
-        totalRow: ["", "", "", "Total", formatRs(data.total), ""],
+        headers: ["Date", "Reference", "Category", "Payee", "Hall", "Amount (PKR)", "Paid", "Remaining", "Status", "Method"],
+        rows: data.expenses.map((row) => [
+          row.date,
+          row.number,
+          row.categoryName,
+          row.personName || "—",
+          row.hallName,
+          formatRs(row.amount),
+          formatRs(row.paidAmount ?? 0),
+          formatRs(row.remainingAmount ?? Math.max(row.amount - (row.paidAmount ?? 0), 0)),
+          row.paymentStatus || "—",
+          row.paymentMethod,
+        ]),
+        totalRow: ["", "", "", "", "Total", formatRs(data.total), formatRs(data.paid), formatRs(data.remaining), "", ""],
       }}
       summaries={
         <>
-          <SummaryCard label="Total expenses" value={formatRs(data.total)} />
-          <SummaryCard label="Entries" value={String(data.expenses.length)} />
-          <SummaryCard label="Categories" value={String(data.categoryRows.length)} tone="blue" />
-          <SummaryCard label="Halls used" value={String(data.hallRows.length)} tone="emerald" />
+          <SummaryCard label="Posted total" value={formatRs(data.total)} hint="Same as dashboard posted expenses" />
+          <SummaryCard label="Paid" value={formatRs(data.paid)} tone="emerald" />
+          <SummaryCard label="Remaining" value={formatRs(data.remaining)} tone="warning" />
+          <SummaryCard label="Entries" value={String(data.expenses.length)} tone="blue" />
         </>
       }
     >
@@ -535,8 +630,12 @@ export function ExpenseMysqlReportPanel({ report }: { report: { expenses: MysqlE
             { id: "date", header: "Date", cell: (row) => row.date },
             { id: "number", header: "Ref", cell: (row) => row.number },
             { id: "cat", header: "Category", cell: (row) => row.categoryName },
+            { id: "person", header: "Payee", cell: (row) => row.personName || "—" },
             { id: "hall", header: "Hall", cell: (row) => row.hallName },
-            { id: "amount", header: "Amount", align: "right", cell: (row) => formatRs(row.amount) },
+            { id: "amount", header: "Total", align: "right", cell: (row) => formatRs(row.amount) },
+            { id: "paid", header: "Paid", align: "right", cell: (row) => formatRs(row.paidAmount ?? 0) },
+            { id: "remain", header: "Remaining", align: "right", cell: (row) => formatRs(row.remainingAmount ?? Math.max(row.amount - (row.paidAmount ?? 0), 0)) },
+            { id: "pay", header: "Payment", cell: (row) => row.paymentStatus || "—" },
             { id: "method", header: "Method", cell: (row) => row.paymentMethod },
             { id: "desc", header: "Description", cell: (row) => row.description || "—" },
           ]}
@@ -563,7 +662,7 @@ export function FinancialMysqlReportPanel({
     note: string;
   };
 }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const data = useMemo(() => aggregateFinancial(report, range), [report, range]);
 
   return (
@@ -640,7 +739,7 @@ export function FinancialMysqlReportPanel({
 }
 
 export function DanaPurchaseMysqlReportPanel({ report }: { report: { purchases: MysqlPurchaseRow[] } }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const [page, setPage] = useState(1);
   const data = useMemo(() => aggregatePurchases(report.purchases, range), [report.purchases, range]);
   const rows = pageSlice(data.purchases, page, PAGE_SIZE);
@@ -654,6 +753,7 @@ export function DanaPurchaseMysqlReportPanel({ report }: { report: { purchases: 
         setRange(value);
         setPage(1);
       }}
+      filters={<ExtraFilters person />}
       dataReady
       sourceNote={SOURCE}
       exportPayload={{
@@ -693,7 +793,7 @@ export function DanaPurchaseMysqlReportPanel({ report }: { report: { purchases: 
 }
 
 export function SalesMysqlReportPanel({ report }: { report: { invoices: MysqlInvoiceRow[] } }) {
-  const [range, setRange] = useRange();
+  const { range, setRange } = useRange();
   const [page, setPage] = useState(1);
   const data = useMemo(() => aggregateSales(report.invoices, range), [report.invoices, range]);
   const rows = pageSlice(data.invoices, page, PAGE_SIZE);
@@ -707,6 +807,7 @@ export function SalesMysqlReportPanel({ report }: { report: { invoices: MysqlInv
         setRange(value);
         setPage(1);
       }}
+      filters={<ExtraFilters person />}
       dataReady
       sourceNote={SOURCE}
       exportPayload={{
@@ -763,6 +864,7 @@ export function StockMysqlReportPanel({
       range={{ from: "", to: "" }}
       onRangeChange={() => undefined}
       showDateRange={false}
+      filters={<ExtraFilters product />}
       dataReady
       sourceNote={SOURCE}
       exportPayload={{

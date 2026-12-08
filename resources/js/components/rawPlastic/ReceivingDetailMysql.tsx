@@ -33,7 +33,7 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
         description="Receipt, stock lots, and Khata entries from MySQL."
         breadcrumbs={[
           { label: "Home", href: "/" },
-          { label: "Plastic Receiving", href: "/raw-material/receiving" },
+          { label: "Waste Purchase", href: "/raw-material/receiving" },
           { label: receipt.number },
         ]}
         meta={<StatusBadge status={receipt.status as "draft" | "posted" | "cancelled"} />}

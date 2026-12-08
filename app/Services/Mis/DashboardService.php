@@ -7,6 +7,7 @@ use App\Models\Mis\BagProductionBatch;
 use App\Models\Mis\DanaProductionBatch;
 use App\Models\Mis\DanaPurchase;
 use App\Models\Mis\Expense;
+use App\Models\Mis\PaymentDocument;
 use App\Models\Mis\PlasticReceipt;
 use App\Models\Mis\SalesInvoice;
 use App\Models\Mis\StockLot;
@@ -24,6 +25,7 @@ final class DashboardService
     /**
      * @return array{
      *     stock: array<string, float>,
+     *     stockLinks: array<string, string>,
      *     finance: array<string, float|int>,
      *     production: array<string, float|int>,
      *     danaToday: array<string, mixed>|null,
@@ -43,7 +45,19 @@ final class DashboardService
 
         return [
             'stock' => $this->stockTotals(),
+            'stockLinks' => [
+                'rawPlastic' => '/raw-material/stock',
+                'dana' => '/dana/inventory',
+                'finished' => '/bags/finished',
+            ],
             'finance' => $this->financeTotals($posted),
+            'financeLinks' => [
+                'khata' => '/people/khata',
+                'khataReport' => '/reports/khata',
+                'dailyClosing' => '/people/daily-closing',
+                'expenses' => '/people/expenses',
+                'sales' => '/sales/invoices',
+            ],
             'production' => $this->productionTotals($posted, $monthStart, $monthEnd),
             'today' => $this->todayTotals($posted, $today),
             'finishedByProduct' => $this->finishedByProduct(),
@@ -51,7 +65,6 @@ final class DashboardService
             'bagsToday' => $this->unaccounted->bagsForDate($today),
             'hallsThisMonth' => $this->hallProduction($posted, $monthStart, $monthEnd),
             'activity' => $this->recentActivity($posted),
-            'weekly' => $this->weeklyTrend($posted, $now),
             'period' => [
                 'timezone' => self::TIMEZONE,
                 'today' => $today,
@@ -66,7 +79,8 @@ final class DashboardService
      *     wastePurchasedKg: float,
      *     danaProducedKg: float,
      *     bagsProducedKg: float,
-     *     salesAmount: float
+     *     salesAmount: float,
+     *     expensesAmount: float
      * }
      */
     private function todayTotals(string $posted, string $today): array
@@ -91,11 +105,17 @@ final class DashboardService
             ->whereDate('invoice_date', $today)
             ->sum('total_amount');
 
+        $expenses = (float) Expense::query()
+            ->where('status', $posted)
+            ->whereDate('expense_date', $today)
+            ->sum('amount');
+
         return [
             'wastePurchasedKg' => $this->float($wasteKg),
             'danaProducedKg' => $this->float($danaKg),
             'bagsProducedKg' => $this->float($bagKg),
             'salesAmount' => $this->money($sales),
+            'expensesAmount' => $this->money($expenses),
         ];
     }
 
@@ -118,20 +138,43 @@ final class DashboardService
             ->all();
     }
 
-    /** @return array<string, float> */
+    /**
+     * Available KG from posted lots. Waste purchases create raw_plastic lots — there is no separate waste ledger.
+     *
+     * @return array<string, float>
+     */
     private function stockTotals(): array
     {
-        $rows = StockLot::query()
+        $byKind = StockLot::query()
             ->selectRaw('stock_kind, COALESCE(SUM(available_kg), 0) as kg')
             ->where('available_kg', '>', MisMath::KG_EPS)
             ->groupBy('stock_kind')
             ->pluck('kg', 'stock_kind');
 
+        $danaBySource = StockLot::query()
+            ->selectRaw("COALESCE(dana_source, '') as dana_source, COALESCE(SUM(available_kg), 0) as kg")
+            ->where('stock_kind', 'dana')
+            ->where('available_kg', '>', MisMath::KG_EPS)
+            ->groupBy('dana_source')
+            ->pluck('kg', 'dana_source');
+
+        $purchased = $this->float($danaBySource->get('purchased'));
+        $manufactured = $this->float($danaBySource->get('manufactured'));
+        foreach ($danaBySource as $source => $kg) {
+            if ($source !== 'purchased' && $source !== 'manufactured') {
+                $manufactured = $this->float($manufactured + $this->float($kg));
+            }
+        }
+
+        $rawPlasticKg = $this->float($byKind->get('raw_plastic'));
+
         return [
-            'rawPlasticKg' => $this->float($rows->get('raw_plastic')),
-            'danaKg' => $this->float($rows->get('dana')),
-            'finishedKg' => $this->float($rows->get('finished')),
-            'wasteKg' => $this->float($rows->get('waste')),
+            'rawPlasticKg' => $rawPlasticKg,
+            'wasteKg' => $rawPlasticKg,
+            'purchasedDanaKg' => $purchased,
+            'manufacturedDanaKg' => $manufactured,
+            'danaKg' => $this->float($purchased + $manufactured),
+            'finishedKg' => $this->float($byKind->get('finished')),
         ];
     }
 
@@ -244,6 +287,7 @@ final class DashboardService
             ->concat($this->bagActivity($posted))
             ->concat($this->invoiceActivity($posted))
             ->concat($this->expenseActivity($posted))
+            ->concat($this->paymentActivity($posted))
             ->sortByDesc('occurredAt')
             ->take(8)
             ->values();
@@ -263,7 +307,7 @@ final class DashboardService
             ->map(fn (PlasticReceipt $row) => [
                 'id' => 'receipt-'.$row->id,
                 'type' => 'receipt',
-                'title' => 'Plastic received · '.$row->number,
+                'title' => 'Waste purchase · '.$row->number,
                 'detail' => $this->kgLabel((float) $row->total_kg),
                 'occurredAt' => $this->occurredAt($row->posted_at, $row->receipt_date),
                 'href' => '/raw-material/receiving/'.$row->id,
@@ -358,10 +402,29 @@ final class DashboardService
             ->map(fn (Expense $row) => [
                 'id' => 'expense-'.$row->id,
                 'type' => 'expense',
-                'title' => ($row->description !== '' ? $row->description : 'Expense').' · '.$row->number,
+                'title' => 'Expense · '.$row->number,
                 'detail' => $this->moneyLabel((float) $row->amount),
                 'occurredAt' => $this->occurredAt($row->posted_at, $row->expense_date),
                 'href' => '/people/expenses',
+            ]);
+    }
+
+    /** @return Collection<int, array<string, mixed>> */
+    private function paymentActivity(string $posted): Collection
+    {
+        return PaymentDocument::query()
+            ->where('status', $posted)
+            ->orderByDesc('posted_at')
+            ->orderByDesc('id')
+            ->limit(8)
+            ->get(['id', 'number', 'amount', 'direction', 'posted_at', 'payment_date'])
+            ->map(fn (PaymentDocument $row) => [
+                'id' => 'payment-'.$row->id,
+                'type' => 'payment',
+                'title' => 'Payment · '.$row->number,
+                'detail' => $this->moneyLabel((float) $row->amount),
+                'occurredAt' => $this->occurredAt($row->posted_at, $row->payment_date),
+                'href' => '/sales/payments/'.$row->id,
             ]);
     }
 
