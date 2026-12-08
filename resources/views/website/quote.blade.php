@@ -14,7 +14,7 @@
 
     <section class="site-section">
         <div class="site-container site-narrow">
-            <div class="site-form-card">
+            <div class="site-form-card site-form-card--elevated">
                 @if (session('quote_success'))
                     <div class="site-alert site-alert-success" role="status">Thank you. Your quote request was received and stored for the factory to review.</div>
                 @endif

@@ -15,14 +15,17 @@
     <section class="site-section">
         <div class="site-container site-feature-grid">
             @foreach ([
-                ['Material', 'Inputs are reviewed so unsuitable plastic is not sent into production.'],
-                ['Production', 'Line work is monitored so bag runs stay consistent with the agreed specification.'],
-                ['Finished bags', 'Bags are checked before packing and handover.'],
+                ['Material', 'Inputs are reviewed so unsuitable plastic is not sent into production.', 'shield', 'emerald'],
+                ['Production', 'Line work is monitored so bag runs stay consistent with the agreed specification.', 'cog', 'blue'],
+                ['Finished bags', 'Bags are checked before packing and handover.', 'search-check', 'green'],
             ] as $pillar)
-                <article class="site-feature">
-                    <h2 class="site-h3">{{ $pillar[0] }}</h2>
-                    <p>{{ $pillar[1] }}</p>
-                </article>
+                @include('website.partials.feature-card', [
+                    'title' => $pillar[0],
+                    'text' => $pillar[1],
+                    'icon' => $pillar[2],
+                    'accent' => $pillar[3],
+                    'headingTag' => 'h2',
+                ])
             @endforeach
         </div>
     </section>

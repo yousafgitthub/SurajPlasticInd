@@ -14,7 +14,7 @@
 
     <section class="site-section">
         <div class="site-container site-contact-grid">
-            <div>
+            <article class="site-info-card site-info-card--teal">
                 <h2 class="site-section-title">Contact information</h2>
                 @include('website.partials.contact-details', [
                     'showLabels' => true,
@@ -22,9 +22,9 @@
                     'emptyMessage' => 'When phone, email, WhatsApp, address, or hours are saved in Settings, they appear here.',
                 ])
                 <p class="site-section-cta"><a href="{{ route('website.quote') }}" class="site-btn">Request a Quote</a></p>
-            </div>
+            </article>
 
-            <div class="site-form-card">
+            <div class="site-form-card site-form-card--elevated">
                 <h2 class="site-h3">Quick enquiry</h2>
                 @if (session('contact_success'))
                     <div class="site-alert site-alert-success" role="status">Thank you. Your message was received and stored for the factory to review.</div>

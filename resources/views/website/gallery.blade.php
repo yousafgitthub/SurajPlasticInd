@@ -15,16 +15,20 @@
     <section class="site-section">
         <div class="site-container">
             <div class="site-gallery-grid site-gallery-grid-real">
-                <figure class="site-gallery-item">
-                    <img src="{{ asset('images/dash-factory-banner.jpg') }}" alt="Bag production floor at New Suraj Plastic Industry" width="800" height="520" loading="lazy">
-                    <figcaption>
+                <figure class="site-gallery-item site-gallery-item--emerald">
+                    <div class="site-gallery-media">
+                        <img src="{{ asset('images/dash-factory-banner.jpg') }}" alt="Bag production floor at New Suraj Plastic Industry" width="800" height="520" loading="lazy">
+                    </div>
+                    <figcaption class="site-gallery-caption">
                         <strong>Bag production floor</strong>
                         <span>Manufacturing hall used for plastic bag production.</span>
                     </figcaption>
                 </figure>
-                <figure class="site-gallery-item">
-                    <img src="{{ asset('images/auth-plastic-manufacturing.jpg') }}" alt="Plastic film manufacturing equipment" width="800" height="520" loading="lazy">
-                    <figcaption>
+                <figure class="site-gallery-item site-gallery-item--blue">
+                    <div class="site-gallery-media">
+                        <img src="{{ asset('images/auth-plastic-manufacturing.jpg') }}" alt="Plastic film manufacturing equipment" width="800" height="520" loading="lazy">
+                    </div>
+                    <figcaption class="site-gallery-caption">
                         <strong>Film manufacturing</strong>
                         <span>Equipment used in plastic film and bag production.</span>
                     </figcaption>

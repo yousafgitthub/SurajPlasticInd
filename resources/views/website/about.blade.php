@@ -34,14 +34,16 @@
             ])
             <div class="site-feature-grid">
                 @foreach ([
-                    ['Manufacturing', 'Production lines for plastic film, sealing, and bag assembly.'],
-                    ['Material flow', 'Plastic inputs processed through sorting, dana, and extrusion.'],
-                    ['Finished bags', 'Packed bags prepared for business customers.'],
+                    ['Manufacturing', 'Production lines for plastic film, sealing, and bag assembly.', 'factory', 'emerald'],
+                    ['Material flow', 'Plastic inputs processed through sorting, dana, and extrusion.', 'layers', 'blue'],
+                    ['Finished bags', 'Packed bags prepared for business customers.', 'package', 'green'],
                 ] as $item)
-                    <article class="site-feature">
-                        <h3>{{ $item[0] }}</h3>
-                        <p>{{ $item[1] }}</p>
-                    </article>
+                    @include('website.partials.feature-card', [
+                        'title' => $item[0],
+                        'text' => $item[1],
+                        'icon' => $item[2],
+                        'accent' => $item[3],
+                    ])
                 @endforeach
             </div>
         </div>

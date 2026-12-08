@@ -80,13 +80,17 @@
             ])
             <div class="site-steps">
                 @foreach ([
-                    ['Raw material intake', 'Plastic inputs are received and prepared for production.'],
-                    ['Dana processing', 'Material is processed into granules for extrusion lines.'],
-                    ['Film and bag production', 'Extrusion, cutting, sealing, and handle work.'],
-                    ['Inspection', 'Finished bags are checked before they leave the factory.'],
-                    ['Dispatch', 'Packed bags are prepared for the customer.'],
-                ] as $step)
-                    <article class="site-step">
+                    ['Raw material intake', 'Plastic inputs are received and prepared for production.', 'truck', 'emerald'],
+                    ['Dana processing', 'Material is processed into granules for extrusion lines.', 'layers', 'blue'],
+                    ['Film and bag production', 'Extrusion, cutting, sealing, and handle work.', 'factory', 'indigo'],
+                    ['Inspection', 'Finished bags are checked before they leave the factory.', 'search-check', 'green'],
+                    ['Dispatch', 'Packed bags are prepared for the customer.', 'package', 'teal'],
+                ] as $index => $step)
+                    <article class="site-step site-step--{{ $step[3] }}">
+                        <span class="site-step-badge">Step {{ $index + 1 }}</span>
+                        <span class="site-step-icon site-step-icon--{{ $step[3] }}" aria-hidden="true">
+                            @include('website.partials.site-icon', ['name' => $step[2]])
+                        </span>
                         <h3>{{ $step[0] }}</h3>
                         <p>{{ $step[1] }}</p>
                     </article>
@@ -106,15 +110,17 @@
             ])
             <div class="site-feature-grid">
                 @foreach ([
-                    ['Factory, not a shop', 'Products are made against enquiries. There is no online catalogue of prices or stock.'],
-                    ['Bag types we discuss', 'Shopping bags, printed bags, customized sizes, and related packaging.'],
-                    ['Clear next step', 'Use Request a Quote with name, phone, bag type, and quantity.'],
-                    ['Follow-up by the factory', 'Submitted enquiries are stored for staff to review in the MIS.'],
+                    ['Factory, not a shop', 'Products are made against enquiries. There is no online catalogue of prices or stock.', 'building', 'emerald'],
+                    ['Bag types we discuss', 'Shopping bags, printed bags, customized sizes, and related packaging.', 'package', 'blue'],
+                    ['Clear next step', 'Use Request a Quote with name, phone, bag type, and quantity.', 'clipboard', 'violet'],
+                    ['Follow-up by the factory', 'Submitted enquiries are stored for staff to review in the MIS.', 'messages', 'teal'],
                 ] as $feature)
-                    <article class="site-feature">
-                        <h3>{{ $feature[0] }}</h3>
-                        <p>{{ $feature[1] }}</p>
-                    </article>
+                    @include('website.partials.feature-card', [
+                        'title' => $feature[0],
+                        'text' => $feature[1],
+                        'icon' => $feature[2],
+                        'accent' => $feature[3],
+                    ])
                 @endforeach
             </div>
         </div>
@@ -127,6 +133,7 @@
     @if ($homeContact !== [])
         <section class="site-section site-section-alt" aria-labelledby="home-contact-title">
             <div class="site-container site-narrow">
+                <article class="site-info-card site-info-card--teal">
                 <h2 id="home-contact-title" class="site-section-title">Factory contact</h2>
                 @include('website.partials.contact-details', [
                     'contactService' => $homeContactService,
@@ -134,6 +141,7 @@
                     'showLabels' => true,
                     'listClass' => 'site-contact-list',
                 ])
+                </article>
             </div>
         </section>
     @endif
