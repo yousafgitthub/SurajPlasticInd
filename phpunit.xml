@@ -21,6 +21,7 @@
         <env name="APP_ENV" value="testing" force="true"/>
         <env name="APP_KEY" value="base64:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=" force="true"/>
         <env name="PUBLIC_SITE_URL" value="https://newsurajplastic.com" force="true"/>
+        <env name="INERTIA_SSR_ENABLED" value="false" force="true"/>
         <env name="APP_CONFIG_CACHE" value="bootstrap/cache/phpunit-config.php" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

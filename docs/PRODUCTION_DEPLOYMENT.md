@@ -83,7 +83,7 @@ Steps:
 
 Host, port, user, and path are in the workflow file (already public from DNS/cPanel). Do not put the private key, `.env`, or database password in the workflow file.
 
-Until these secrets exist **and** a `master` push has a green workflow, automatic deployment is **not** verified.
+`DEPLOY_SSH_KEY` is set. Automatic deployment is **not** verified until a `master` workflow run is green. Inertia tests require `config/inertia.php` `pages.paths` = `resources/js/Pages` (Linux is case-sensitive; the package default `js/pages` fails on GitHub Actions).
 
 ---
 
