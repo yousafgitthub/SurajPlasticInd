@@ -1,6 +1,6 @@
 # Domain migration — newsurajplastic.com
 
-**Status:** Production domains are live (`newsurajplastic.com` public site, `app.newsurajplastic.com` MIS). `test.shopledgerapp.com` still serves the same app until the owner approves retirement. Automatic GitHub deploy is prepared but **not verified** until secrets exist and a `master` workflow run succeeds. See `docs/PRODUCTION_DEPLOYMENT.md`.
+**Status:** Production domains are live (`newsurajplastic.com` public site, `app.newsurajplastic.com` MIS). GitHub Actions deploy from `master` is verified (run `48494997997`). `test.shopledgerapp.com` was retired 10 Dec 2026 (cPanel subdomain + DNS; repo and DB kept). See `docs/PRODUCTION_DEPLOYMENT.md`.
 
 **Date:** 10 December 2026  
 **Local repo:** `D:\laragon\www\SurajPlasticInd`  
@@ -384,6 +384,8 @@ This cPanel build has **no** `Domain::create_domain` / `AddonDomain` UAPI module
 | 10 Dec 2026 | Host routing + `.env` | Root cause: `www` is ServerAlias of the addon, same Laravel `public/` as apex and `app`; no host split. Added `CanonicalPublicHost`, apex `/` website, `www`→apex 301, public MIS paths→`app`. `APP_URL` / `PUBLIC_SITE_URL` / empty `SESSION_DOMAIN`. No DB change. |
 | 10 Dec 2026 | Live HTTPS re-verify | Apex `/` 200 factory site. `www` 301 apex. Apex `/login` 301 `app` `/login`. App `/` 302 `/login`. App `/login` 200. Host-only cookies. `test.shopledgerapp.com` `/up` and `/website` still 200. |
 | 10 Dec 2026 | Production cleanup (code) | Removed MIS sidebar “Frontend Website”. Image cache headers + `?v=filemtime`. GitHub Actions workflow added (not yet run). Test domain **not** deleted. |
+| 10 Dec 2026 | GitHub Actions deploy | `DEPLOY_SSH_KEY` set. First `master` run failed Inertia `js/pages` case on Linux. Published `config/inertia.php` `js/Pages`. Run [48494997997](https://github.com/yousafgitthub/SurajPlasticInd/actions/runs/48494997997) green: tests, rsync, `/up` + apex `/` + app `/login`. |
+| 10 Dec 2026 | Retire test host | Removed cPanel subdomain `test.shopledgerapp.com`. Bootstrap folder kept. Authoritative DNS NXDOMAIN. `shopledgerapp.com` / `public_html` / Laravel repo / `.env` / DB unchanged. |
 
 ---
 

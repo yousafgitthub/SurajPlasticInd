@@ -15,7 +15,7 @@ This document is the source of truth for deploying the live factory website and 
 | `www` | `https://www.newsurajplastic.com` | Same folder; 301 to apex |
 | Factory MIS | `https://app.newsurajplastic.com` | Same Laravel `public/` |
 | Shop Ledger marketing (unrelated) | `https://shopledgerapp.com` | `/home/shopoqze/public_html` — **do not overwrite** |
-| Retired test host | `https://test.shopledgerapp.com` | `/home/shopoqze/test.shopledgerapp.com` (bootstrap only). **Do not delete until the owner approves.** |
+| Retired test host | `test.shopledgerapp.com` | cPanel subdomain removed 10 Dec 2026. Bootstrap folder `/home/shopoqze/test.shopledgerapp.com` kept. Authoritative DNS is NXDOMAIN. Laravel repo and database untouched. |
 
 The public site and the MIS are **one Laravel application**. Apex `/` is the factory website; MIS login is `https://app.newsurajplastic.com/login`.
 
@@ -83,7 +83,7 @@ Steps:
 
 Host, port, user, and path are in the workflow file (already public from DNS/cPanel). Do not put the private key, `.env`, or database password in the workflow file.
 
-`DEPLOY_SSH_KEY` is set. Automatic deployment is **not** verified until a `master` workflow run is green. Inertia tests require `config/inertia.php` `pages.paths` = `resources/js/Pages` (Linux is case-sensitive; the package default `js/pages` fails on GitHub Actions).
+`DEPLOY_SSH_KEY` is set. First green production run: [48494997997](https://github.com/yousafgitthub/SurajPlasticInd/actions/runs/48494997997) (`e5983cf`). Inertia tests require `config/inertia.php` `pages.paths` = `resources/js/Pages` (Linux is case-sensitive; the package default `js/pages` fails on GitHub Actions).
 
 ---
 
@@ -144,6 +144,11 @@ Do **not** use `scripts/deploy-test-ssh.ps1` for production (it still targets th
 
 ---
 
-## 9. Test-domain retirement (approval required)
+## 9. Test-domain retirement
 
-`test.shopledgerapp.com` still resolves and still boots this same Laravel app. **Do not remove the cPanel subdomain, DNS, or SSL until the owner approves.** After approval: remove the subdomain in cPanel, leave Shop Ledger DNS alone, keep the Laravel repo and database.
+Retired 10 Dec 2026 after a green GitHub Actions deploy and live checks of apex, `www`, and `app`.
+
+- Removed the cPanel subdomain `test.shopledgerapp.com` (document root folder **not** deleted).
+- Zone Editor has no `test` records; hosting DNS lookup returns NXDOMAIN (local resolvers may cache the old A record for a few minutes).
+- Left Shop Ledger (`shopledgerapp.com` / `public_html` / `app.shopledgerapp.com`) alone.
+- Left Laravel repo `/home/shopoqze/repos/surajplasticind-test`, `.env`, and the database in place.
