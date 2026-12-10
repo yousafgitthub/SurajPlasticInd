@@ -1,6 +1,14 @@
 <IfModule mod_headers.c>
     Header always unset X-Powered-By
     Header unset X-Powered-By
+
+    # Vite hashed files under /build (filenames change on each production build).
+    Header set Cache-Control "public, max-age=31536000, immutable" env=CACHE_BUILD
+
+    # Replaceable public images. Views append ?v=filemtime so replacements appear immediately.
+    <FilesMatch "\.(avif|gif|ico|jpe?g|png|svg|webp)$">
+        Header set Cache-Control "public, max-age=31536000"
+    </FilesMatch>
 </IfModule>
 
 <IfModule mod_rewrite.c>
@@ -9,6 +17,12 @@
     </IfModule>
 
     RewriteEngine On
+
+    RewriteRule ^build/ - [E=CACHE_BUILD:1]
+
+    # Canonicalize www to the apex (same Laravel public/ is a ServerAlias).
+    RewriteCond %{HTTP_HOST} ^www\.newsurajplastic\.com$ [NC]
+    RewriteRule ^(.*)$ https://newsurajplastic.com/$1 [L,R=301]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .

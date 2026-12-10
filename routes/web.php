@@ -4,6 +4,7 @@ use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+require __DIR__.'/public-host.php';
 require __DIR__.'/auth.php';
 require __DIR__.'/website.php';
 

@@ -61,6 +61,13 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | Public factory website origin (apex). When set, that host serves the
+    | marketing site at `/` and staff login lives on APP_URL. Leave unset
+    | locally so MIS and `/website` continue to share one host.
+    */
+    'public_url' => env('PUBLIC_SITE_URL'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

@@ -18,11 +18,11 @@
             <div class="site-hero-visual">
                 <div class="site-hero-mosaic">
                     <figure class="site-hero-tile site-hero-tile-main">
-                        <img src="{{ asset('images/dash-factory-banner.jpg') }}" alt="Bag production floor at New Suraj Plastic Industry" width="640" height="480" fetchpriority="high">
+                        <img src="{{ \App\Support\VersionedAsset::url('images/dash-factory-banner.jpg') }}" alt="Bag production floor at New Suraj Plastic Industry" width="640" height="480" fetchpriority="high" decoding="async">
                         <figcaption>Bag production floor</figcaption>
                     </figure>
                     <figure class="site-hero-tile">
-                        <img src="{{ asset('images/auth-plastic-manufacturing.jpg') }}" alt="Plastic film and manufacturing equipment" loading="lazy" width="320" height="240">
+                        <img src="{{ \App\Support\VersionedAsset::url('images/auth-plastic-manufacturing.jpg') }}" alt="Plastic film and manufacturing equipment" loading="lazy" width="320" height="240" decoding="async">
                         <figcaption>Film manufacturing</figcaption>
                     </figure>
                     <figure class="site-hero-tile site-hero-tile-accent">
@@ -56,7 +56,7 @@
     <section class="site-section">
         <div class="site-container site-split">
             <div class="site-split-media">
-                <img src="{{ asset('images/dash-factory-banner.jpg') }}" alt="Interior of the plastic bag manufacturing floor" loading="lazy" width="720" height="480">
+                <img src="{{ \App\Support\VersionedAsset::url('images/dash-factory-banner.jpg') }}" alt="Interior of the plastic bag manufacturing floor" loading="lazy" width="720" height="480" decoding="async">
             </div>
             <div>
                 @include('website.partials.section-heading', [

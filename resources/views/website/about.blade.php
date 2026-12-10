@@ -20,7 +20,7 @@
                 <p class="site-prose">Production covers material preparation, dana processing, extrusion, and bag finishing so delivered products can match the specification discussed with the customer.</p>
             </div>
             <div class="site-split-media">
-                <img src="{{ asset('images/dash-factory-banner.jpg') }}" alt="Bag production floor at New Suraj Plastic Industry" loading="lazy" width="720" height="480">
+                <img src="{{ \App\Support\VersionedAsset::url('images/dash-factory-banner.jpg') }}" alt="Bag production floor at New Suraj Plastic Industry" loading="lazy" width="720" height="480" decoding="async">
             </div>
         </div>
     </section>

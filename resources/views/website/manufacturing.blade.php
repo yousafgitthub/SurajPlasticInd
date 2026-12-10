@@ -16,16 +16,16 @@
         <div class="site-container">
             <div class="site-timeline">
                 @foreach ([
-                    ['Raw material', 'Plastic inputs are received and prepared for processing.', 'photo', asset('images/auth-plastic-manufacturing.jpg'), 'Plastic film manufacturing equipment', 'emerald'],
+                    ['Raw material', 'Plastic inputs are received and prepared for processing.', 'photo', \App\Support\VersionedAsset::url('images/auth-plastic-manufacturing.jpg'), 'Plastic film manufacturing equipment', 'emerald'],
                     ['Dana processing', 'Material is converted to granules for extrusion lines.', 'icon', null, null, 'blue', 'layers'],
-                    ['Bag manufacturing', 'Film extrusion, cutting, sealing, and related bag operations.', 'photo', asset('images/dash-factory-banner.jpg'), 'Bag production floor at New Suraj Plastic Industry', 'indigo'],
+                    ['Bag manufacturing', 'Film extrusion, cutting, sealing, and related bag operations.', 'photo', \App\Support\VersionedAsset::url('images/dash-factory-banner.jpg'), 'Bag production floor at New Suraj Plastic Industry', 'indigo'],
                     ['Inspection', 'Finished bags are checked before they are packed for the customer.', 'icon', null, null, 'green', 'search-check'],
                     ['Finished products', 'Shopping, printed, and custom bags packed for dispatch.', 'icon', null, null, 'teal', 'package'],
                 ] as $index => $row)
                     <article class="site-timeline-item site-timeline-item--{{ $row[5] }}">
                         @if ($row[2] === 'photo')
                             <div class="site-timeline-media site-timeline-media-photo">
-                                <img src="{{ $row[3] }}" alt="{{ $row[4] }}" loading="lazy" width="560" height="320">
+                                <img src="{{ $row[3] }}" alt="{{ $row[4] }}" loading="lazy" width="560" height="320" decoding="async">
                             </div>
                         @else
                             <div class="site-timeline-media site-timeline-media-icon site-timeline-media-accent-{{ $row[5] }}" aria-hidden="true">

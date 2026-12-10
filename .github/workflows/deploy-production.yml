@@ -1,0 +1,86 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [master]
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test, build, and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_ENV: testing
+      DEPLOY_SSH_HOST: 198.54.114.248
+      DEPLOY_SSH_PORT: "21098"
+      DEPLOY_SSH_USER: shopoqze
+      DEPLOY_PATH: /home/shopoqze/repos/surajplasticind-test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, curl, zip, pdo_sqlite, gd, intl
+          coverage: none
+          tools: composer:v2
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Production frontend build
+        run: npm run build
+
+      - name: Run tests
+        run: php artisan test
+
+      - name: Start SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+
+      - name: Trust hosting host key
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh-keyscan -p "${DEPLOY_SSH_PORT}" "${DEPLOY_SSH_HOST}" >> ~/.ssh/known_hosts
+
+      - name: Sync application files
+        run: |
+          set -euo pipefail
+          RSH="ssh -p ${DEPLOY_SSH_PORT} -o BatchMode=yes"
+          rsync -az --exclude-from=deploy/rsync-exclude.txt \
+            -e "$RSH" \
+            ./ "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}:${DEPLOY_PATH}/"
+          rsync -az --delete \
+            -e "$RSH" \
+            public/build/ "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}:${DEPLOY_PATH}/public/build/"
+
+      - name: Remote Composer and Laravel caches
+        run: |
+          set -euo pipefail
+          ssh -p "${DEPLOY_SSH_PORT}" -o BatchMode=yes \
+            "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
+            "cd ${DEPLOY_PATH} && composer install --no-dev --optimize-autoloader --no-interaction --no-progress && php artisan optimize:clear && php artisan config:cache && php artisan route:cache && php artisan view:cache && test -L public/storage || php artisan storage:link"
+
+      - name: Verify production HTTP
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 30 https://app.newsurajplastic.com/up | grep -qi up
+          curl -fsS --max-time 30 -o /dev/null -w "%{http_code}" https://newsurajplastic.com/ | grep -E "200"
+          curl -fsS --max-time 30 -o /dev/null -w "%{http_code}" https://app.newsurajplastic.com/login | grep -E "200"

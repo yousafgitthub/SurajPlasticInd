@@ -40,11 +40,12 @@
             @if (! empty($category['image']))
                 <div class="site-card-media site-card-media-photo">
                     <img
-                        src="{{ asset($category['image']) }}"
+                        src="{{ \App\Support\VersionedAsset::url($category['image']) }}"
                         alt="{{ $category['image_alt'] ?? $category['title'] }}"
                         loading="lazy"
                         width="640"
                         height="400"
+                        decoding="async"
                     >
                 </div>
             @else

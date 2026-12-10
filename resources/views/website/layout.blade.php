@@ -7,7 +7,7 @@
     $fullTitle = $pageTitle.' · '.$siteName;
     $metaDescription = trim(View::yieldContent('meta_description')) ?: ($siteName.' manufactures plastic shopping bags, printed bags, and packaging for business customers in Pakistan.');
     $canonical = url()->current();
-    $ogImage = asset('images/dash-factory-banner.jpg');
+    $ogImage = \App\Support\VersionedAsset::url('images/dash-factory-banner.jpg');
     $nav = [
         ['label' => 'Home', 'route' => 'website.home'],
         ['label' => 'About', 'route' => 'website.about'],
@@ -111,7 +111,7 @@
                     'contact' => $contact,
                     'emptyMessage' => 'Contact details appear here when they are saved in Settings.',
                 ])
-                <a href="{{ route('login') }}" class="site-footer-staff">Staff login (MIS)</a>
+                <a href="{{ \App\Support\HostContext::staffLoginUrl() }}" class="site-footer-staff">Staff login (MIS)</a>
             </div>
         </div>
         <div class="site-container site-footer-bottom">

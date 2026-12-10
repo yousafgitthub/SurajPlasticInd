@@ -8,7 +8,6 @@ import {
   FileText,
   Filter,
   HardHat,
-  Globe,
   LayoutDashboard,
   LineChart,
   Mail,
@@ -57,7 +56,6 @@ export const navGroups: NavGroup[] = [
     label: "Overview",
     items: [
       item("Overview", "Dashboard", "/", LayoutDashboard, false),
-      item("Overview", "Frontend Website", "/website", Globe, false, true),
       item("Overview", "Website Enquiries", "/enquiries", Mail, false),
     ],
   },
