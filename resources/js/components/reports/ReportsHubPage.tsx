@@ -13,7 +13,7 @@ export function ReportsHubPage() {
   return (
     <ListingPage
       title="Reports"
-      description="Factory reports from posted MySQL records."
+      description="Stock, production, and financial reports from posted factory documents."
       breadcrumbs={[{ label: "Reports" }]}
       actions={
         <>

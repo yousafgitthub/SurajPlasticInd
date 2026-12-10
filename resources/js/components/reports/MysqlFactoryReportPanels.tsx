@@ -33,7 +33,7 @@ import {
 import { ReportSection, ReportShell } from "./ReportShell";
 
 const PAGE_SIZE = 10;
-const SOURCE = "Figures come from posted MySQL records.";
+const SOURCE = "Figures come from posted documents.";
 
 function useRange() {
   const server = useServerRange();
@@ -860,7 +860,7 @@ export function StockMysqlReportPanel({
   return (
     <ReportShell
       title="Stock Report"
-      description="Current Dana and finished bag availability from MySQL stock lots."
+      description="Current Dana and finished bag availability from stock lots."
       range={{ from: "", to: "" }}
       onRangeChange={() => undefined}
       showDateRange={false}

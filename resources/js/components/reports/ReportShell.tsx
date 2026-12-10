@@ -45,7 +45,7 @@ export function ReportShell({
   return (
     <ListingPage
       title={title}
-      description={`${description} ${sourceNote ?? "Figures come from posted MySQL records."}`}
+      description={`${description} ${sourceNote ?? "Figures come from posted documents."}`}
       breadcrumbs={breadcrumbs ?? [{ label: "Reports", href: "/reports" }, { label: title }]}
       actions={
         <div className="flex flex-wrap items-center gap-2">

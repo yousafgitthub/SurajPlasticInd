@@ -512,7 +512,7 @@ final class FactoryReportService
             ...$this->payroll($filters),
             ...$this->payments($filters),
             ...$this->khata($filters),
-            'note' => 'Totals are operational money from posted MySQL documents. This is not a profit report — full costing is not defined.',
+            'note' => 'Totals are operational money from posted documents. This is not a profit report — full costing is not defined.',
         ];
     }
 

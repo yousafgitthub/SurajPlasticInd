@@ -54,7 +54,7 @@ export const REPORT_CARDS: ReportCard[] = [
   {
     id: "dana-production",
     title: "Dana Production Reports",
-    description: "Posted MySQL Dana batches: input, good output, scrap, and unaccounted KG.",
+    description: "Posted Dana batches: input, good output, scrap, and unaccounted KG.",
     href: "/reports/dana-production",
     group: "production",
   },
@@ -76,7 +76,7 @@ export const REPORT_CARDS: ReportCard[] = [
   {
     id: "bag-production",
     title: "Bag Production Reports",
-    description: "Posted MySQL bag batches: Dana used, finished KG, waste, and unaccounted KG.",
+    description: "Posted bag batches: Dana used, finished KG, waste, and unaccounted KG.",
     href: "/reports/bag-production",
     group: "production",
   },

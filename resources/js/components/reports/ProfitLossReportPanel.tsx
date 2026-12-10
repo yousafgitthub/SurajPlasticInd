@@ -170,7 +170,7 @@ export function ProfitLossReportPanel({ report, filters }: { report: Report; fil
       range={{ from: filters.from, to: filters.to }}
       onRangeChange={(range) => visit({ from: range.from, to: range.to })}
       dataReady
-      sourceNote="Figures come from posted MySQL records. Materials are costed when consumed in production, not when purchased or paid."
+      sourceNote="Figures come from posted documents. Materials are costed when consumed in production, not when purchased or paid."
       exportPayload={exportPayload}
       extraExports={[{ label: "Months", payload: monthExport }]}
       limitedNote="Bag conversion cost and finished-lot cost are not stored. Gross profit uses materials consumed this period, not cost of goods sold."

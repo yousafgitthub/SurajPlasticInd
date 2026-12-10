@@ -21,7 +21,7 @@ function GroupPage({
   return (
     <ListingPage
       title={title}
-      description={`${description} Figures come from posted MySQL records.`}
+      description={description}
       breadcrumbs={[{ label: "Reports", href: "/reports" }, { label: title }]}
       actions={<OutlineButton href="/reports">All reports</OutlineButton>}
       summaries={<SummaryCard label="Reports in group" value={String(cards.length)} />}
@@ -57,7 +57,7 @@ export function FinancialReportsPage() {
   return (
     <GroupPage
       title="Financial Reports"
-      description="Profit & loss, sales, khata, payroll, and expenses from posted MySQL records."
+      description="Profit & loss, sales, khata, payroll, and expenses from posted documents."
       group="financial"
       section="Financial"
     />

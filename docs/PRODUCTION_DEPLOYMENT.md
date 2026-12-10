@@ -36,7 +36,7 @@ The public site and the MIS are **one Laravel application**. Apex `/` is the fac
 | Git | 2.56 (`origin` = GitHub `SurajPlasticInd`) |
 | Node/npm on host | **Not installed** — Vite builds run in GitHub Actions or on a developer machine |
 
-Live `.env` (non-secret): `APP_URL=https://app.newsurajplastic.com`, `PUBLIC_SITE_URL=https://newsurajplastic.com`, `SESSION_DOMAIN` empty, `SESSION_SECURE_COOKIE=true`, `MAIL_MAILER=log`. **Never commit or overwrite `.env`.**
+Live `.env` (non-secret): `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://app.newsurajplastic.com`, `PUBLIC_SITE_URL=https://newsurajplastic.com`, `DB_DATABASE=shopoqze_surajplastic_prod`, `DB_USERNAME=shopoqze_nsp_prod`, `SESSION_DOMAIN` empty, `SESSION_SECURE_COOKIE=true`, `MAIL_MAILER=log`. **Never commit or overwrite `.env`.** The unused test database is `shopoqze_suraj_test` (do not delete until separately approved).
 
 ---
 

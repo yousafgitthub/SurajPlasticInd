@@ -63,7 +63,7 @@ export function DanaProductionMysqlReportPanel({
   return (
     <ReportShell
       title="Dana Production Report"
-      description="Posted Dana batches from MySQL. Unaccounted KG = input − good Dana − scrap."
+      description="Posted Dana batches. Unaccounted KG = input − good Dana − scrap."
       range={range}
       onRangeChange={setRange}
       dataReady
