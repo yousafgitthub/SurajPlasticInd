@@ -106,13 +106,18 @@ function monthBounds(year: number, month: number) {
   };
 }
 
-function moneyClass(amount: number, kind: "profit" | "expense" | "revenue" | "neutral" = "neutral") {
-  if (kind === "revenue") return "font-semibold tabular-nums text-brand-blue";
-  if (kind === "expense") return "font-semibold tabular-nums text-brand-danger";
+function moneyTone(amount: number, kind: "profit" | "expense" | "revenue" | "neutral" = "neutral") {
+  if (kind === "revenue") return "text-brand-blue";
+  if (kind === "expense") return "text-brand-danger";
   if (kind === "profit") {
-    return amount < 0 ? "font-semibold tabular-nums text-brand-danger" : "font-semibold tabular-nums text-brand-emerald";
+    return amount < 0 ? "text-brand-danger" : "text-brand-emerald";
   }
-  return "tabular-nums text-brand-navy";
+  return "text-brand-navy";
+}
+
+/** Table/list amounts — keep local weight; summary cards inherit shared value typography. */
+function moneyClass(amount: number, kind: "profit" | "expense" | "revenue" | "neutral" = "neutral") {
+  return `font-semibold tabular-nums ${moneyTone(amount, kind)}`;
 }
 
 export function ProfitLossReportPanel({ report, filters }: { report: Report; filters: Filters }) {
@@ -195,27 +200,27 @@ export function ProfitLossReportPanel({ report, filters }: { report: Report; fil
       summaries={
         <>
           <SummaryButton active={filters.section === "sales"} onClick={() => visit({ section: "sales" })}>
-            <SummaryCard label="Total sales revenue" value={<span className={moneyClass(s.salesRevenue, "revenue")}>{formatRs(s.salesRevenue)}</span>} hint="Posted invoices" tone="blue" className="h-full" />
+            <SummaryCard label="Total sales revenue" value={<span className={moneyTone(s.salesRevenue, "revenue")}>{formatRs(s.salesRevenue)}</span>} hint="Posted invoices" tone="blue" className="h-full" />
           </SummaryButton>
           <SummaryButton active={filters.section === "raw"} onClick={() => visit({ section: "raw" })}>
-            <SummaryCard label="Raw material consumption" value={<span className={moneyClass(s.rawMaterialConsumptionCost, "expense")}>{formatRs(s.rawMaterialConsumptionCost)}</span>} hint="Consumed in Dana production" tone="danger" className="h-full" />
+            <SummaryCard label="Raw material consumption" value={<span className={moneyTone(s.rawMaterialConsumptionCost, "expense")}>{formatRs(s.rawMaterialConsumptionCost)}</span>} hint="Consumed in Dana production" tone="danger" className="h-full" />
           </SummaryButton>
           <SummaryButton active={filters.section === "dana"} onClick={() => visit({ section: "dana" })}>
-            <SummaryCard label="Dana production cost" value={<span className={moneyClass(s.danaProductionCost, "expense")}>{formatRs(s.danaProductionCost)}</span>} hint="Purchased Dana used in bags" tone="danger" className="h-full" />
+            <SummaryCard label="Dana production cost" value={<span className={moneyTone(s.danaProductionCost, "expense")}>{formatRs(s.danaProductionCost)}</span>} hint="Purchased Dana used in bags" tone="danger" className="h-full" />
           </SummaryButton>
           <SummaryButton active={filters.section === "bags"} onClick={() => visit({ section: "bags" })}>
-            <SummaryCard label="Bag production cost" value={<span className={moneyClass(s.bagProductionCost, "expense")}>{formatRs(s.bagProductionCost)}</span>} hint="Conversion cost is not stored" tone="danger" className="h-full" />
+            <SummaryCard label="Bag production cost" value={<span className={moneyTone(s.bagProductionCost, "expense")}>{formatRs(s.bagProductionCost)}</span>} hint="Conversion cost is not stored" tone="danger" className="h-full" />
           </SummaryButton>
           <SummaryButton active={filters.section === "payroll"} onClick={() => visit({ section: "payroll" })}>
-            <SummaryCard label="Labour / payroll" value={<span className={moneyClass(s.payrollCost, "expense")}>{formatRs(s.payrollCost)}</span>} hint="Posted net payable" tone="danger" className="h-full" />
+            <SummaryCard label="Labour / payroll" value={<span className={moneyTone(s.payrollCost, "expense")}>{formatRs(s.payrollCost)}</span>} hint="Posted net payable" tone="danger" className="h-full" />
           </SummaryButton>
           <SummaryButton active={filters.section === "expenses"} onClick={() => visit({ section: "expenses" })}>
-            <SummaryCard label="Other expenses" value={<span className={moneyClass(s.otherExpenses, "expense")}>{formatRs(s.otherExpenses)}</span>} hint="Posted factory expenses" tone="danger" className="h-full" />
+            <SummaryCard label="Other expenses" value={<span className={moneyTone(s.otherExpenses, "expense")}>{formatRs(s.otherExpenses)}</span>} hint="Posted factory expenses" tone="danger" className="h-full" />
           </SummaryButton>
           <SummaryButton active={filters.section === "calculation"} onClick={() => visit({ section: "calculation" })}>
             <SummaryCard
               label="Gross profit"
-              value={<span className={moneyClass(s.grossProfit, "profit")}>{formatRs(s.grossProfit)}</span>}
+              value={<span className={moneyTone(s.grossProfit, "profit")}>{formatRs(s.grossProfit)}</span>}
               hint="Sales − material consumed"
               tone={s.grossProfit < 0 ? "danger" : "emerald"}
               className="h-full"
@@ -224,7 +229,7 @@ export function ProfitLossReportPanel({ report, filters }: { report: Report; fil
           <SummaryButton active={filters.section === "calculation"} onClick={() => visit({ section: "calculation" })}>
             <SummaryCard
               label="Net profit"
-              value={<span className={moneyClass(s.netProfit, "profit")}>{formatRs(s.netProfit)}</span>}
+              value={<span className={moneyTone(s.netProfit, "profit")}>{formatRs(s.netProfit)}</span>}
               hint="Gross − payroll − expenses"
               tone={s.netProfit < 0 ? "danger" : "emerald"}
               className="h-full"

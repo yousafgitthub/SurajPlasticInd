@@ -6,6 +6,7 @@ use App\Models\Mis\BagProduct;
 use App\Models\Mis\DanaCategory;
 use App\Models\Mis\Expense;
 use App\Models\Mis\ExpenseCategory;
+use App\Models\Mis\ExpenseItem;
 use App\Models\Mis\Hall;
 use App\Models\Mis\Machine;
 use App\Models\Mis\MaterialCategory;
@@ -222,6 +223,40 @@ class QuickMasterDataTest extends TestCase
                 'name' => 'electricity',
             ])
             ->assertSessionHasErrors('name');
+    }
+
+    public function test_authenticated_user_can_quick_add_expense_item_for_category(): void
+    {
+        $user = User::factory()->create();
+        $kitchen = ExpenseCategory::query()->where('legacy_id', 'exp_kitchen')->firstOrFail();
+
+        $this->actingAs($user)
+            ->from(route('people.expenses.index'))
+            ->post(route('mis.quick-master.expense-item.store'), [
+                'category_id' => $kitchen->id,
+                'name' => 'New Kitchen Pan',
+            ])
+            ->assertRedirect(route('people.expenses.index'))
+            ->assertSessionHas('createdExpenseItemId');
+
+        $this->assertDatabaseHas('mis_expense_items', [
+            'category_id' => $kitchen->id,
+            'name' => 'New Kitchen Pan',
+            'is_active' => 1,
+        ]);
+
+        $this->actingAs($user)
+            ->from(route('people.expenses.index'))
+            ->post(route('mis.quick-master.expense-item.store'), [
+                'category_id' => $kitchen->id,
+                'name' => 'floor tiles',
+            ])
+            ->assertSessionHasErrors('name');
+
+        $this->assertSame(
+            1,
+            ExpenseItem::query()->where('category_id', $kitchen->id)->where('name', 'Floor Tiles')->count(),
+        );
     }
 
     public function test_expense_can_be_saved_with_quick_added_category_and_hall(): void

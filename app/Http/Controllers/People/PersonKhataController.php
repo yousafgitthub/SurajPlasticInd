@@ -25,6 +25,10 @@ class PersonKhataController extends Controller
     {
         $personId = $request->integer('person');
         $q = trim((string) $request->get('q', ''));
+        $type = strtolower(trim((string) $request->get('type', 'all')));
+        if (! in_array($type, ['all', 'purchases', 'sales', 'payments'], true)) {
+            $type = 'all';
+        }
 
         $balances = KhataEntry::query()
             ->select('person_id')
@@ -80,6 +84,9 @@ class PersonKhataController extends Controller
                     'remaining' => $totals['remaining'],
                     'receivableRemaining' => $totals['receivableRemaining'],
                     'payableRemaining' => $totals['payableRemaining'],
+                    'customerAccount' => $totals['customerAccount'],
+                    'supplierAccount' => $totals['supplierAccount'],
+                    'transactions' => $this->transactions->transactions($person->id, $type),
                     'payments' => $this->transactions->payments($person->id),
                 ];
             }
@@ -88,7 +95,47 @@ class PersonKhataController extends Controller
         return Inertia::render('people/khata', [
             'people' => $people,
             'ledger' => $ledger,
-            'filters' => ['person' => $personId > 0 ? (string) $personId : '', 'q' => $q],
+            'filters' => [
+                'person' => $personId > 0 ? (string) $personId : '',
+                'q' => $q,
+                'type' => $type,
+            ],
+        ]);
+    }
+
+    public function statement(Request $request, Person $person): Response
+    {
+        $side = strtolower(trim((string) $request->get('side', 'all')));
+        if (! in_array($side, ['all', 'debit', 'credit'], true)) {
+            $side = 'all';
+        }
+        $from = trim((string) $request->get('from', ''));
+        $to = trim((string) $request->get('to', ''));
+
+        $statement = $this->transactions->statement($person->id, [
+            'side' => $side,
+            'from' => $from !== '' ? $from : null,
+            'to' => $to !== '' ? $to : null,
+        ]);
+        $totals = $this->transactions->totals($person->id);
+
+        return Inertia::render('people/khata-statement', [
+            'person' => [
+                'id' => $person->id,
+                'name' => $person->name,
+                'phone' => $person->phone ?: null,
+            ],
+            'generatedAt' => now('Asia/Karachi')->format('Y-m-d H:i'),
+            'statement' => $statement,
+            'accounts' => [
+                'customer' => $totals['customerAccount'],
+                'supplier' => $totals['supplierAccount'],
+            ],
+            'filters' => [
+                'side' => $statement['filters']['side'],
+                'from' => $statement['filters']['from'] ?? '',
+                'to' => $statement['filters']['to'] ?? '',
+            ],
         ]);
     }
 
@@ -106,7 +153,11 @@ class PersonKhataController extends Controller
         }
 
         return redirect()
-            ->route('people.khata', ['person' => $person->id, 'q' => $request->get('q')])
+            ->route('people.khata', [
+                'person' => $person->id,
+                'q' => $request->get('q'),
+                'type' => $request->get('type', 'all'),
+            ])
             ->with('status', 'Payment saved.');
     }
 }

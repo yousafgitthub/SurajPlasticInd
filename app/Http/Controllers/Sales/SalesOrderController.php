@@ -40,6 +40,7 @@ class SalesOrderController extends Controller
             'order' => null,
             'people' => $this->customerOptions(),
             'products' => $this->productOptions(),
+            'danaOptions' => $this->invoices->danaOptions(),
             'availableByProduct' => $this->invoices->availableByProduct(),
         ]);
     }
@@ -66,6 +67,7 @@ class SalesOrderController extends Controller
             'order' => $this->orders->transform($order),
             'people' => $this->customerOptions(),
             'products' => $this->productOptions(),
+            'danaOptions' => $this->invoices->danaOptions(),
             'availableByProduct' => $this->invoices->availableByProduct(),
         ]);
     }
@@ -141,8 +143,13 @@ class SalesOrderController extends Controller
     /** @return list<array<string, mixed>> */
     private function productOptions(): array
     {
-        return BagProduct::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
-            ->map(fn (BagProduct $product) => ['id' => $product->id, 'name' => $product->name])
+        return BagProduct::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'kg_per_bag', 'is_active'])
+            ->map(fn (BagProduct $product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'kgPerBag' => $product->bagModeKgPerBag(),
+                'isActive' => (bool) $product->is_active,
+            ])
             ->all();
     }
 }

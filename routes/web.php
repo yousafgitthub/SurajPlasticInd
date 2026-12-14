@@ -24,6 +24,8 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
         ->name('mis.quick-master.dana-category.store');
     Route::post('/mis/quick-master/expense-categories', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeExpenseCategory'])
         ->name('mis.quick-master.expense-category.store');
+    Route::post('/mis/quick-master/expense-items', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeExpenseItem'])
+        ->name('mis.quick-master.expense-item.store');
     Route::post('/mis/quick-master/halls', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeHall'])
         ->name('mis.quick-master.hall.store');
     Route::post('/mis/quick-master/operators', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeOperator'])
@@ -63,6 +65,8 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
 
     Route::get('/people/khata', [\App\Http\Controllers\People\PersonKhataController::class, 'index'])
         ->name('people.khata');
+    Route::get('/people/khata/{person}/statement', [\App\Http\Controllers\People\PersonKhataController::class, 'statement'])
+        ->name('people.khata.statement');
     Route::post('/people/khata/{person}/payments', [\App\Http\Controllers\People\PersonKhataController::class, 'storePayment'])
         ->name('people.khata.payments.store');
     Route::post('/people', [\App\Http\Controllers\People\PersonController::class, 'store'])->name('people.store');
@@ -156,6 +160,7 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
 
     Route::controller(\App\Http\Controllers\People\ExpenseController::class)->group(function () {
         Route::get('/people/expenses', 'index')->name('people.expenses.index');
+        Route::get('/people/expenses/new', 'create')->name('people.expenses.create');
         Route::post('/people/expenses', 'store')->name('people.expenses.store');
         Route::post('/people/expenses/person', 'storePerson')->name('people.expenses.person.store');
         Route::post('/people/expenses/{expense}/cancel', 'cancel')->name('people.expenses.cancel');
@@ -214,6 +219,9 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
         Route::post('/material-colors', [\App\Http\Controllers\Admin\MaterialColorController::class, 'store'])->name('material-colors.store');
         Route::get('/material-colors/{color}/edit', [\App\Http\Controllers\Admin\MaterialColorController::class, 'edit'])->name('material-colors.edit');
         Route::put('/material-colors/{color}', [\App\Http\Controllers\Admin\MaterialColorController::class, 'update'])->name('material-colors.update');
+
+        Route::get('/packaging', [\App\Http\Controllers\Admin\PackagingController::class, 'edit'])->name('packaging.edit');
+        Route::put('/packaging', [\App\Http\Controllers\Admin\PackagingController::class, 'update'])->name('packaging.update');
     });
 
     Route::fallback([PageController::class, 'notFound']);

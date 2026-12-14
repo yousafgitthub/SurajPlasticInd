@@ -12,7 +12,7 @@ class Expense extends Model
     protected $table = 'mis_expenses';
 
     protected $fillable = [
-        'legacy_id', 'number', 'expense_date', 'category_id', 'person_id', 'hall_ref', 'amount',
+        'legacy_id', 'number', 'expense_date', 'category_id', 'expense_item_id', 'person_id', 'hall_ref', 'amount',
         'paid_amount', 'payment_method', 'description', 'attachment_name', 'payment_status', 'status',
         'created_by', 'posted_at',
     ];
@@ -31,6 +31,11 @@ class Expense extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(ExpenseCategory::class, 'category_id');
+    }
+
+    public function expenseItem(): BelongsTo
+    {
+        return $this->belongsTo(ExpenseItem::class, 'expense_item_id');
     }
 
     public function person(): BelongsTo

@@ -23,7 +23,7 @@ class SalesInvoiceController extends Controller
 
     public function index(Request $request): Response
     {
-        $filters = $request->only(['q', 'person_id', 'status', 'from', 'to']);
+        $filters = $request->only(['q', 'person_id', 'status', 'from', 'to', 'product_type']);
 
         return Inertia::render('sales/invoices', [
             'invoices' => $this->invoices->paginate($filters),
@@ -58,6 +58,7 @@ class SalesInvoiceController extends Controller
             'fromOrder' => $fromOrder,
             'people' => $this->customerOptions(),
             'products' => $this->productOptions(),
+            'danaOptions' => $this->invoices->danaOptions(),
             'availableByProduct' => $this->invoices->availableByProduct(),
         ]);
     }
@@ -105,6 +106,7 @@ class SalesInvoiceController extends Controller
                 : null,
             'people' => $this->customerOptions(),
             'products' => $this->productOptions(),
+            'danaOptions' => $this->invoices->danaOptions(),
             'availableByProduct' => $this->invoices->availableByProduct(),
         ]);
     }
@@ -180,8 +182,13 @@ class SalesInvoiceController extends Controller
     /** @return list<array<string, mixed>> */
     private function productOptions(): array
     {
-        return BagProduct::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
-            ->map(fn (BagProduct $product) => ['id' => $product->id, 'name' => $product->name])
+        return BagProduct::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'kg_per_bag', 'is_active'])
+            ->map(fn (BagProduct $product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'kgPerBag' => $product->bagModeKgPerBag(),
+                'isActive' => (bool) $product->is_active,
+            ])
             ->all();
     }
 }

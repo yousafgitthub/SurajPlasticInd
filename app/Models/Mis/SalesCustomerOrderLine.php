@@ -10,7 +10,16 @@ class SalesCustomerOrderLine extends Model
     protected $table = 'mis_sales_customer_order_lines';
 
     protected $fillable = [
-        'order_id', 'product_id', 'qty_kg', 'invoiced_kg', 'rate_per_kg', 'amount', 'line_order',
+        'order_id',
+        'line_type',
+        'product_id',
+        'dana_category_id',
+        'color',
+        'qty_kg',
+        'invoiced_kg',
+        'rate_per_kg',
+        'amount',
+        'line_order',
     ];
 
     protected function casts(): array
@@ -31,5 +40,27 @@ class SalesCustomerOrderLine extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(BagProduct::class, 'product_id');
+    }
+
+    public function danaCategory(): BelongsTo
+    {
+        return $this->belongsTo(DanaCategory::class, 'dana_category_id');
+    }
+
+    public function isDana(): bool
+    {
+        return ($this->line_type ?? 'bag') === 'dana';
+    }
+
+    public function displayName(): string
+    {
+        if ($this->isDana()) {
+            $category = $this->danaCategory?->name ?? 'Dana';
+            $color = trim((string) ($this->color ?? ''));
+
+            return $color !== '' ? "{$category} — {$color}" : $category;
+        }
+
+        return $this->product?->name ?? '—';
     }
 }

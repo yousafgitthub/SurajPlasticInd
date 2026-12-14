@@ -5,6 +5,7 @@ namespace Tests\Feature\People;
 use App\Enums\DocumentStatus;
 use App\Models\Mis\Expense;
 use App\Models\Mis\ExpenseCategory;
+use App\Models\Mis\ExpenseItem;
 use App\Models\Mis\FinanceLogEntry;
 use App\Models\Mis\Hall;
 use App\Models\Mis\KhataEntry;
@@ -34,6 +35,19 @@ class ExpenseTest extends TestCase
         SetupState::forgetCachedState();
         $this->category = ExpenseCategory::query()->where('legacy_id', 'exp_electricity')->firstOrFail();
         $this->hall = Hall::query()->where('legacy_id', 'hall_a')->firstOrFail();
+    }
+
+    public function test_create_page_loads_expense_form_props(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('people.expenses.create'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('people/expenses/new')
+                ->has('categories')
+                ->has('expenseItems')
+                ->has('halls')
+                ->has('people'));
     }
 
     public function test_paid_amount_cannot_exceed_total(): void
@@ -269,7 +283,60 @@ class ExpenseTest extends TestCase
                 ->has('expenses.data', 1)
                 ->where('expenses.data.0.number', 'EX-OLD-1')
                 ->where('expenses.data.0.person', null)
+                ->where('expenses.data.0.expense_item', null)
                 ->where('expenses.data.0.remaining_amount', fn ($value) => (float) $value === 0.0));
+    }
+
+    public function test_expense_item_is_optional_and_must_belong_to_category(): void
+    {
+        $kitchen = ExpenseCategory::query()->where('legacy_id', 'exp_kitchen')->firstOrFail();
+        $kitchenItem = ExpenseItem::query()->where('category_id', $kitchen->id)->where('name', 'Floor Tiles')->firstOrFail();
+        $electricItem = ExpenseItem::query()->where('category_id', $this->category->id)->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->from(route('people.expenses.index'))
+            ->post(route('people.expenses.store'), $this->payload([
+                'category_id' => $kitchen->id,
+                'expense_item_id' => $electricItem->id,
+                'amount' => 500,
+            ]))
+            ->assertSessionHasErrors('expense_item_id');
+
+        $this->actingAs($this->admin)
+            ->post(route('people.expenses.store'), $this->payload([
+                'category_id' => $kitchen->id,
+                'expense_item_id' => $kitchenItem->id,
+                'amount' => 500,
+                'post' => true,
+            ]))
+            ->assertRedirect(route('people.expenses.index'));
+
+        $expense = Expense::query()->latest('id')->firstOrFail();
+        $this->assertSame($kitchenItem->id, $expense->expense_item_id);
+        $this->assertEqualsWithDelta(500.0, (float) $expense->amount, 0.01);
+
+        $this->actingAs($this->admin)
+            ->get(route('people.expenses.index', ['expense_item_id' => $kitchenItem->id]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('expenses.data', 1)
+                ->where('expenses.data.0.expense_item', 'Floor Tiles')
+                ->where('expenseItems', fn ($items) => collect($items)->contains(
+                    fn ($item) => ($item['name'] ?? null) === 'Floor Tiles',
+                )));
+    }
+
+    public function test_legacy_expense_without_item_still_saves_and_lists(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('people.expenses.store'), $this->payload([
+                'amount' => 120,
+                'post' => true,
+            ]))
+            ->assertRedirect();
+
+        $expense = Expense::query()->firstOrFail();
+        $this->assertNull($expense->expense_item_id);
     }
 
     /** @return array<string, mixed> */

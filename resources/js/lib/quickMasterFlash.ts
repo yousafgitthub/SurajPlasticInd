@@ -3,6 +3,7 @@ export type QuickMasterFlash = {
   createdColorId?: number;
   createdDanaCategoryId?: number;
   createdExpenseCategoryId?: number;
+  createdExpenseItemId?: number;
   createdHallId?: number;
   createdOperatorId?: number;
   createdProductId?: number;

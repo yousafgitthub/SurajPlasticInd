@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Mis;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mis\QuickStoreDanaCategoryRequest;
 use App\Http\Requests\Mis\QuickStoreExpenseCategoryRequest;
+use App\Http\Requests\Mis\QuickStoreExpenseItemRequest;
 use App\Http\Requests\Mis\QuickStoreHallRequest;
 use App\Http\Requests\Mis\QuickStoreMachineRequest;
 use App\Http\Requests\Mis\QuickStoreMaterialCategoryRequest;
@@ -14,6 +15,7 @@ use App\Http\Requests\Mis\QuickStoreProductRequest;
 use App\Models\Mis\BagProduct;
 use App\Models\Mis\DanaCategory;
 use App\Models\Mis\ExpenseCategory;
+use App\Models\Mis\ExpenseItem;
 use App\Models\Mis\Hall;
 use App\Models\Mis\Machine;
 use App\Models\Mis\MaterialCategory;
@@ -78,6 +80,24 @@ class QuickMasterDataController extends Controller
         return back()
             ->with('status', 'Expense category added.')
             ->with('createdExpenseCategoryId', $category->id);
+    }
+
+    public function storeExpenseItem(QuickStoreExpenseItemRequest $request): RedirectResponse
+    {
+        $category = ExpenseCategory::query()->findOrFail($request->integer('category_id'));
+        if (! $category->is_active) {
+            return back()->withErrors(['category_id' => 'Select an active expense category.']);
+        }
+
+        $item = ExpenseItem::query()->create([
+            'category_id' => $category->id,
+            'name' => $request->string('name')->toString(),
+            'is_active' => true,
+        ]);
+
+        return back()
+            ->with('status', 'Expense item added.')
+            ->with('createdExpenseItemId', $item->id);
     }
 
     public function storeHall(QuickStoreHallRequest $request): RedirectResponse

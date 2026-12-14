@@ -12,6 +12,7 @@ import {
   Table,
   useToast,
 } from "@/components/ui";
+import { approxBagsFromKg } from "@/lib/bagQuantity";
 import { formatKg, formatPkr } from "@/lib/format";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { InvoiceDetail } from "./salesMysqlTypes";
@@ -120,6 +121,7 @@ export function InvoiceDetailMysql({
             <Table>
               <thead>
                 <tr>
+                  <th>Type</th>
                   <th>Product</th>
                   <th className="text-right">KG</th>
                   <th className="text-right">Rate</th>
@@ -128,9 +130,23 @@ export function InvoiceDetailMysql({
               </thead>
               <tbody>
                 {invoice.lines.map((line) => (
-                  <tr key={line.id ?? `${line.productId}-${line.qtyKg}`}>
-                    <td>{line.productName}</td>
-                    <td className="text-right tabular-nums">{formatKg(line.qtyKg)}</td>
+                  <tr key={line.id ?? `${line.lineType}-${line.productId}-${line.danaCategoryId}-${line.qtyKg}`}>
+                    <td>{line.productTypeLabel ?? (line.lineType === "dana" ? "Dana" : "Finished Bags")}</td>
+                    <td>
+                      {line.productName}
+                      {line.lineType === "dana" && line.color ? (
+                        <span className="block text-xs text-brand-muted">{line.color}</span>
+                      ) : null}
+                    </td>
+                    <td className="text-right tabular-nums">
+                      {formatKg(line.qtyKg)} KG
+                      {(() => {
+                        const bags = approxBagsFromKg(line.qtyKg, line.kgPerBag);
+                        return bags ? (
+                          <span className="block text-xs text-brand-muted">{bags.text}</span>
+                        ) : null;
+                      })()}
+                    </td>
                     <td className="text-right tabular-nums">{formatPkr(line.ratePerKg)}</td>
                     <td className="text-right tabular-nums">{formatPkr(line.amount ?? 0)}</td>
                   </tr>

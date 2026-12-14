@@ -27,16 +27,20 @@ final class OrderInvoiceProgress
             ->get();
 
         $byLine = [];
-        $byProduct = [];
+        $byBagProduct = [];
+        $byDana = [];
         foreach ($posted as $invoice) {
             foreach ($invoice->lines as $line) {
                 $qty = (float) $line->qty_kg;
                 if ($line->order_line_id) {
                     $id = (int) $line->order_line_id;
                     $byLine[$id] = ($byLine[$id] ?? 0) + $qty;
+                } elseif (($line->line_type ?? 'bag') === 'dana') {
+                    $key = SalesInvoiceValidation::danaKey((int) $line->dana_category_id, (string) $line->color);
+                    $byDana[$key] = ($byDana[$key] ?? 0) + $qty;
                 } else {
                     $productId = (int) $line->product_id;
-                    $byProduct[$productId] = ($byProduct[$productId] ?? 0) + $qty;
+                    $byBagProduct[$productId] = ($byBagProduct[$productId] ?? 0) + $qty;
                 }
             }
         }
@@ -46,9 +50,15 @@ final class OrderInvoiceProgress
             $id = (int) $line->id;
             $qty = (float) ($byLine[$id] ?? 0);
             if ($qty <= MisMath::KG_EPS) {
-                $productId = (int) $line->product_id;
-                $qty = (float) ($byProduct[$productId] ?? 0);
-                unset($byProduct[$productId]);
+                if (($line->line_type ?? 'bag') === 'dana') {
+                    $key = SalesInvoiceValidation::danaKey((int) $line->dana_category_id, (string) $line->color);
+                    $qty = (float) ($byDana[$key] ?? 0);
+                    unset($byDana[$key]);
+                } else {
+                    $productId = (int) $line->product_id;
+                    $qty = (float) ($byBagProduct[$productId] ?? 0);
+                    unset($byBagProduct[$productId]);
+                }
             }
             $out[$id] = $qty;
         }
@@ -75,9 +85,22 @@ final class OrderInvoiceProgress
             if (! $orderLine || (int) $orderLine->order_id !== (int) $order->id) {
                 throw new InvalidArgumentException("Line {$n}: order line does not belong to this order.");
             }
-            if ((int) $orderLine->product_id !== (int) ($line['product_id'] ?? 0)) {
+
+            $lineType = (string) ($line['line_type'] ?? 'bag');
+            $orderType = (string) ($orderLine->line_type ?? 'bag');
+            if ($lineType !== $orderType) {
+                throw new InvalidArgumentException("Line {$n}: product type does not match the order line.");
+            }
+            if ($lineType === 'dana') {
+                $sameCategory = (int) $orderLine->dana_category_id === (int) ($line['dana_category_id'] ?? 0);
+                $sameColor = mb_strtolower(trim((string) $orderLine->color)) === mb_strtolower(trim((string) ($line['color'] ?? '')));
+                if (! $sameCategory || ! $sameColor) {
+                    throw new InvalidArgumentException("Line {$n}: Dana identity does not match the order line.");
+                }
+            } elseif ((int) $orderLine->product_id !== (int) ($line['product_id'] ?? 0)) {
                 throw new InvalidArgumentException("Line {$n}: product does not match the order line.");
             }
+
             $remaining = max((float) $orderLine->qty_kg - (float) ($posted[$orderLineId] ?? 0), 0);
             if ($qty - $remaining > MisMath::KG_EPS) {
                 throw new InvalidArgumentException(

@@ -21,7 +21,16 @@ import { InvoiceReceiptPrintDialog } from "./InvoiceReceiptPrintDialog";
 
 type Props = {
   invoices: InvoicePaginator;
-  summaries: { postedCount: number; postedKg: number; postedAmount: number; postedOutstanding: number };
+  summaries: {
+    postedCount: number;
+    postedKg: number;
+    postedAmount: number;
+    postedOutstanding: number;
+    bagKg?: number;
+    danaKg?: number;
+    bagAmount?: number;
+    danaAmount?: number;
+  };
   filters: Record<string, string | undefined>;
   people: SalesPersonOption[];
 };
@@ -44,6 +53,16 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
     },
     { id: "date", header: "Date", cell: (row) => row.invoice_date },
     { id: "person", header: "Customer", cell: (row) => row.person?.name ?? "—" },
+    {
+      id: "types",
+      header: "Products",
+      cell: (row) => {
+        const types = row.productTypes ?? [];
+        if (types.length === 0) return "—";
+        if (types.includes("bag") && types.includes("dana")) return "Bags + Dana";
+        return types[0] === "dana" ? "Dana" : "Finished Bags";
+      },
+    },
     { id: "kg", header: "KG", align: "right", cell: (row) => formatKg(row.total_kg) },
     { id: "amount", header: "Total", align: "right", cell: (row) => formatPkr(row.total_amount) },
     { id: "out", header: "Outstanding", align: "right", cell: (row) => formatPkr(row.outstanding_amount) },
@@ -85,7 +104,7 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
     <>
     <ListingPage
       title="Sales invoices"
-      description="Posted invoices reduce finished stock and create customer khata. Initial cash on the invoice is a receipt; later receipts use payment documents."
+      description="Posted invoices reduce finished bag and/or Dana stock and create customer khata. Initial cash on the invoice is a receipt; later receipts use payment documents."
       breadcrumbs={[
         { label: "Home", href: "/" },
         { label: "Sales" },
@@ -100,8 +119,9 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
       summaries={
         <>
           <SummaryCard label="Posted invoices" value={String(summaries.postedCount)} />
-          <SummaryCard label="Posted KG" value={`${formatKg(summaries.postedKg)} KG`} />
-          <SummaryCard label="Posted sales" value={formatPkr(summaries.postedAmount)} tone="emerald" />
+          <SummaryCard label="Finished bags sales" value={formatPkr(summaries.bagAmount ?? 0)} tone="blue" hint={`${formatKg(summaries.bagKg ?? 0)} KG`} />
+          <SummaryCard label="Dana sales" value={formatPkr(summaries.danaAmount ?? 0)} tone="warning" hint={`${formatKg(summaries.danaKg ?? 0)} KG`} />
+          <SummaryCard label="Total sales" value={formatPkr(summaries.postedAmount)} tone="emerald" />
           <SummaryCard label="Outstanding" value={formatPkr(summaries.postedOutstanding)} tone="danger" />
         </>
       }
@@ -145,6 +165,17 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
             <option value="posted">Posted</option>
             <option value="cancelled">Cancelled</option>
           </FilterSelect>
+          <FilterSelect
+            label="Product type"
+            value={filters.product_type ?? "all"}
+            onChange={(event) =>
+              applyFilters({ product_type: event.target.value === "all" ? "" : event.target.value })
+            }
+          >
+            <option value="all">All sales</option>
+            <option value="bag">Finished Bags</option>
+            <option value="dana">Dana</option>
+          </FilterSelect>
         </FilterBar>
       }
       footer={
@@ -163,7 +194,7 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
         rows={invoices.data}
         rowKey={(row) => String(row.id)}
         emptyTitle="No sales invoices yet"
-        emptyDescription="Create an invoice from finished stock, then post it to update stock and customer khata."
+        emptyDescription="Create an invoice for finished bags and/or Dana, then post it to update stock and customer khata."
         emptyAction={
           <PrimaryButton href="/sales/invoices/new" size="sm">
             New invoice

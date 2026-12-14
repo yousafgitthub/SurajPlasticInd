@@ -3,6 +3,7 @@
 namespace App\Models\Mis;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ExpenseCategory extends Model
 {
@@ -15,5 +16,10 @@ class ExpenseCategory extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(ExpenseItem::class, 'category_id');
     }
 }

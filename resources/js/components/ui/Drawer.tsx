@@ -14,13 +14,30 @@ type DrawerProps = {
   children: React.ReactNode;
   footer?: React.ReactNode;
   side?: "right" | "left";
+  /** md ≈ 420px, lg ≈ 560px (full-width on small screens). */
+  size?: "md" | "lg";
+  className?: string;
 };
 
-export function Drawer({ open, title, description, onClose, children, footer, side = "right" }: DrawerProps) {
+export function Drawer({
+  open,
+  title,
+  description,
+  onClose,
+  children,
+  footer,
+  side = "right",
+  size = "md",
+  className,
+}: DrawerProps) {
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
+  // Only run when `open` flips — do not depend on `onClose` identity or every parent
+  // re-render (e.g. typing in amount fields) will re-focus the first control.
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
@@ -29,7 +46,7 @@ export function Drawer({ open, title, description, onClose, children, footer, si
     panelRef.current?.querySelector<HTMLElement>("button, [href], input, select, textarea")?.focus();
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -37,7 +54,7 @@ export function Drawer({ open, title, description, onClose, children, footer, si
       window.removeEventListener("keydown", onKey);
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -49,7 +66,12 @@ export function Drawer({ open, title, description, onClose, children, footer, si
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={cx("drawer-panel", side === "left" ? "drawer-left" : "drawer-right")}
+        className={cx(
+          "drawer-panel",
+          size === "lg" && "drawer-panel-lg",
+          side === "left" ? "drawer-left" : "drawer-right",
+          className,
+        )}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="modal-header">

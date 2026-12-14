@@ -7,6 +7,7 @@ use App\Models\Mis\Person;
 use App\Models\Mis\SalesCustomerOrder;
 use App\Models\Mis\SalesInvoice;
 use App\Models\Mis\StockLot;
+use App\Services\Mis\Bags\BagProductionService;
 use App\Services\Mis\DocumentNumberService;
 use App\Support\Mis\MisMath;
 use App\Support\Mis\OrderFulfilment;
@@ -20,6 +21,7 @@ final class SalesInvoiceService
         private readonly DocumentNumberService $numbers,
         private readonly SalesInvoicePostingService $posting,
         private readonly OrderInvoiceProgress $progress,
+        private readonly BagProductionService $bags,
     ) {}
 
     /**
@@ -34,7 +36,7 @@ final class SalesInvoiceService
             ])
             ->with([
                 'person:id,name',
-                'lines' => fn ($q) => $q->with('product:id,name'),
+                'lines' => fn ($q) => $q->with(['product:id,name,kg_per_bag,is_active', 'danaCategory:id,name,kg_per_bag,is_active']),
             ]);
 
         if (! empty($filters['person_id'])) {
@@ -48,6 +50,9 @@ final class SalesInvoiceService
         }
         if (! empty($filters['to'])) {
             $query->whereDate('invoice_date', '<=', $filters['to']);
+        }
+        if (! empty($filters['product_type']) && in_array($filters['product_type'], ['bag', 'dana'], true)) {
+            $query->whereHas('lines', fn ($q) => $q->where('line_type', $filters['product_type']));
         }
         if (! empty($filters['q'])) {
             $needle = '%'.$filters['q'].'%';
@@ -66,7 +71,16 @@ final class SalesInvoiceService
     }
 
     /**
-     * @return array{postedCount: int, postedKg: float, postedAmount: float, postedOutstanding: float}
+     * @return array{
+     *   postedCount: int,
+     *   postedKg: float,
+     *   postedAmount: float,
+     *   postedOutstanding: float,
+     *   bagKg: float,
+     *   danaKg: float,
+     *   bagAmount: float,
+     *   danaAmount: float
+     * }
      */
     public function postedSummaries(): array
     {
@@ -80,11 +94,26 @@ final class SalesInvoiceService
             ')
             ->first();
 
+        $lineTotals = DB::table('mis_sales_invoice_lines as lines')
+            ->join('mis_sales_invoices as invoices', 'invoices.id', '=', 'lines.invoice_id')
+            ->where('invoices.status', DocumentStatus::Posted->value)
+            ->selectRaw("
+                COALESCE(SUM(CASE WHEN COALESCE(lines.line_type, 'bag') = 'bag' THEN lines.qty_kg ELSE 0 END), 0) as bag_kg,
+                COALESCE(SUM(CASE WHEN lines.line_type = 'dana' THEN lines.qty_kg ELSE 0 END), 0) as dana_kg,
+                COALESCE(SUM(CASE WHEN COALESCE(lines.line_type, 'bag') = 'bag' THEN lines.amount ELSE 0 END), 0) as bag_amount,
+                COALESCE(SUM(CASE WHEN lines.line_type = 'dana' THEN lines.amount ELSE 0 END), 0) as dana_amount
+            ")
+            ->first();
+
         return [
             'postedCount' => (int) ($row?->posted_count ?? 0),
             'postedKg' => round((float) ($row?->posted_kg ?? 0), 3),
             'postedAmount' => round((float) ($row?->posted_amount ?? 0), 2),
             'postedOutstanding' => round((float) ($row?->posted_outstanding ?? 0), 2),
+            'bagKg' => round((float) ($lineTotals?->bag_kg ?? 0), 3),
+            'danaKg' => round((float) ($lineTotals?->dana_kg ?? 0), 3),
+            'bagAmount' => round((float) ($lineTotals?->bag_amount ?? 0), 2),
+            'danaAmount' => round((float) ($lineTotals?->dana_amount ?? 0), 2),
         ];
     }
 
@@ -95,7 +124,13 @@ final class SalesInvoiceService
     {
         $lines = $this->normalizeLines($payload['lines'] ?? []);
         $person = Person::query()->with('roles')->find((int) ($payload['person_id'] ?? 0));
-        $errors = SalesInvoiceValidation::validate($payload, $lines, $this->availableByProduct(), $person);
+        $errors = SalesInvoiceValidation::validate(
+            $payload,
+            $lines,
+            $this->availableByProduct(),
+            $person,
+            $this->availableDanaByKey(),
+        );
         if ($errors !== []) {
             throw new \InvalidArgumentException(implode(' ', $errors));
         }
@@ -150,13 +185,13 @@ final class SalesInvoiceService
                 $invoice->lines()->create([...$line, 'line_order' => $index]);
             }
 
-            return $invoice->fresh(['lines.product', 'person']);
+            return $invoice->fresh(['lines.product', 'lines.danaCategory', 'person']);
         });
     }
 
     public function post(int $invoiceId): SalesInvoice
     {
-        $invoice = SalesInvoice::query()->with('lines.product')->findOrFail($invoiceId);
+        $invoice = SalesInvoice::query()->with(['lines.product', 'lines.danaCategory'])->findOrFail($invoiceId);
 
         return $this->posting->post($invoice);
     }
@@ -173,7 +208,7 @@ final class SalesInvoiceService
      */
     public function transform(SalesInvoice $invoice): array
     {
-        $invoice->loadMissing(['lines.product', 'person', 'order:id,number']);
+        $invoice->loadMissing(['lines.product', 'lines.danaCategory', 'person', 'order:id,number']);
 
         return [
             'id' => $invoice->id,
@@ -194,15 +229,7 @@ final class SalesInvoiceService
             'paymentLabel' => OrderFulfilment::paymentLabel((string) $invoice->payment_status),
             'status' => $invoice->status->value,
             'postedAt' => $invoice->posted_at?->toIso8601String(),
-            'lines' => $invoice->lines->map(fn ($line) => [
-                'id' => $line->id,
-                'orderLineId' => $line->order_line_id,
-                'productId' => $line->product_id,
-                'productName' => $line->product?->name,
-                'qtyKg' => (float) $line->qty_kg,
-                'ratePerKg' => (float) $line->rate_per_kg,
-                'amount' => (float) $line->amount,
-            ])->values()->all(),
+            'lines' => $invoice->lines->map(fn ($line) => $this->transformLine($line))->values()->all(),
         ];
     }
 
@@ -214,7 +241,7 @@ final class SalesInvoiceService
         if (! $order) {
             return null;
         }
-        $order->loadMissing('lines.product');
+        $order->loadMissing(['lines.product', 'lines.danaCategory']);
         $posted = $this->progress->postedKgByOrderLine($order, $exceptInvoiceId);
 
         return [
@@ -230,14 +257,12 @@ final class SalesInvoiceService
                 $remaining = max($ordered - $invoiced, 0);
 
                 return [
+                    ...$this->transformLine($line),
                     'orderLineId' => $line->id,
-                    'productId' => $line->product_id,
-                    'productName' => $line->product?->name,
                     'orderedKg' => $ordered,
                     'invoicedKg' => round($invoiced, 3),
                     'remainingKg' => round($remaining, 3),
                     'qtyKg' => round($remaining, 3),
-                    'ratePerKg' => (float) $line->rate_per_kg,
                 ];
             })->filter(fn ($line) => $line['remainingKg'] > MisMath::KG_EPS)->values()->all(),
         ];
@@ -248,7 +273,7 @@ final class SalesInvoiceService
      */
     public function transformForReceipt(SalesInvoice $invoice): array
     {
-        $invoice->loadMissing(['lines.product', 'person']);
+        $invoice->loadMissing(['lines.product', 'lines.danaCategory', 'person']);
 
         return [
             'invoiceNumber' => $invoice->number,
@@ -260,7 +285,10 @@ final class SalesInvoiceService
             'paidAmount' => (float) $invoice->received_amount,
             'remainingBalance' => (float) $invoice->outstanding_amount,
             'lines' => $invoice->lines->map(fn ($line) => [
-                'productName' => $line->product?->name ?? '—',
+                'lineType' => $line->line_type ?? 'bag',
+                'productTypeLabel' => ($line->line_type ?? 'bag') === 'dana' ? 'Dana' : 'Finished Bags',
+                'productName' => $line->displayName(),
+                'color' => $line->color,
                 'qtyKg' => (float) $line->qty_kg,
                 'ratePerKg' => (float) $line->rate_per_kg,
                 'lineTotal' => (float) $line->amount,
@@ -281,10 +309,38 @@ final class SalesInvoiceService
     }
 
     /**
+     * @return list<array<string, mixed>>
+     */
+    public function danaOptions(): array
+    {
+        return $this->bags->danaLotOptions();
+    }
+
+    /**
+     * @return array<string, float>
+     */
+    public function availableDanaByKey(): array
+    {
+        $map = [];
+        foreach ($this->danaOptions() as $option) {
+            $key = SalesInvoiceValidation::danaKey((int) $option['categoryId'], (string) $option['color']);
+            $map[$key] = (float) $option['availableKg'];
+        }
+
+        return $map;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function transformListRow(SalesInvoice $invoice): array
     {
+        $types = $invoice->lines
+            ->map(fn ($line) => ($line->line_type ?? 'bag') === 'dana' ? 'dana' : 'bag')
+            ->unique()
+            ->values()
+            ->all();
+
         return [
             'id' => $invoice->id,
             'number' => $invoice->number,
@@ -296,8 +352,37 @@ final class SalesInvoiceService
             'payment_status' => $invoice->payment_status,
             'payment_label' => OrderFulfilment::paymentLabel((string) $invoice->payment_status),
             'status' => $invoice->status->value,
+            'productTypes' => $types,
             'person' => $invoice->person ? ['id' => $invoice->person->id, 'name' => $invoice->person->name] : null,
             'receipt' => $this->transformForReceipt($invoice),
+        ];
+    }
+
+    /**
+     * @param  object  $line
+     * @return array<string, mixed>
+     */
+    private function transformLine(object $line): array
+    {
+        $type = $line->line_type ?? 'bag';
+
+        $kgPerBag = $type === 'dana'
+            ? $line->danaCategory?->bagModeKgPerBag()
+            : $line->product?->bagModeKgPerBag();
+
+        return [
+            'id' => $line->id ?? null,
+            'orderLineId' => $line->order_line_id ?? null,
+            'lineType' => $type,
+            'productTypeLabel' => $type === 'dana' ? 'Dana' : 'Finished Bags',
+            'productId' => $line->product_id,
+            'productName' => method_exists($line, 'displayName') ? $line->displayName() : ($line->product?->name ?? null),
+            'danaCategoryId' => $line->dana_category_id,
+            'color' => $line->color,
+            'qtyKg' => (float) $line->qty_kg,
+            'ratePerKg' => (float) $line->rate_per_kg,
+            'amount' => (float) $line->amount,
+            'kgPerBag' => $kgPerBag,
         ];
     }
 
@@ -331,13 +416,20 @@ final class SalesInvoiceService
     {
         $out = [];
         foreach (is_array($lines) ? $lines : [] as $line) {
+            $type = (string) ($line['line_type'] ?? 'bag');
             $qty = (float) ($line['qty_kg'] ?? 0);
-            if ($qty <= 0 && empty($line['product_id'])) {
+            $hasIdentity = $type === 'dana'
+                ? ! empty($line['dana_category_id'])
+                : ! empty($line['product_id']);
+            if ($qty <= 0 && ! $hasIdentity) {
                 continue;
             }
             $rate = (float) ($line['rate_per_kg'] ?? 0);
             $out[] = [
-                'product_id' => (int) ($line['product_id'] ?? 0),
+                'line_type' => $type === 'dana' ? 'dana' : 'bag',
+                'product_id' => $type === 'bag' && ! empty($line['product_id']) ? (int) $line['product_id'] : null,
+                'dana_category_id' => $type === 'dana' && ! empty($line['dana_category_id']) ? (int) $line['dana_category_id'] : null,
+                'color' => $type === 'dana' ? trim((string) ($line['color'] ?? '')) : null,
                 'order_line_id' => ! empty($line['order_line_id']) ? (int) $line['order_line_id'] : null,
                 'qty_kg' => MisMath::roundKg($qty),
                 'rate_per_kg' => MisMath::roundMoney($rate),
@@ -363,8 +455,20 @@ final class SalesInvoiceService
                 continue;
             }
             $match = $order->lines->first(function ($orderLine) use ($line, $used) {
-                return (int) $orderLine->product_id === (int) ($line['product_id'] ?? 0)
-                    && empty($used[(int) $orderLine->id]);
+                if (! empty($used[(int) $orderLine->id])) {
+                    return false;
+                }
+                $type = (string) ($line['line_type'] ?? 'bag');
+                $orderType = (string) ($orderLine->line_type ?? 'bag');
+                if ($type !== $orderType) {
+                    return false;
+                }
+                if ($type === 'dana') {
+                    return (int) $orderLine->dana_category_id === (int) ($line['dana_category_id'] ?? 0)
+                        && mb_strtolower(trim((string) $orderLine->color)) === mb_strtolower(trim((string) ($line['color'] ?? '')));
+                }
+
+                return (int) $orderLine->product_id === (int) ($line['product_id'] ?? 0);
             });
             if ($match) {
                 $lines[$index]['order_line_id'] = (int) $match->id;

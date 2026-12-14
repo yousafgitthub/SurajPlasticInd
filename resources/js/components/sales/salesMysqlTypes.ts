@@ -1,10 +1,27 @@
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
 
 export type SalesPersonOption = { id: number; name: string; phone?: string };
-export type SalesProductOption = { id: number; name: string };
+export type SalesProductOption = {
+  id: number;
+  name: string;
+  kgPerBag?: number | null;
+  isActive?: boolean;
+};
+export type SalesDanaOption = {
+  key: string;
+  categoryId: number;
+  categoryName?: string | null;
+  color: string;
+  availableKg: number;
+  kgPerBag?: number | null;
+};
+export type SalesLineType = "bag" | "dana";
 
 export type SalesInvoiceReceiptLine = {
+  lineType?: SalesLineType;
+  productTypeLabel?: string;
   productName: string;
+  color?: string | null;
   qtyKg: number;
   ratePerKg: number;
   lineTotal: number;
@@ -33,6 +50,7 @@ export type InvoiceRow = {
   payment_status: string;
   payment_label?: string;
   status: string;
+  productTypes?: SalesLineType[];
   person?: { id: number; name: string } | null;
   receipt: SalesInvoiceReceipt;
 };
@@ -40,13 +58,18 @@ export type InvoiceRow = {
 export type InvoiceLine = {
   id?: number;
   orderLineId?: number | null;
-  productId: number;
+  lineType?: SalesLineType;
+  productTypeLabel?: string;
+  productId?: number | null;
   productName?: string;
+  danaCategoryId?: number | null;
+  color?: string | null;
   qtyKg: number;
   invoicedKg?: number;
   remainingKg?: number;
   ratePerKg: number;
   amount?: number;
+  kgPerBag?: number | null;
 };
 
 export type InvoiceDetail = {
@@ -79,8 +102,12 @@ export type OrderFromInvoice = {
   discount: number;
   lines: {
     orderLineId: number;
-    productId: number;
+    lineType?: SalesLineType;
+    productTypeLabel?: string;
+    productId?: number | null;
     productName?: string;
+    danaCategoryId?: number | null;
+    color?: string | null;
     orderedKg: number;
     invoicedKg: number;
     remainingKg: number;

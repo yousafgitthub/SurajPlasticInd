@@ -37,7 +37,7 @@ export function SummaryCard({
           <div className="summary-card-value">{value}</div>
         </div>
         <span className="summary-card-icon" aria-hidden>
-          <Icon className="h-5 w-5" strokeWidth={1.75} />
+          <Icon strokeWidth={1.75} />
         </span>
       </div>
       {hint ? <p className="summary-card-hint">{hint}</p> : null}

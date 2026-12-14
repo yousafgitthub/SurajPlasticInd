@@ -11,6 +11,7 @@ import {
   Table,
   useToast,
 } from "@/components/ui";
+import { approxBagsFromKg } from "@/lib/bagQuantity";
 import { formatKg, formatPkr } from "@/lib/format";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { OrderDetail } from "./salesMysqlTypes";
@@ -104,8 +105,19 @@ export function OrderDetailMysql({ order }: { order: OrderDetail }) {
               <tbody>
                 {order.lines.map((line) => (
                   <tr key={line.id ?? `${line.productId}-${line.qtyKg}`}>
-                    <td>{line.productName}</td>
-                    <td className="text-right tabular-nums">{formatKg(line.qtyKg)}</td>
+                    <td>
+                      <span className="block text-xs text-brand-muted">
+                        {line.productTypeLabel ?? (line.lineType === "dana" ? "Dana" : "Finished Bags")}
+                      </span>
+                      {line.productName}
+                    </td>
+                    <td className="text-right tabular-nums">
+                      {formatKg(line.qtyKg)}
+                      {(() => {
+                        const bags = approxBagsFromKg(line.qtyKg, line.kgPerBag);
+                        return bags ? <span className="block text-xs text-brand-muted">{bags.text}</span> : null;
+                      })()}
+                    </td>
                     <td className="text-right tabular-nums">{formatKg(line.invoicedKg ?? 0)}</td>
                     <td className="text-right tabular-nums">{formatKg(line.remainingKg ?? Math.max(line.qtyKg - (line.invoicedKg ?? 0), 0))}</td>
                     <td className="text-right tabular-nums">{formatPkr(line.ratePerKg)}</td>

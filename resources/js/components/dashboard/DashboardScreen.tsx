@@ -133,7 +133,7 @@ const quickActions = [
   { label: "Dana production", href: "/dana/production/new", icon: Factory, tone: "violet" },
   { label: "Bag production", href: "/bags/production/new", icon: ShoppingBag, tone: "teal" },
   { label: "New sale", href: "/sales/invoices/new", icon: Package, tone: "amber" },
-  { label: "Add expense", href: "/people/expenses", icon: Wallet, tone: "teal" },
+  { label: "Add expense", href: "/people/expenses/new", icon: Wallet, tone: "teal" },
 ] as const;
 
 function firstName(name: string) {

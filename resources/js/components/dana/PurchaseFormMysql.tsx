@@ -18,6 +18,7 @@ import {
   SelectWithAdd,
   useToast,
 } from "@/components/ui";
+import { bagsModeBlockedHint, bagsToKg, usableKgPerBag, type QtyMode } from "@/lib/bagQuantity";
 import { formatKg, formatPkr } from "@/lib/format";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { parseNumericInput } from "@/lib/numericInput";
@@ -38,7 +39,8 @@ type Line = {
   key: string;
   category_id: number | "";
   color: string;
-  qty_bags: number | string;
+  qty_mode: QtyMode;
+  bag_count: number | string;
   qty_kg: number | string;
   rate_per_kg: number | string;
 };
@@ -69,11 +71,22 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
           key: String(line.id),
           category_id: line.categoryId,
           color: line.color,
-          qty_bags: line.qtyBags ?? "",
+          qty_mode: "kg" as QtyMode,
+          bag_count: "",
           qty_kg: line.qtyKg,
           rate_per_kg: line.ratePerKg,
         }))
-      : [{ key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_bags: "", qty_kg: "", rate_per_kg: "" }],
+      : [
+          {
+            key: newKey(),
+            category_id: goods[0]?.id ?? "",
+            color: goods[0]?.defaultColor ?? "",
+            qty_mode: "kg",
+            bag_count: "",
+            qty_kg: "",
+            rate_per_kg: "",
+          },
+        ],
   );
   const mutationBusy = useMutationBusy();
   const [confirmPost, setConfirmPost] = useState(false);
@@ -113,7 +126,7 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
         .map((line) => ({
           category_id: Number(line.category_id),
           color: line.color,
-          qty_bags: parseNumericInput(line.qty_bags),
+          qty_bags: 0,
           qty_kg: parseNumericInput(line.qty_kg),
           rate_per_kg: parseNumericInput(line.rate_per_kg),
         })),
@@ -224,7 +237,15 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                 onClick={() =>
                   setLines((current) => [
                     ...current,
-                    { key: newKey(), category_id: goods[0]?.id ?? "", color: goods[0]?.defaultColor ?? "", qty_bags: "", qty_kg: "", rate_per_kg: "" },
+                    {
+                      key: newKey(),
+                      category_id: goods[0]?.id ?? "",
+                      color: goods[0]?.defaultColor ?? "",
+                      qty_mode: "kg",
+                      bag_count: "",
+                      qty_kg: "",
+                      rate_per_kg: "",
+                    },
                   ])
                 }
               >
@@ -235,7 +256,16 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
           }
         >
           <div className="sm:col-span-2 space-y-3">
-            {lines.map((line, index) => (
+            {lines.map((line, index) => {
+              const category = goods.find((entry) => entry.id === line.category_id);
+              const kgPerBag = usableKgPerBag(category?.kgPerBag, category?.isActive !== false);
+              const hasSelection = Boolean(line.category_id);
+              const bagsBlocked = kgPerBag == null;
+              const bagsHint = bagsBlocked
+                ? bagsModeBlockedHint("dana-category", hasSelection)
+                : `${formatKg(kgPerBag)} KG per bag`;
+
+              return (
               <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
                 <div className="md:col-span-3">
                   <Field label="Data type" htmlFor={`p-cat-${line.key}`} required hint={`Line ${index + 1}`}>
@@ -249,14 +279,21 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                         value={line.category_id}
                         disabled={locked}
                         onChange={(event) => {
-                          const category = goods.find((entry) => String(entry.id) === event.target.value);
+                          const next = goods.find((entry) => String(entry.id) === event.target.value);
+                          const nextKg = usableKgPerBag(next?.kgPerBag, next?.isActive !== false);
                           setLines((current) =>
                             current.map((entry) =>
                               entry.key === line.key
                                 ? {
                                     ...entry,
                                     category_id: event.target.value ? Number(event.target.value) : "",
-                                    color: category?.defaultColor ?? entry.color,
+                                    color: next?.defaultColor ?? entry.color,
+                                    qty_mode: nextKg == null ? "kg" : entry.qty_mode,
+                                    bag_count: nextKg == null ? "" : entry.bag_count,
+                                    qty_kg:
+                                      entry.qty_mode === "bags" && nextKg != null && parseNumericInput(entry.bag_count) > 0
+                                        ? bagsToKg(parseNumericInput(entry.bag_count), nextKg)
+                                        : entry.qty_kg,
                                   }
                                 : entry,
                             ),
@@ -264,9 +301,9 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                         }}
                       >
                         <option value="">Select data type</option>
-                        {goods.map((category) => (
-                          <option key={category.id} value={category.id}>
-                            {category.name}
+                        {goods.map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {entry.name}
                           </option>
                         ))}
                       </Select>
@@ -300,43 +337,88 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                   </Field>
                 </div>
                 <div className="md:col-span-2">
-                  <FormField
-                    id={`p-bags-${line.key}`}
-                    label="Number of bags"
-                    type="text"
-                    inputMode="numeric"
-                    min="0"
-                    step="1"
-                    disabled={locked}
-                    value={line.qty_bags || ""}
-                    onChange={(event) =>
-                      setLines((current) =>
-                        current.map((entry) =>
-                          entry.key === line.key ? { ...entry, qty_bags: event.target.value } : entry,
-                        ),
-                      )
-                    }
-                  />
+                  <Field label="Qty mode" htmlFor={`p-mode-${line.key}`}>
+                    <Select
+                      id={`p-mode-${line.key}`}
+                      value={line.qty_mode}
+                      disabled={locked}
+                      onChange={(event) => {
+                        const mode = event.target.value as QtyMode;
+                        setLines((current) =>
+                          current.map((entry) =>
+                            entry.key === line.key
+                              ? {
+                                  ...entry,
+                                  qty_mode: mode,
+                                  bag_count: mode === "kg" ? "" : entry.bag_count,
+                                  qty_kg: mode === "bags" && bagsBlocked ? "" : entry.qty_kg,
+                                }
+                              : entry,
+                          ),
+                        );
+                      }}
+                    >
+                      <option value="kg">KG</option>
+                      <option value="bags">Bags</option>
+                    </Select>
+                  </Field>
+                  {bagsBlocked ? <p className="mt-1 text-xs text-brand-muted">{bagsHint}</p> : null}
                 </div>
-                <div className="md:col-span-2">
-                  <FormField
-                    id={`p-qty-${line.key}`}
-                    label="KG"
-                    type="text"
-                    inputMode="decimal"
-                    min="0"
-                    step="0.001"
-                    disabled={locked}
-                    value={line.qty_kg || ""}
-                    onChange={(event) =>
-                      setLines((current) =>
-                        current.map((entry) =>
-                          entry.key === line.key ? { ...entry, qty_kg: event.target.value } : entry,
-                        ),
-                      )
-                    }
-                  />
-                </div>
+                {line.qty_mode === "bags" ? (
+                  <div className="md:col-span-2">
+                    <FormField
+                      id={`p-bags-${line.key}`}
+                      label="Number of bags"
+                      type="text"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.001"
+                      disabled={locked || bagsBlocked}
+                      hint={bagsBlocked ? bagsHint : `= ${formatKg(parseNumericInput(line.qty_kg) || 0)} KG`}
+                      value={line.bag_count || ""}
+                      onChange={(event) => {
+                        const bags = parseNumericInput(event.target.value);
+                        const nextKg = kgPerBag != null && bags > 0 ? bagsToKg(bags, kgPerBag) : "";
+                        setLines((current) =>
+                          current.map((entry) =>
+                            entry.key === line.key
+                              ? { ...entry, bag_count: event.target.value, qty_kg: nextKg === "" ? "" : nextKg }
+                              : entry,
+                          ),
+                        );
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="md:col-span-2">
+                    <FormField
+                      id={`p-qty-${line.key}`}
+                      label="KG"
+                      type="text"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.001"
+                      disabled={locked}
+                      value={line.qty_kg || ""}
+                      onChange={(event) =>
+                        setLines((current) =>
+                          current.map((entry) =>
+                            entry.key === line.key ? { ...entry, qty_kg: event.target.value, bag_count: "" } : entry,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                )}
+                {line.qty_mode === "bags" ? (
+                  <div className="md:col-span-2">
+                    <Field label="Calculated KG" htmlFor={`p-calc-${line.key}`}>
+                      <p id={`p-calc-${line.key}`} className="flex h-10 items-center tabular-nums font-semibold">
+                        {formatKg(parseNumericInput(line.qty_kg) || 0)} KG
+                      </p>
+                    </Field>
+                  </div>
+                ) : null}
                 <div className="md:col-span-2">
                   <FormField
                     id={`p-rate-${line.key}`}
@@ -368,7 +450,8 @@ export function PurchaseFormMysql({ purchase, people, categories, colors }: Prop
                   </OutlineButton>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </FormSection>
 

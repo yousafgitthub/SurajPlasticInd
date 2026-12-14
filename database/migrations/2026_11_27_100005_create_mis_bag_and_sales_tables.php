@@ -66,7 +66,7 @@ return new class extends Migration
         Schema::create('mis_sales_customer_order_lines', function (Blueprint $table) {
             $table->id();
             $table->foreignId('order_id')->constrained('mis_sales_customer_orders')->cascadeOnDelete();
-            $table->foreignId('product_id')->constrained('mis_bag_products');
+            $table->foreignId('product_id')->nullable()->constrained('mis_bag_products')->nullOnDelete();
             $table->decimal('qty_kg', 14, 3);
             $table->decimal('rate_per_kg', 14, 4);
             $table->decimal('amount', 14, 2);
@@ -101,7 +101,7 @@ return new class extends Migration
         Schema::create('mis_sales_invoice_lines', function (Blueprint $table) {
             $table->id();
             $table->foreignId('invoice_id')->constrained('mis_sales_invoices')->cascadeOnDelete();
-            $table->foreignId('product_id')->constrained('mis_bag_products');
+            $table->foreignId('product_id')->nullable()->constrained('mis_bag_products')->nullOnDelete();
             $table->decimal('qty_kg', 14, 3);
             $table->decimal('rate_per_kg', 14, 4);
             $table->decimal('amount', 14, 2);

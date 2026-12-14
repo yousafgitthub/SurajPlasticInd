@@ -196,18 +196,21 @@ final class BagProductionService
 
         $categories = DanaCategory::query()
             ->whereIn('id', $lots->pluck('category_id')->filter()->unique())
-            ->pluck('name', 'id');
+            ->get(['id', 'name', 'kg_per_bag', 'is_active'])
+            ->keyBy('id');
 
         $groups = [];
         foreach ($lots as $lot) {
             $key = $this->danaGroupKey((int) $lot->category_id, (string) $lot->color);
             if (! isset($groups[$key])) {
+                $category = $categories->get((int) $lot->category_id);
                 $groups[$key] = [
                     'key' => $key,
                     'categoryId' => (int) $lot->category_id,
-                    'categoryName' => $categories->get((int) $lot->category_id),
+                    'categoryName' => $category?->name,
                     'color' => (string) $lot->color,
                     'availableKg' => 0.0,
+                    'kgPerBag' => $category?->bagModeKgPerBag(),
                 ];
             }
             $groups[$key]['availableKg'] += (float) $lot->available_kg;

@@ -168,6 +168,8 @@ class DanaPurchaseController extends Controller
                 'kind' => $category->kind,
                 'defaultColor' => $category->default_color,
                 'createsDanaStock' => (bool) $category->creates_dana_stock,
+                'kgPerBag' => $category->bagModeKgPerBag(),
+                'isActive' => (bool) $category->is_active,
             ])
             ->all();
     }

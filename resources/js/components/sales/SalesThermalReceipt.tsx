@@ -89,7 +89,10 @@ export function SalesThermalReceipt({
         <tbody>
           {receipt.lines.map((line, index) => (
             <tr key={`${line.productName}-${index}`}>
-              <td className="thermal-receipt__col-item">{line.productName}</td>
+              <td className="thermal-receipt__col-item">
+                {line.productTypeLabel ? `${line.productTypeLabel}: ` : ""}
+                {line.productName}
+              </td>
               <td className="thermal-receipt__col-rate">
                 <span className="thermal-receipt__num">{formatReceiptRate(line.ratePerKg)}</span>
               </td>

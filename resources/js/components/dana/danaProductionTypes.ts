@@ -9,6 +9,8 @@ export type DanaCategoryOption = {
   kind: string;
   defaultColor: string;
   createsDanaStock: boolean;
+  kgPerBag?: number | null;
+  isActive?: boolean;
 };
 export type DanaMaterialColorOption = {
   id: number;

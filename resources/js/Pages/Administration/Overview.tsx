@@ -10,7 +10,7 @@ export default function AdministrationOverview() {
         description="Administrator-only area. Staff accounts cannot access this route."
       />
       <p className="mt-4 text-sm text-brand-muted">
-        Manage sign-in accounts, categories, and colors used on factory forms.
+        Manage sign-in accounts, master data, and packaging weights used on factory forms.
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <Link href="/admin/users" className="btn btn-primary inline-flex">
@@ -21,6 +21,9 @@ export default function AdministrationOverview() {
         </Link>
         <Link href="/admin/material-colors" className="btn btn-secondary inline-flex">
           Colors
+        </Link>
+        <Link href="/admin/packaging" className="btn btn-secondary inline-flex">
+          Packaging / Bag Configuration
         </Link>
       </div>
     </div>

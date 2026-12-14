@@ -5,6 +5,7 @@ namespace App\Services\Mis\Expenses;
 use App\Enums\DocumentStatus;
 use App\Models\Mis\Expense;
 use App\Models\Mis\ExpenseCategory;
+use App\Models\Mis\ExpenseItem;
 use App\Models\Mis\Hall;
 use App\Models\Mis\Person;
 use App\Services\Mis\DocumentNumberService;
@@ -29,12 +30,15 @@ final class ExpenseService
     public function paginate(array $filters): LengthAwarePaginator
     {
         $query = Expense::query()
-            ->with(['category:id,name', 'person:id,name'])
+            ->with(['category:id,name', 'expenseItem:id,name,category_id', 'person:id,name'])
             ->orderByDesc('expense_date')
             ->orderByDesc('id');
 
         if (! empty($filters['category_id'])) {
             $query->where('category_id', $filters['category_id']);
+        }
+        if (! empty($filters['expense_item_id'])) {
+            $query->where('expense_item_id', $filters['expense_item_id']);
         }
         if (! empty($filters['hall_ref'])) {
             $query->where('hall_ref', $filters['hall_ref']);
@@ -60,7 +64,8 @@ final class ExpenseService
                 $inner->where('number', 'like', $needle)
                     ->orWhere('description', 'like', $needle)
                     ->orWhere('attachment_name', 'like', $needle)
-                    ->orWhereHas('person', fn ($person) => $person->where('name', 'like', $needle));
+                    ->orWhereHas('person', fn ($person) => $person->where('name', 'like', $needle))
+                    ->orWhereHas('expenseItem', fn ($item) => $item->where('name', 'like', $needle));
             });
         }
 
@@ -104,6 +109,8 @@ final class ExpenseService
             throw new InvalidArgumentException('Select an expense category.');
         }
 
+        $expenseItemId = $this->resolveExpenseItemId($payload['expense_item_id'] ?? null, $category->id);
+
         $amount = (float) MisMath::roundMoney((float) ($payload['amount'] ?? 0));
         if ($amount <= 0) {
             throw new InvalidArgumentException('Enter an expense amount greater than zero.');
@@ -123,7 +130,7 @@ final class ExpenseService
         $method = (string) ($payload['payment_method'] ?? 'cash');
         $personId = $this->resolvePersonId($payload['person_id'] ?? null);
 
-        return DB::transaction(function () use ($existing, $payload, $category, $amount, $paidAmount, $date, $hallRef, $method, $personId, $userId) {
+        return DB::transaction(function () use ($existing, $payload, $category, $expenseItemId, $amount, $paidAmount, $date, $hallRef, $method, $personId, $userId) {
             if ($existing) {
                 $locked = Expense::query()->lockForUpdate()->findOrFail($existing->id);
                 if ($locked->status !== DocumentStatus::Draft) {
@@ -141,6 +148,7 @@ final class ExpenseService
             $doc->fill([
                 'expense_date' => $date,
                 'category_id' => $category->id,
+                'expense_item_id' => $expenseItemId,
                 'person_id' => $personId,
                 'hall_ref' => $hallRef,
                 'amount' => $amount,
@@ -153,7 +161,7 @@ final class ExpenseService
             ]);
             $doc->save();
 
-            return $doc->fresh(['category', 'person']);
+            return $doc->fresh(['category', 'expenseItem', 'person']);
         });
     }
 
@@ -179,6 +187,25 @@ final class ExpenseService
             ->map(fn (ExpenseCategory $category) => [
                 'id' => $category->id,
                 'name' => $category->name,
+            ])
+            ->all();
+    }
+
+    /**
+     * Active expense items for filters and the add drawer (classification only).
+     *
+     * @return list<array{id: int, name: string, category_id: int}>
+     */
+    public function expenseItemOptions(): array
+    {
+        return ExpenseItem::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'category_id'])
+            ->map(fn (ExpenseItem $item) => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'category_id' => (int) $item->category_id,
             ])
             ->all();
     }
@@ -252,7 +279,7 @@ final class ExpenseService
      */
     public function transform(Expense $expense): array
     {
-        $expense->loadMissing(['category', 'person']);
+        $expense->loadMissing(['category', 'expenseItem', 'person']);
 
         return $this->listRow($expense, $this->hallNameMap());
     }
@@ -273,6 +300,8 @@ final class ExpenseService
             'date' => $expense->expense_date?->format('Y-m-d'),
             'category_id' => $expense->category_id,
             'category' => $expense->category?->name ?? '—',
+            'expense_item_id' => $expense->expense_item_id,
+            'expense_item' => $expense->expenseItem?->name,
             'person_id' => $expense->person_id,
             'person' => $expense->person?->name,
             'hall_ref' => $hallRef === '' ? self::GENERAL_HALL : $hallRef,
@@ -286,6 +315,24 @@ final class ExpenseService
             'attachment_name' => $expense->attachment_name,
             'status' => $expense->status->value,
         ];
+    }
+
+    private function resolveExpenseItemId(mixed $itemId, int $categoryId): ?int
+    {
+        $id = (int) $itemId;
+        if ($id <= 0) {
+            return null;
+        }
+
+        $item = ExpenseItem::query()->find($id);
+        if (! $item || ! $item->is_active) {
+            throw new InvalidArgumentException('Select a valid expense item.');
+        }
+        if ((int) $item->category_id !== $categoryId) {
+            throw new InvalidArgumentException('Expense item does not belong to the selected category.');
+        }
+
+        return $item->id;
     }
 
     /**

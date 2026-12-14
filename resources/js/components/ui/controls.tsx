@@ -13,7 +13,6 @@ type FieldProps = {
 };
 
 export function Field({ label, hint, error, htmlFor, required, children, className }: FieldProps) {
-  const describedBy = error ? `${htmlFor}-error` : hint ? `${htmlFor}-hint` : undefined;
   return (
     <div className={cx("field", className)}>
       <label className="field-label" htmlFor={htmlFor}>
@@ -30,8 +29,6 @@ export function Field({ label, hint, error, htmlFor, required, children, classNa
           {hint}
         </p>
       ) : null}
-      {/* Keep describedBy available for composed fields */}
-      {describedBy ? <span className="sr-only" data-describedby={describedBy} /> : null}
     </div>
   );
 }

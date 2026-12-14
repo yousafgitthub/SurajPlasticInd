@@ -91,8 +91,10 @@ class PayrollKhataTest extends TestCase
                 ->where('ledger.paid', fn ($value) => (float) $value === 2000.0)
                 ->where('ledger.remaining', fn ($value) => (float) $value === 3000.0)
                 ->has('ledger.payments', 1)
-                ->where('ledger.payments.0.description', 'Payment')
-                ->where('ledger.payments.0.amount', fn ($value) => (float) $value === 2000.0));
+                ->where('ledger.payments.0.description', 'Payroll Payment')
+                ->where('ledger.payments.0.amount', fn ($value) => (float) $value === 2000.0)
+                ->where('ledger.transactions.0.typeLabel', 'Payroll Payment')
+                ->where('ledger.transactions.1.typeLabel', 'Payroll'));
     }
 
     public function test_theka_route_redirects_to_payroll(): void

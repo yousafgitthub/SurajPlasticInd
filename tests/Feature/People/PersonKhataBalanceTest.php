@@ -3,6 +3,7 @@
 namespace Tests\Feature\People;
 
 use App\Enums\DocumentStatus;
+use App\Models\Mis\DanaPurchase;
 use App\Models\Mis\KhataEntry;
 use App\Models\Mis\PaymentDocument;
 use App\Models\Mis\Person;
@@ -83,7 +84,10 @@ class PersonKhataBalanceTest extends TestCase
                 ->where('ledger.remaining', fn ($value) => (float) $value === 0.0)
                 ->where('ledger.receivableRemaining', fn ($value) => (float) $value === 0.0)
                 ->where('ledger.payableRemaining', fn ($value) => (float) $value === 0.0)
-                ->has('ledger.payments', 0));
+                ->where('ledger.customerAccount.totalSales', fn ($value) => (float) $value === 0.0)
+                ->where('ledger.supplierAccount.totalPurchases', fn ($value) => (float) $value === 0.0)
+                ->has('ledger.payments', 0)
+                ->has('ledger.transactions', 0));
     }
 
     public function test_partial_and_full_payments_update_remaining_from_mysql(): void
@@ -112,7 +116,13 @@ class PersonKhataBalanceTest extends TestCase
                 ->where('ledger.remaining', fn ($value) => (float) $value === 50000.0)
                 ->where('ledger.receivableRemaining', fn ($value) => (float) $value === 50000.0)
                 ->where('ledger.payableRemaining', fn ($value) => (float) $value === 0.0)
-                ->has('ledger.payments', 0));
+                ->where('ledger.customerAccount.totalSales', fn ($value) => (float) $value === 50000.0)
+                ->where('ledger.customerAccount.totalReceived', fn ($value) => (float) $value === 0.0)
+                ->where('ledger.customerAccount.receivable', fn ($value) => (float) $value === 50000.0)
+                ->has('ledger.payments', 0)
+                ->has('ledger.transactions', 1)
+                ->where('ledger.transactions.0.typeLabel', 'Bag Sale')
+                ->where('ledger.transactions.0.voucherNumber', 'INV-KH-1'));
 
         $this->actingAs($admin)->post(route('people.khata.payments.store', $person), [
             'payment_date' => '2026-12-04',
@@ -128,8 +138,10 @@ class PersonKhataBalanceTest extends TestCase
                 ->where('ledger.remaining', fn ($value) => (float) $value === 35000.0)
                 ->has('ledger.payments', 1)
                 ->where('ledger.payments.0.date', '2026-12-04')
-                ->where('ledger.payments.0.description', 'Payment received')
-                ->where('ledger.payments.0.amount', fn ($value) => (float) $value === 15000.0));
+                ->where('ledger.payments.0.description', 'Customer Payment')
+                ->where('ledger.payments.0.amount', fn ($value) => (float) $value === 15000.0)
+                ->has('ledger.transactions', 2)
+                ->where('ledger.transactions.0.typeLabel', 'Customer Payment'));
 
         $this->actingAs($admin)->post(route('people.khata.payments.store', $person), [
             'payment_date' => '2026-12-06',
@@ -184,7 +196,13 @@ class PersonKhataBalanceTest extends TestCase
                 ->where('ledger.total', fn ($value) => (float) $value === 30000.0)
                 ->where('ledger.paid', fn ($value) => (float) $value === 8000.0)
                 ->where('ledger.remaining', fn ($value) => (float) $value === 22000.0)
-                ->where('ledger.payments.0.description', 'Payment'));
+                ->where('ledger.supplierAccount.totalPurchases', fn ($value) => (float) $value === 30000.0)
+                ->where('ledger.supplierAccount.totalPaid', fn ($value) => (float) $value === 8000.0)
+                ->where('ledger.supplierAccount.payable', fn ($value) => (float) $value === 22000.0)
+                ->where('ledger.payments.0.description', 'Supplier Payment')
+                ->where('ledger.transactions.0.typeLabel', 'Supplier Payment')
+                ->where('ledger.transactions.1.typeLabel', 'Waste Purchase')
+                ->where('ledger.transactions.1.voucherNumber', 'PR-KH-1'));
 
         $payment = PaymentDocument::query()->firstOrFail();
         $this->assertSame('out', $payment->direction);
@@ -349,7 +367,126 @@ class PersonKhataBalanceTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('ledger.receivableRemaining', fn ($value) => (float) $value === 50000.0)
                 ->where('ledger.payableRemaining', fn ($value) => (float) $value === 30000.0)
-                ->where('ledger.remaining', fn ($value) => (float) $value === 80000.0));
+                ->where('ledger.remaining', fn ($value) => (float) $value === 80000.0)
+                ->where('ledger.customerAccount.receivable', fn ($value) => (float) $value === 50000.0)
+                ->where('ledger.supplierAccount.payable', fn ($value) => (float) $value === 30000.0)
+                ->where('ledger.customerAccount.totalSales', fn ($value) => (float) $value === 50000.0)
+                ->where('ledger.supplierAccount.totalPurchases', fn ($value) => (float) $value === 30000.0));
+    }
+
+    public function test_khata_history_labels_source_documents_and_filters_without_changing_balances(): void
+    {
+        $admin = User::factory()->admin()->create();
+        SetupState::forgetCachedState();
+        $person = Person::query()->create(['name' => 'Feroz Dual', 'phone' => '']);
+        $person->roles()->create(['role' => 'customer']);
+        $person->roles()->create(['role' => 'dana_supplier']);
+
+        $invoice = $this->postedInvoice($person, 40000, 'INV-FEROZ-1');
+        $dana = DanaPurchase::query()->create([
+            'number' => 'DP-FEROZ-1',
+            'purchase_date' => '2026-12-02',
+            'person_id' => $person->id,
+            'total_kg' => 10,
+            'total_amount' => 25000,
+            'paid_amount' => 0,
+            'outstanding_amount' => 25000,
+            'status' => DocumentStatus::Posted,
+            'posted_at' => now(),
+        ]);
+        $waste = $this->postedReceipt($person, 15000, 'PR-FEROZ-1');
+
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-12-01',
+            'entry_type' => 'receivable',
+            'amount' => 40000,
+            'reference_type' => 'sales_invoice',
+            'reference_id' => (string) $invoice->id,
+            'note' => 'Receivable for INV-FEROZ-1',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-12-02',
+            'entry_type' => 'payable',
+            'amount' => 25000,
+            'reference_type' => 'dana_purchase',
+            'reference_id' => (string) $dana->id,
+            'note' => 'Payable for DP-FEROZ-1',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-12-03',
+            'entry_type' => 'payable',
+            'amount' => 15000,
+            'reference_type' => 'plastic_receipt',
+            'reference_id' => (string) $waste->id,
+            'note' => 'Payable for PR-FEROZ-1',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-12-04',
+            'entry_type' => 'receipt',
+            'amount' => 10000,
+            'reference_type' => 'payment_doc',
+            'reference_id' => '9001',
+            'note' => 'Customer cash',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-12-05',
+            'entry_type' => 'payment',
+            'amount' => 5000,
+            'reference_type' => 'payment_doc',
+            'reference_id' => '9002',
+            'note' => 'Supplier cash',
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/people/khata?person='.$person->id)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('ledger.customerAccount.totalSales', fn ($value) => (float) $value === 40000.0)
+                ->where('ledger.customerAccount.totalReceived', fn ($value) => (float) $value === 10000.0)
+                ->where('ledger.customerAccount.receivable', fn ($value) => (float) $value === 30000.0)
+                ->where('ledger.supplierAccount.totalPurchases', fn ($value) => (float) $value === 40000.0)
+                ->where('ledger.supplierAccount.totalPaid', fn ($value) => (float) $value === 5000.0)
+                ->where('ledger.supplierAccount.payable', fn ($value) => (float) $value === 35000.0)
+                ->where('ledger.remaining', fn ($value) => (float) $value === 65000.0)
+                ->has('ledger.transactions', 5)
+                ->where('ledger.transactions.0.typeLabel', 'Supplier Payment')
+                ->where('ledger.transactions.1.typeLabel', 'Customer Payment')
+                ->where('ledger.transactions.2.typeLabel', 'Waste Purchase')
+                ->where('ledger.transactions.3.typeLabel', 'Dana Purchase')
+                ->where('ledger.transactions.4.typeLabel', 'Bag Sale'));
+
+        $this->actingAs($admin)
+            ->get('/people/khata?person='.$person->id.'&type=purchases')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.type', 'purchases')
+                ->has('ledger.transactions', 2)
+                ->where('ledger.transactions.0.typeLabel', 'Waste Purchase')
+                ->where('ledger.transactions.1.typeLabel', 'Dana Purchase')
+                ->where('ledger.customerAccount.receivable', fn ($value) => (float) $value === 30000.0)
+                ->where('ledger.supplierAccount.payable', fn ($value) => (float) $value === 35000.0));
+
+        $this->actingAs($admin)
+            ->get('/people/khata?person='.$person->id.'&type=sales')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('ledger.transactions', 1)
+                ->where('ledger.transactions.0.typeLabel', 'Bag Sale')
+                ->where('ledger.customerAccount.receivable', fn ($value) => (float) $value === 30000.0));
+
+        $this->actingAs($admin)
+            ->get('/people/khata?person='.$person->id.'&type=payments')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('ledger.transactions', 2)
+                ->where('ledger.transactions.0.typeLabel', 'Supplier Payment')
+                ->where('ledger.transactions.1.typeLabel', 'Customer Payment')
+                ->where('ledger.remaining', fn ($value) => (float) $value === 65000.0));
     }
 
     public function test_person_settled_on_both_sides_is_hidden_from_khata_list(): void
@@ -429,6 +566,188 @@ class PersonKhataBalanceTest extends TestCase
             ->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
+
+    public function test_khata_statement_loads_full_history_for_selected_person(): void
+    {
+        $admin = User::factory()->admin()->create();
+        SetupState::forgetCachedState();
+        $person = Person::query()->create(['name' => 'Statement Ali', 'phone' => '03001234567']);
+        $other = Person::query()->create(['name' => 'Other', 'phone' => '']);
+
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-11-01',
+            'entry_type' => 'receivable',
+            'amount' => 1000,
+            'reference_type' => 'test',
+            'reference_id' => 'a1',
+            'note' => 'opening sale',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-11-15',
+            'entry_type' => 'receipt',
+            'amount' => 400,
+            'reference_type' => 'test',
+            'reference_id' => 'a2',
+            'note' => 'partial receipt',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-12-01',
+            'entry_type' => 'payable',
+            'amount' => 500,
+            'reference_type' => 'test',
+            'reference_id' => 'a3',
+            'note' => 'supplier buy',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $other->id,
+            'entry_date' => '2026-12-01',
+            'entry_type' => 'receivable',
+            'amount' => 9999,
+            'reference_type' => 'test',
+            'reference_id' => 'other',
+            'note' => 'must not appear',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('people.khata.statement', $person))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('people/khata-statement')
+                ->where('person.id', $person->id)
+                ->where('person.name', 'Statement Ali')
+                ->where('person.phone', '03001234567')
+                ->has('statement.transactions', 3)
+                ->where('statement.transactions.0.date', '2026-11-01')
+                ->where('statement.transactions.0.debit', fn ($value) => (float) $value === 1000.0)
+                ->where('statement.transactions.1.credit', fn ($value) => (float) $value === 400.0)
+                ->where('statement.opening.customerReceivable', fn ($value) => (float) $value === 0.0)
+                ->where('statement.closing.customerReceivable', fn ($value) => (float) $value === 600.0)
+                ->where('statement.closing.supplierPayable', fn ($value) => (float) $value === 500.0)
+                ->where('statement.filteredTotals.debit', fn ($value) => (float) $value === 1000.0)
+                ->where('statement.filteredTotals.credit', fn ($value) => (float) $value === 900.0));
+    }
+
+    public function test_khata_statement_debit_credit_and_date_filters(): void
+    {
+        $admin = User::factory()->admin()->create();
+        SetupState::forgetCachedState();
+        $person = Person::query()->create(['name' => 'Filter Person', 'phone' => '']);
+
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-10-01',
+            'entry_type' => 'receivable',
+            'amount' => 2000,
+            'reference_type' => 'test',
+            'reference_id' => 'b1',
+            'note' => 'before range',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-11-10',
+            'entry_type' => 'receipt',
+            'amount' => 500,
+            'reference_type' => 'test',
+            'reference_id' => 'b2',
+            'note' => 'credit in range',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-11-20',
+            'entry_type' => 'payment',
+            'amount' => 300,
+            'reference_type' => 'test',
+            'reference_id' => 'b3',
+            'note' => 'debit in range',
+        ]);
+        KhataEntry::query()->create([
+            'person_id' => $person->id,
+            'entry_date' => '2026-12-15',
+            'entry_type' => 'payable',
+            'amount' => 800,
+            'reference_type' => 'test',
+            'reference_id' => 'b4',
+            'note' => 'after range',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('people.khata.statement', ['person' => $person, 'side' => 'debit', 'from' => '2026-11-01', 'to' => '2026-11-30']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.side', 'debit')
+                ->where('filters.from', '2026-11-01')
+                ->where('filters.to', '2026-11-30')
+                ->has('statement.transactions', 1)
+                ->where('statement.transactions.0.entryType', 'payment')
+                ->where('statement.transactions.0.debit', fn ($value) => (float) $value === 300.0)
+                ->where('statement.transactions.0.runningBalance', fn ($value) => (float) $value === -300.0)
+                ->where('statement.opening.customerReceivable', fn ($value) => (float) $value === 2000.0)
+                ->where('statement.opening.supplierPayable', fn ($value) => (float) $value === 0.0)
+                ->where('statement.closing.customerReceivable', fn ($value) => (float) $value === 1500.0)
+                ->where('statement.closing.supplierPayable', fn ($value) => (float) $value === -300.0)
+                ->where('statement.filteredTotals.debit', fn ($value) => (float) $value === 300.0)
+                ->where('statement.filteredTotals.credit', fn ($value) => (float) $value === 0.0)
+                ->where('statement.periodTotals.debit', fn ($value) => (float) $value === 300.0)
+                ->where('statement.periodTotals.credit', fn ($value) => (float) $value === 500.0)
+                ->where('statement.periodTotals.count', 2));
+
+        $this->actingAs($admin)
+            ->get(route('people.khata.statement', ['person' => $person, 'side' => 'credit', 'from' => '2026-11-01', 'to' => '2026-11-30']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('statement.transactions', 1)
+                ->where('statement.transactions.0.entryType', 'receipt')
+                ->where('statement.filteredTotals.credit', fn ($value) => (float) $value === 500.0)
+                ->where('statement.opening.customerReceivable', fn ($value) => (float) $value === 2000.0)
+                ->where('statement.closing.customerReceivable', fn ($value) => (float) $value === 1500.0));
+    }
+
+    public function test_khata_statement_dual_role_totals_match_ledger_amounts(): void
+    {
+        $admin = User::factory()->admin()->create();
+        SetupState::forgetCachedState();
+        $person = Person::query()->create(['name' => 'Feroz Statement', 'phone' => '']);
+
+        $rows = [
+            ['2026-12-11', 'payable', 531250, 'dana_purchase', 'dx2'],
+            ['2026-12-11', 'payment', 150000, 'dana_purchase', 'dx2'],
+            ['2026-12-11', 'payment', 100000, 'payment_doc', 'pv1'],
+            ['2026-12-11', 'payable', 562500, 'dana_purchase', 'dx6'],
+            ['2026-12-11', 'payment', 100000, 'dana_purchase', 'dx6'],
+            ['2026-12-13', 'receivable', 150, 'sales_invoice', 'si1'],
+            ['2026-12-13', 'receipt', 150, 'sales_invoice', 'si1'],
+            ['2026-12-13', 'receivable', 750, 'sales_invoice', 'si2'],
+            ['2026-12-13', 'receipt', 500, 'sales_invoice', 'si2'],
+        ];
+
+        foreach ($rows as $index => [$date, $type, $amount, $refType, $refId]) {
+            KhataEntry::query()->create([
+                'person_id' => $person->id,
+                'entry_date' => $date,
+                'entry_type' => $type,
+                'amount' => $amount,
+                'reference_type' => $refType,
+                'reference_id' => $refId,
+                'note' => 'row-'.$index,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('people.khata.statement', $person))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('statement.transactions', 9)
+                ->where('statement.filteredTotals.count', 9)
+                ->where('statement.filteredTotals.debit', fn ($value) => (float) $value === 350900.0)
+                ->where('statement.filteredTotals.credit', fn ($value) => (float) $value === 1094400.0)
+                ->where('statement.closing.customerReceivable', fn ($value) => (float) $value === 250.0)
+                ->where('statement.closing.supplierPayable', fn ($value) => (float) $value === 743750.0)
+                ->where('accounts.customer.receivable', fn ($value) => (float) $value === 250.0)
+                ->where('accounts.supplier.payable', fn ($value) => (float) $value === 743750.0));
     }
 
     /**

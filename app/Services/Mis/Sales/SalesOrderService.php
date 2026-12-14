@@ -195,7 +195,7 @@ final class SalesOrderService
      */
     public function transform(SalesCustomerOrder $order): array
     {
-        $order->loadMissing(['lines.product', 'person', 'invoices' => fn ($q) => $q->orderByDesc('invoice_date')->orderByDesc('id')]);
+        $order->loadMissing(['lines.product', 'lines.danaCategory', 'person', 'invoices' => fn ($q) => $q->orderByDesc('invoice_date')->orderByDesc('id')]);
         $posted = $this->progress->postedKgByOrderLine($order);
         $orderedKg = (float) $order->total_kg;
         $invoicedKg = array_sum($posted);
@@ -237,16 +237,26 @@ final class SalesOrderService
             'lines' => $order->lines->map(function ($line) use ($posted) {
                 $invoiced = (float) ($posted[(int) $line->id] ?? 0);
                 $ordered = (float) $line->qty_kg;
+                $type = $line->line_type ?? 'bag';
+
+                $kgPerBag = $type === 'dana'
+                    ? $line->danaCategory?->bagModeKgPerBag()
+                    : $line->product?->bagModeKgPerBag();
 
                 return [
                     'id' => $line->id,
+                    'lineType' => $type,
+                    'productTypeLabel' => $type === 'dana' ? 'Dana' : 'Finished Bags',
                     'productId' => $line->product_id,
-                    'productName' => $line->product?->name,
+                    'productName' => $line->displayName(),
+                    'danaCategoryId' => $line->dana_category_id,
+                    'color' => $line->color,
                     'qtyKg' => $ordered,
                     'invoicedKg' => round($invoiced, 3),
                     'remainingKg' => round(max($ordered - $invoiced, 0), 3),
                     'ratePerKg' => (float) $line->rate_per_kg,
                     'amount' => (float) $line->amount,
+                    'kgPerBag' => $kgPerBag,
                 ];
             })->values()->all(),
         ];
@@ -260,13 +270,20 @@ final class SalesOrderService
     {
         $out = [];
         foreach (is_array($lines) ? $lines : [] as $line) {
+            $type = (string) ($line['line_type'] ?? 'bag');
             $qty = (float) ($line['qty_kg'] ?? 0);
-            if ($qty <= 0 && empty($line['product_id'])) {
+            $hasIdentity = $type === 'dana'
+                ? ! empty($line['dana_category_id'])
+                : ! empty($line['product_id']);
+            if ($qty <= 0 && ! $hasIdentity) {
                 continue;
             }
             $rate = (float) ($line['rate_per_kg'] ?? 0);
             $out[] = [
-                'product_id' => (int) ($line['product_id'] ?? 0),
+                'line_type' => $type === 'dana' ? 'dana' : 'bag',
+                'product_id' => $type === 'bag' && ! empty($line['product_id']) ? (int) $line['product_id'] : null,
+                'dana_category_id' => $type === 'dana' && ! empty($line['dana_category_id']) ? (int) $line['dana_category_id'] : null,
+                'color' => $type === 'dana' ? trim((string) ($line['color'] ?? '')) : null,
                 'qty_kg' => MisMath::roundKg($qty),
                 'rate_per_kg' => MisMath::roundMoney($rate),
                 'amount' => MisMath::lineAmount($qty, $rate),

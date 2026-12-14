@@ -17,12 +17,16 @@ import {
   useToast,
 } from "@/components/ui";
 import { QuickAddProductModal } from "@/components/masters/QuickAddProductModal";
+import { bagsModeBlockedHint, bagsToKg, usableKgPerBag, type QtyMode } from "@/lib/bagQuantity";
 import { formatKg, formatPkr } from "@/lib/format";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { parseNumericInput } from "@/lib/numericInput";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import type {
   InvoiceDetail,
   OrderFromInvoice,
+  SalesDanaOption,
+  SalesLineType,
   SalesPersonOption,
   SalesProductOption,
 } from "./salesMysqlTypes";
@@ -30,7 +34,13 @@ import type {
 type Line = {
   key: string;
   order_line_id?: number | null;
+  line_type: SalesLineType;
   product_id: number | "";
+  dana_key: string;
+  dana_category_id: number | "";
+  color: string;
+  qty_mode: QtyMode;
+  bag_count: number | string;
   qty_kg: number | string;
   rate_per_kg: number | string;
   orderedKg?: number;
@@ -44,6 +54,7 @@ type Props = {
   fromOrder: OrderFromInvoice | null;
   people: SalesPersonOption[];
   products: SalesProductOption[];
+  danaOptions?: SalesDanaOption[];
   availableByProduct: Record<number, number>;
 };
 
@@ -51,7 +62,47 @@ function newKey() {
   return `iline_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function InvoiceFormMysql({ invoice, fromOrder, people, products, availableByProduct }: Props) {
+function emptyLine(): Line {
+  return {
+    key: newKey(),
+    line_type: "bag",
+    product_id: "",
+    dana_key: "",
+    dana_category_id: "",
+    color: "",
+    qty_mode: "kg",
+    bag_count: "",
+    qty_kg: "",
+    rate_per_kg: "",
+  };
+}
+
+function lineKgPerBag(
+  line: Pick<Line, "line_type" | "product_id" | "dana_key">,
+  products: SalesProductOption[],
+  danaOptions: SalesDanaOption[],
+): number | null {
+  if (line.line_type === "dana") {
+    const option = danaOptions.find((entry) => entry.key === line.dana_key);
+    return usableKgPerBag(option?.kgPerBag);
+  }
+  const product = products.find((entry) => entry.id === line.product_id);
+  return usableKgPerBag(product?.kgPerBag, product?.isActive !== false);
+}
+
+function danaKeyOf(categoryId: number | "" | null | undefined, color: string | null | undefined) {
+  if (!categoryId) return "";
+  return `${categoryId}|${(color ?? "").trim().toLowerCase()}`;
+}
+
+export function InvoiceFormMysql({
+  invoice,
+  fromOrder,
+  people,
+  products,
+  danaOptions = [],
+  availableByProduct,
+}: Props) {
   const toast = useToast();
   const mutationBusy = useMutationBusy();
   const locked = invoice?.status === "posted" || invoice?.status === "cancelled";
@@ -64,10 +115,17 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
   const sourceLines: Line[] = invoice?.lines.length
     ? invoice.lines.map((line) => {
         const meta = line.orderLineId ? orderMeta.get(line.orderLineId) : undefined;
+        const lineType = (line.lineType ?? meta?.lineType ?? "bag") as SalesLineType;
         return {
           key: String(line.id ?? newKey()),
           order_line_id: line.orderLineId ?? meta?.orderLineId ?? null,
-          product_id: line.productId,
+          line_type: lineType,
+          product_id: line.productId ?? "",
+          dana_key: danaKeyOf(line.danaCategoryId ?? meta?.danaCategoryId, line.color ?? meta?.color),
+          dana_category_id: line.danaCategoryId ?? "",
+          color: line.color ?? "",
+          qty_mode: "kg",
+          bag_count: "",
           qty_kg: line.qtyKg,
           rate_per_kg: line.ratePerKg,
           orderedKg: meta?.orderedKg,
@@ -80,7 +138,13 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
       ? fromOrder.lines.map((line) => ({
           key: newKey(),
           order_line_id: line.orderLineId,
-          product_id: line.productId,
+          line_type: (line.lineType ?? "bag") as SalesLineType,
+          product_id: line.productId ?? "",
+          dana_key: danaKeyOf(line.danaCategoryId, line.color),
+          dana_category_id: line.danaCategoryId ?? "",
+          color: line.color ?? "",
+          qty_mode: "kg" as QtyMode,
+          bag_count: "",
           qty_kg: line.qtyKg,
           rate_per_kg: line.ratePerKg,
           orderedKg: line.orderedKg,
@@ -88,7 +152,7 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           remainingKg: line.remainingKg,
           productName: line.productName,
         }))
-      : [{ key: newKey(), product_id: "", qty_kg: "", rate_per_kg: "" }];
+      : [emptyLine()];
   const [lines, setLines] = useState<Line[]>(sourceLines);
 
   const form = useForm({
@@ -121,13 +185,28 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
       received_amount: Number(data.received_amount) || 0,
       post,
       lines: lines
-        .filter((line) => line.product_id && Number(line.qty_kg) > 0)
-        .map((line) => ({
-          product_id: Number(line.product_id),
-          order_line_id: line.order_line_id || null,
-          qty_kg: Number(line.qty_kg) || 0,
-          rate_per_kg: Number(line.rate_per_kg) || 0,
-        })),
+        .filter((line) => {
+          if (Number(line.qty_kg) <= 0) return false;
+          return line.line_type === "dana" ? Boolean(line.dana_category_id && line.color) : Boolean(line.product_id);
+        })
+        .map((line) =>
+          line.line_type === "dana"
+            ? {
+                line_type: "dana",
+                dana_category_id: Number(line.dana_category_id),
+                color: line.color,
+                order_line_id: line.order_line_id || null,
+                qty_kg: Number(line.qty_kg) || 0,
+                rate_per_kg: Number(line.rate_per_kg) || 0,
+              }
+            : {
+                line_type: "bag",
+                product_id: Number(line.product_id),
+                order_line_id: line.order_line_id || null,
+                qty_kg: Number(line.qty_kg) || 0,
+                rate_per_kg: Number(line.rate_per_kg) || 0,
+              },
+        ),
     }));
     const options = { onError: () => toast.push({ tone: "danger" as const, title: "Could not save invoice" }) };
     if (invoice) {
@@ -137,6 +216,10 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
     }
   };
 
+  const updateLine = (key: string, patch: Partial<Line>) => {
+    setLines((current) => current.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry)));
+  };
+
   return (
     <>
       <FormPage
@@ -144,7 +227,7 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
         description={
           fromOrder
             ? `Invoice quantity can be less than remaining, but cannot exceed remaining KG on ${fromOrder.number}. Posting deducts stock and writes the customer receivable.`
-            : "Posting consumes finished bag stock and creates a customer receivable. Waste is never sold from this screen."
+            : "Posting consumes finished bag and/or Dana stock and creates a customer receivable."
         }
         breadcrumbs={[
           { label: "Home", href: "/" },
@@ -207,11 +290,7 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           title="Lines"
           actions={
             locked || fromOrderMode ? null : (
-              <OutlineButton
-                type="button"
-                size="sm"
-                onClick={() => setLines((current) => [...current, { key: newKey(), product_id: "", qty_kg: "", rate_per_kg: "" }])}
-              >
+              <OutlineButton type="button" size="sm" onClick={() => setLines((current) => [...current, emptyLine()])}>
                 <Plus className="h-4 w-4" aria-hidden />
                 Add line
               </OutlineButton>
@@ -219,118 +298,252 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           }
         >
           <div className="sm:col-span-2 space-y-3">
-            {lines.map((line, index) => (
-              <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
-                <div className={fromOrderMode ? "md:col-span-12" : "md:col-span-5"}>
-                  <Field label={`Product ${index + 1}`} htmlFor={`p-${line.key}`} required>
-                    {fromOrderMode ? (
-                      <p id={`p-${line.key}`} className="flex h-10 items-center font-medium">
-                        {line.productName ?? products.find((product) => product.id === line.product_id)?.name ?? "—"}
-                      </p>
-                    ) : (
-                      <SelectWithAdd
-                        addLabel="Add product"
-                        disabled={locked}
-                        onAdd={() => setProductModalLineKey(line.key)}
-                      >
+            {lines.map((line, index) => {
+              const danaOption = danaOptions.find((option) => option.key === line.dana_key);
+              const available =
+                line.line_type === "dana"
+                  ? (danaOption?.availableKg ?? 0)
+                  : availableByProduct[Number(line.product_id)] ?? 0;
+
+              return (
+                <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
+                  <div className="md:col-span-3">
+                    <Field label={`Type ${index + 1}`} htmlFor={`t-${line.key}`} required>
+                      {fromOrderMode ? (
+                        <p id={`t-${line.key}`} className="flex h-10 items-center font-medium">
+                          {line.line_type === "dana" ? "Dana" : "Finished Bags"}
+                        </p>
+                      ) : (
                         <Select
-                          id={`p-${line.key}`}
-                          value={line.product_id}
+                          id={`t-${line.key}`}
+                          value={line.line_type}
                           disabled={locked}
                           onChange={(event) =>
-                            setLines((current) =>
-                              current.map((entry) =>
-                                entry.key === line.key
-                                  ? { ...entry, product_id: event.target.value ? Number(event.target.value) : "" }
-                                  : entry,
-                              ),
-                            )
+                            updateLine(line.key, {
+                              line_type: event.target.value as SalesLineType,
+                              product_id: "",
+                              dana_key: "",
+                              dana_category_id: "",
+                              color: "",
+                              qty_mode: "kg",
+                              bag_count: "",
+                            })
                           }
                         >
-                          <option value="">Select product</option>
-                          {products.map((product) => (
-                            <option key={product.id} value={product.id}>
-                              {product.name} · {formatKg(availableByProduct[product.id] ?? 0)} KG
+                          <option value="bag">Finished Bags</option>
+                          <option value="dana">Dana</option>
+                        </Select>
+                      )}
+                    </Field>
+                  </div>
+                  <div className={fromOrderMode ? "md:col-span-9" : "md:col-span-5"}>
+                    <Field
+                      label={line.line_type === "dana" ? `Dana ${index + 1}` : `Product ${index + 1}`}
+                      htmlFor={`p-${line.key}`}
+                      required
+                    >
+                      {fromOrderMode ? (
+                        <p id={`p-${line.key}`} className="flex h-10 items-center font-medium">
+                          {line.productName ?? "—"}
+                        </p>
+                      ) : line.line_type === "dana" ? (
+                        <Select
+                          id={`p-${line.key}`}
+                          value={line.dana_key}
+                          disabled={locked}
+                          onChange={(event) => {
+                            const option = danaOptions.find((entry) => entry.key === event.target.value);
+                            const nextKg = usableKgPerBag(option?.kgPerBag);
+                            updateLine(line.key, {
+                              dana_key: event.target.value,
+                              dana_category_id: option?.categoryId ?? "",
+                              color: option?.color ?? "",
+                              qty_mode: nextKg == null ? "kg" : line.qty_mode,
+                              bag_count: nextKg == null ? "" : line.bag_count,
+                              qty_kg:
+                                line.qty_mode === "bags" && nextKg != null && parseNumericInput(String(line.bag_count)) > 0
+                                  ? bagsToKg(parseNumericInput(String(line.bag_count)), nextKg)
+                                  : line.qty_kg,
+                            });
+                          }}
+                        >
+                          <option value="">Select Dana</option>
+                          {danaOptions.map((option) => (
+                            <option key={option.key} value={option.key}>
+                              {option.categoryName ?? "Dana"}
+                              {option.color ? ` — ${option.color}` : ""} · {formatKg(option.availableKg)} KG
                             </option>
                           ))}
                         </Select>
-                      </SelectWithAdd>
-                    )}
-                  </Field>
-                </div>
-                {fromOrderMode ? (
-                  <>
-                    <div className="md:col-span-3">
-                      <Field label="Ordered KG" htmlFor={`ord-${line.key}`}>
-                        <p id={`ord-${line.key}`} className="flex h-10 items-center tabular-nums">{formatKg(line.orderedKg ?? 0)}</p>
-                      </Field>
+                      ) : (
+                        <SelectWithAdd
+                          addLabel="Add product"
+                          disabled={locked}
+                          onAdd={() => setProductModalLineKey(line.key)}
+                        >
+                          <Select
+                            id={`p-${line.key}`}
+                            value={line.product_id}
+                            disabled={locked}
+                            onChange={(event) => {
+                              const productId = event.target.value ? Number(event.target.value) : "";
+                              const product = products.find((entry) => entry.id === productId);
+                              const nextKg = usableKgPerBag(product?.kgPerBag, product?.isActive !== false);
+                              updateLine(line.key, {
+                                product_id: productId,
+                                qty_mode: nextKg == null ? "kg" : line.qty_mode,
+                                bag_count: nextKg == null ? "" : line.bag_count,
+                                qty_kg:
+                                  line.qty_mode === "bags" && nextKg != null && parseNumericInput(String(line.bag_count)) > 0
+                                    ? bagsToKg(parseNumericInput(String(line.bag_count)), nextKg)
+                                    : line.qty_kg,
+                              });
+                            }}
+                          >
+                            <option value="">Select product</option>
+                            {products.map((product) => (
+                              <option key={product.id} value={product.id}>
+                                {product.name} · {formatKg(availableByProduct[product.id] ?? 0)} KG
+                              </option>
+                            ))}
+                          </Select>
+                        </SelectWithAdd>
+                      )}
+                    </Field>
+                  </div>
+                  {fromOrderMode ? (
+                    <>
+                      <div className="md:col-span-3">
+                        <Field label="Ordered KG" htmlFor={`ord-${line.key}`}>
+                          <p id={`ord-${line.key}`} className="flex h-10 items-center tabular-nums">
+                            {formatKg(line.orderedKg ?? 0)}
+                          </p>
+                        </Field>
+                      </div>
+                      <div className="md:col-span-3">
+                        <Field label="Previously invoiced" htmlFor={`invd-${line.key}`}>
+                          <p id={`invd-${line.key}`} className="flex h-10 items-center tabular-nums">
+                            {formatKg(line.invoicedKg ?? 0)}
+                          </p>
+                        </Field>
+                      </div>
+                      <div className="md:col-span-3">
+                        <Field label="Remaining KG" htmlFor={`rem-${line.key}`}>
+                          <p id={`rem-${line.key}`} className="flex h-10 items-center tabular-nums">
+                            {formatKg(line.remainingKg ?? 0)}
+                          </p>
+                        </Field>
+                      </div>
+                      <div className="md:col-span-3">
+                        <p className="flex h-10 items-center text-sm text-brand-muted">Stock {formatKg(available)} KG</p>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="md:col-span-4">
+                      <p className="flex h-10 items-end text-sm text-brand-muted pb-2">Available {formatKg(available)} KG</p>
                     </div>
-                    <div className="md:col-span-3">
-                      <Field label="Previously invoiced" htmlFor={`invd-${line.key}`}>
-                        <p id={`invd-${line.key}`} className="flex h-10 items-center tabular-nums">{formatKg(line.invoicedKg ?? 0)}</p>
-                      </Field>
-                    </div>
-                    <div className="md:col-span-3">
-                      <Field label="Remaining KG" htmlFor={`rem-${line.key}`}>
-                        <p id={`rem-${line.key}`} className="flex h-10 items-center tabular-nums">{formatKg(line.remainingKg ?? 0)}</p>
-                      </Field>
-                    </div>
-                    <div className="md:col-span-3">
-                      <p className="flex h-10 items-center text-sm text-brand-muted">
-                        Stock {formatKg(availableByProduct[Number(line.product_id)] ?? 0)} KG
-                      </p>
-                    </div>
-                  </>
-                ) : null}
-                <div className="md:col-span-3">
-                  <FormField
-                    id={`q-${line.key}`}
-                    label="Invoice KG"
-                    type="text" inputMode="decimal"
-                    min="0"
-                    step="0.001"
-                    disabled={locked}
-                    value={line.qty_kg || ""}
-                    onChange={(event) =>
-                      setLines((current) =>
-                        current.map((entry) =>
-                          entry.key === line.key ? { ...entry, qty_kg: event.target.value } : entry,
-                        ),
-                      )
-                    }
-                  />
+                  )}
+                  {(() => {
+                    const kgPerBag = lineKgPerBag(line, products, danaOptions);
+                    const hasSelection =
+                      line.line_type === "dana" ? Boolean(line.dana_key) : Boolean(line.product_id);
+                    const bagsBlocked = kgPerBag == null;
+                    const bagsHint = bagsBlocked
+                      ? bagsModeBlockedHint(line.line_type === "dana" ? "dana" : "bag", hasSelection)
+                      : `${formatKg(kgPerBag)} KG per bag`;
+                    return (
+                      <>
+                        <div className="md:col-span-2">
+                          <Field label="Qty mode" htmlFor={`m-${line.key}`}>
+                            <Select
+                              id={`m-${line.key}`}
+                              value={line.qty_mode}
+                              disabled={locked}
+                              onChange={(event) => {
+                                const mode = event.target.value as QtyMode;
+                                updateLine(line.key, {
+                                  qty_mode: mode,
+                                  bag_count: mode === "kg" ? "" : line.bag_count,
+                                  qty_kg: mode === "bags" && bagsBlocked ? "" : line.qty_kg,
+                                });
+                              }}
+                            >
+                              <option value="kg">KG</option>
+                              <option value="bags">Bags</option>
+                            </Select>
+                          </Field>
+                          {bagsBlocked ? <p className="mt-1 text-xs text-brand-muted">{bagsHint}</p> : null}
+                        </div>
+                        {line.qty_mode === "bags" ? (
+                          <>
+                            <div className="md:col-span-2">
+                              <FormField
+                                id={`b-${line.key}`}
+                                label="Number of bags"
+                                type="text"
+                                inputMode="decimal"
+                                disabled={locked || bagsBlocked}
+                                hint={`= ${formatKg(Number(line.qty_kg) || 0)} KG`}
+                                value={line.bag_count || ""}
+                                onChange={(event) => {
+                                  const bags = parseNumericInput(event.target.value);
+                                  const nextKg = kgPerBag != null && bags > 0 ? bagsToKg(bags, kgPerBag) : "";
+                                  updateLine(line.key, {
+                                    bag_count: event.target.value,
+                                    qty_kg: nextKg === "" ? "" : nextKg,
+                                  });
+                                }}
+                              />
+                            </div>
+                            <div className="md:col-span-2">
+                              <Field label="Calculated KG" htmlFor={`qc-${line.key}`}>
+                                <p id={`qc-${line.key}`} className="flex h-10 items-center font-semibold tabular-nums">
+                                  {formatKg(Number(line.qty_kg) || 0)} KG
+                                </p>
+                              </Field>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="md:col-span-3">
+                            <FormField
+                              id={`q-${line.key}`}
+                              label="Invoice KG"
+                              type="text"
+                              inputMode="decimal"
+                              disabled={locked}
+                              value={line.qty_kg || ""}
+                              onChange={(event) => updateLine(line.key, { qty_kg: event.target.value, bag_count: "" })}
+                            />
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                  <div className="md:col-span-3">
+                    <FormField
+                      id={`r-${line.key}`}
+                      label="Rate / KG"
+                      type="text"
+                      inputMode="decimal"
+                      disabled={locked}
+                      value={line.rate_per_kg || ""}
+                      onChange={(event) => updateLine(line.key, { rate_per_kg: event.target.value })}
+                    />
+                  </div>
+                  <div className="flex items-end md:col-span-1">
+                    <OutlineButton
+                      type="button"
+                      className="w-full"
+                      disabled={locked || lines.length === 1 || fromOrderMode}
+                      aria-label={`Remove line ${index + 1}`}
+                      onClick={() => setLines((current) => current.filter((entry) => entry.key !== line.key))}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </OutlineButton>
+                  </div>
                 </div>
-                <div className="md:col-span-3">
-                  <FormField
-                    id={`r-${line.key}`}
-                    label="Rate / KG"
-                    type="text" inputMode="decimal"
-                    min="0"
-                    step="0.01"
-                    disabled={locked}
-                    value={line.rate_per_kg || ""}
-                    onChange={(event) =>
-                      setLines((current) =>
-                        current.map((entry) =>
-                          entry.key === line.key ? { ...entry, rate_per_kg: event.target.value } : entry,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="flex items-end md:col-span-1">
-                  <OutlineButton
-                    type="button"
-                    className="w-full"
-                    disabled={locked || lines.length === 1}
-                    aria-label={`Remove line ${index + 1}`}
-                    onClick={() => setLines((current) => current.filter((entry) => entry.key !== line.key))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </OutlineButton>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </FormSection>
 
@@ -338,9 +551,8 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           <FormField
             id="discount"
             label="Discount"
-            type="text" inputMode="decimal"
-            min="0"
-            step="0.01"
+            type="text"
+            inputMode="decimal"
             disabled={locked}
             value={form.data.discount || ""}
             onChange={(event) => form.setData("discount", event.target.value)}
@@ -348,9 +560,8 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           <FormField
             id="received"
             label="Received now"
-            type="text" inputMode="decimal"
-            min="0"
-            step="0.01"
+            type="text"
+            inputMode="decimal"
             disabled={locked}
             value={form.data.received_amount || ""}
             onChange={(event) => form.setData("received_amount", event.target.value)}
@@ -430,7 +641,9 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
               <OutlineButton type="button" onClick={() => setPersonModal(false)}>
                 Cancel
               </OutlineButton>
-              <PrimaryButton type="submit" processing={mutationBusy}>Save person</PrimaryButton>
+              <PrimaryButton type="submit" processing={mutationBusy}>
+                Save person
+              </PrimaryButton>
             </div>
           </form>
         </div>
@@ -444,9 +657,7 @@ export function InvoiceFormMysql({ invoice, fromOrder, people, products, availab
           const lineKey = productModalLineKey;
           setProductModalLineKey(null);
           if (!lineKey) return;
-          setLines((current) =>
-            current.map((entry) => (entry.key === lineKey ? { ...entry, product_id: id } : entry)),
-          );
+          updateLine(lineKey, { product_id: id, line_type: "bag" });
           toast.push({ tone: "success", title: "Product added" });
         }}
       />

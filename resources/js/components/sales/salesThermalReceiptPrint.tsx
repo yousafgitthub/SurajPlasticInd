@@ -126,7 +126,10 @@ export function receiptFromInvoiceDetail(invoice: InvoiceDetail): SalesInvoiceRe
     paidAmount: invoice.receivedAmount,
     remainingBalance: invoice.outstandingAmount,
     lines: invoice.lines.map((line) => ({
+      lineType: line.lineType ?? "bag",
+      productTypeLabel: line.productTypeLabel ?? (line.lineType === "dana" ? "Dana" : "Finished Bags"),
       productName: line.productName ?? "—",
+      color: line.color,
       qtyKg: line.qtyKg,
       ratePerKg: line.ratePerKg,
       lineTotal: line.amount ?? line.qtyKg * line.ratePerKg,
