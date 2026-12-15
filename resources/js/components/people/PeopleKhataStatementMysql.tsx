@@ -68,18 +68,46 @@ function preloadBrandLogo(): Promise<void> {
   });
 }
 
+const KHATA_PRINT_STYLE_ID = "khata-statement-print-page-style";
+
+/**
+ * Print A4 uses content-box padding for visible side margins.
+ * Injected @page margin:0 prevents double insets when the dialog honors @page,
+ * and still leaves a reliable inset when the dialog uses Margins: None.
+ */
+function beginKhataPrint(): void {
+  document.documentElement.classList.add("printing-khata-statement");
+  document.body.classList.add("printing-khata-statement");
+  if (document.getElementById(KHATA_PRINT_STYLE_ID)) {
+    return;
+  }
+  const style = document.createElement("style");
+  style.id = KHATA_PRINT_STYLE_ID;
+  style.media = "print";
+  style.textContent = "@page { size: A4 portrait; margin: 0; }";
+  document.head.appendChild(style);
+}
+
+function endKhataPrint(): void {
+  document.documentElement.classList.remove("printing-khata-statement");
+  document.body.classList.remove("printing-khata-statement");
+  document.getElementById(KHATA_PRINT_STYLE_ID)?.remove();
+}
+
 function printKhataStatement(personName: string): void {
   const suggestedTitle = khataStatementPdfBasename(personName);
   const previousTitle = document.title;
 
-  const restoreTitle = () => {
+  const restoreAfterPrint = () => {
     document.title = previousTitle;
-    window.removeEventListener("afterprint", restoreTitle);
+    endKhataPrint();
+    window.removeEventListener("afterprint", restoreAfterPrint);
   };
 
   void preloadBrandLogo().then(() => {
+    beginKhataPrint();
     document.title = suggestedTitle;
-    window.addEventListener("afterprint", restoreTitle);
+    window.addEventListener("afterprint", restoreAfterPrint);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         window.print();
@@ -384,12 +412,16 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
             </tbody>
             <tfoot>
               <tr className="khata-statement-total-row">
-                <td colSpan={3}>
+                <td colSpan={3} className="khata-statement-total-label">
                   TOTAL — {totals.count} transaction{totals.count === 1 ? "" : "s"}
                   {isFilteredSide ? ` (${statement.filters.sideLabel})` : ""}
                 </td>
-                <td className="text-right tabular-nums">{formatPkr(totals.debit)}</td>
-                <td className="text-right tabular-nums">{formatPkr(totals.credit)}</td>
+                <td className="text-right tabular-nums khata-statement-total-amount">
+                  {formatPkr(totals.debit)}
+                </td>
+                <td className="text-right tabular-nums khata-statement-total-amount">
+                  {formatPkr(totals.credit)}
+                </td>
               </tr>
             </tfoot>
           </Table>

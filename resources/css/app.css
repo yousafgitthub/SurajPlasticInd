@@ -3064,9 +3064,20 @@ html:has(.auth-page) body {
 }
 
 @media print {
+  /*
+   * Default A4 page box for app prints (reports / Ctrl+P).
+   * Khata "Print A4" injects @page { margin: 0 } and uses wrapper padding instead,
+   * because global print rules zero content padding and browser "Margins: None"
+   * can ignore @page — which produced edge-to-edge PDFs.
+   */
   @page {
     size: A4 portrait;
-    margin: 12mm 12mm 16mm;
+    margin: 15mm 18mm;
+  }
+
+  /* App shell footer was still appearing on Khata PDFs */
+  .app-shell-scroll > footer {
+    display: none !important;
   }
 
   .khata-statement-page > header,
@@ -3083,11 +3094,34 @@ html:has(.auth-page) body {
     margin: 0 !important;
   }
 
+  .khata-statement-print,
+  .khata-statement-print * {
+    box-sizing: border-box !important;
+  }
+
+  /*
+   * Content padding is the reliable printable inset (15mm top/bottom, 18mm sides).
+   * Higher specificity than the global `.report-print-area { padding: 0 }` rule.
+   */
+  .report-print-area.khata-statement-print,
   .khata-statement-print {
     border: none !important;
     border-radius: 0 !important;
-    padding: 0 !important;
+    padding: 15mm 18mm !important;
+    margin: 0 !important;
     box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+
+  .khata-statement-header,
+  .khata-statement-balances,
+  .khata-statement-period,
+  .khata-statement-closing,
+  .khata-statement-table-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
   .khata-statement-header,
@@ -3117,6 +3151,8 @@ html:has(.auth-page) body {
   }
 
   .khata-statement-table-wrap .table-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
     box-shadow: none !important;
     border: none !important;
     overflow: visible !important;
@@ -3124,7 +3160,40 @@ html:has(.auth-page) body {
 
   .khata-statement-table-wrap .data-table {
     width: 100% !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
     border-collapse: collapse !important;
+  }
+
+  /*
+   * Column widths must come from thead/tbody only.
+   * Applying width/word-break via td:nth-child also hit the TOTAL row
+   * (colspan=3 is nth-child(1)), which crushed the label and pushed amounts
+   * outside the table borders.
+   */
+  .khata-statement-table-wrap .data-table thead th:nth-child(1),
+  .khata-statement-table-wrap .data-table tbody td:nth-child(1) {
+    width: 14%;
+  }
+
+  .khata-statement-table-wrap .data-table thead th:nth-child(2),
+  .khata-statement-table-wrap .data-table tbody td:nth-child(2) {
+    width: 14%;
+  }
+
+  .khata-statement-table-wrap .data-table thead th:nth-child(3),
+  .khata-statement-table-wrap .data-table tbody td:nth-child(3) {
+    width: auto;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .khata-statement-table-wrap .data-table thead th:nth-child(4),
+  .khata-statement-table-wrap .data-table tbody td:nth-child(4),
+  .khata-statement-table-wrap .data-table thead th:nth-child(5),
+  .khata-statement-table-wrap .data-table tbody td:nth-child(5) {
+    width: 19%;
   }
 
   .khata-statement-table-wrap .data-table thead {
@@ -3142,9 +3211,11 @@ html:has(.auth-page) body {
 
   .khata-statement-table-wrap .data-table th,
   .khata-statement-table-wrap .data-table td {
+    box-sizing: border-box !important;
     border: 1px solid #cbd5e1 !important;
     padding: 4px 6px !important;
     font-size: 9.5pt !important;
+    max-width: 100%;
   }
 
   .khata-statement-table-wrap .data-table th {
@@ -3153,19 +3224,50 @@ html:has(.auth-page) body {
     -webkit-print-color-adjust: exact;
   }
 
+  .khata-statement-table-wrap .data-table th.text-right,
+  .khata-statement-table-wrap .data-table td.text-right,
+  .khata-statement-table-wrap .data-table tbody td:nth-child(4),
+  .khata-statement-table-wrap .data-table tbody td:nth-child(5) {
+    text-align: right !important;
+    white-space: nowrap !important;
+  }
+
+  .khata-statement-tx,
+  .khata-statement-tx-detail {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
   .khata-statement-total-row td {
     background: #e2e8f0 !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
 
+  .khata-statement-total-row .khata-statement-total-label {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    text-align: left !important;
+  }
+
+  .khata-statement-total-row .khata-statement-total-amount {
+    text-align: right !important;
+    white-space: nowrap !important;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+  }
+
   .khata-statement-page-footer {
     display: flex !important;
     justify-content: space-between;
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 18mm;
+    right: 18mm;
+    bottom: 8mm;
+    width: auto;
+    max-width: none;
     font-size: 8pt;
     color: #64748b;
     border-top: 1px solid #cbd5e1;
@@ -3174,5 +3276,24 @@ html:has(.auth-page) body {
 
   .khata-statement-page-number::after {
     content: "Page " counter(page);
+  }
+
+  /* Print A4 path: unlock shell height/overflow so multi-page statements are not clipped */
+  html.printing-khata-statement,
+  html.printing-khata-statement body,
+  html.printing-khata-statement body > div,
+  html.printing-khata-statement .app-shell-main,
+  html.printing-khata-statement .app-shell-scroll {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  html.printing-khata-statement main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
   }
 }
