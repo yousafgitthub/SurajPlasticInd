@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { cx } from "@/lib/cx";
+import { t } from "@/lib/labels";
 
 export type TabItem = {
   id: string;
@@ -20,7 +21,7 @@ type TabsProps = {
 export function Tabs({ items, value, onChange, className }: TabsProps) {
   const baseId = useId();
   return (
-    <div className={cx("tabs", className)} role="tablist" aria-label="Sections">
+    <div className={cx("tabs", className)} role="tablist" aria-label={t("tabSections")}>
       {items.map((item) => {
         const selected = item.id === value;
         return (

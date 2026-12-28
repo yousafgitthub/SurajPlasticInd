@@ -1,25 +1,25 @@
 import { Head, Link } from "@inertiajs/react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { OutlineButton } from "@/components/ui/Button";
+import { t } from "@/lib/labels";
 
 export default function AccessDenied() {
   return (
     <div>
-      <Head title="Access denied" />
+      <Head title={t("accessDenied")} />
       <PageHeader
-        title="Access denied"
-        description="You do not have permission to view this administrator area."
+        title={t("accessDenied")}
+        description={t("adminOnlyHelp")}
       />
       <p className="mt-4 text-sm text-brand-muted">
-        Staff accounts can use factory modules but cannot open administrator-only screens. Contact an administrator if
-        you need elevated access.
+        {t("accessDeniedHelp")}
       </p>
       <div className="mt-6 flex flex-col gap-2 sm:flex-row">
         <OutlineButton href="/" className="justify-center">
-          Back to dashboard
+          {t("goToDashboard")}
         </OutlineButton>
         <Link href="/settings" className="btn btn-secondary justify-center">
-          Settings
+          {t("settings")}
         </Link>
       </div>
     </div>

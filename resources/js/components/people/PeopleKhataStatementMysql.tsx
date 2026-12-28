@@ -9,7 +9,9 @@ import {
   BRAND_LOGO_WIDTH,
   BRAND_NAME,
 } from "@/lib/brand";
-import { formatDisplayDate, formatPkr } from "@/lib/format";
+import { formatDateTime, formatDisplayDate, formatPkr } from "@/lib/format";
+import { statementCreditLabel, statementDebitLabel, t } from "@/lib/labels";
+import { khataTypeLabel, translateKhataDescription } from "@/lib/systemMessages";
 
 /** Strip filesystem-illegal characters; keep the readable person name. */
 export function sanitizeKhataPdfNamePart(name: string): string {
@@ -19,7 +21,7 @@ export function sanitizeKhataPdfNamePart(name: string): string {
     .replace(/[. ]+$/g, "")
     .trim();
 
-  return cleaned || "Person";
+  return cleaned || t("person");
 }
 
 /** Basename for Save as PDF (browser appends .pdf). Local calendar date DD-MM-YYYY. */
@@ -160,11 +162,12 @@ type Props = {
   filters: { side: string; from: string; to: string };
 };
 
-const SIDE_OPTIONS: Array<{ id: SideFilter; label: string }> = [
-  { id: "all", label: "All Transactions" },
-  { id: "debit", label: "Debit" },
-  { id: "credit", label: "Credit" },
-];
+function statementAccountMode(rows: StatementRow[]): "customer" | "supplier" | "mixed" {
+  const accounts = new Set(rows.map((row) => row.account));
+  if (accounts.size === 1 && accounts.has("customer")) return "customer";
+  if (accounts.size === 1 && accounts.has("supplier")) return "supplier";
+  return "mixed";
+}
 
 function moneyCell(value: number): string {
   return value > 0.00001 ? formatPkr(value) : "—";
@@ -172,15 +175,15 @@ function moneyCell(value: number): string {
 
 function periodLabel(from: string | null, to: string | null, generatedAt: string): string {
   if (!from && !to) {
-    return `As of ${generatedAt}`;
+    return `${t("asOf")} ${formatDateTime(generatedAt)}`;
   }
   if (from && to) {
     return `${formatDisplayDate(from)} – ${formatDisplayDate(to)}`;
   }
   if (from) {
-    return `From ${formatDisplayDate(from)}`;
+    return `${t("from")} ${formatDisplayDate(from)}`;
   }
-  return `Through ${formatDisplayDate(to!)}`;
+  return `${t("through")} ${formatDisplayDate(to!)}`;
 }
 
 /** Hide notes that only restate the voucher or transaction type. */
@@ -227,6 +230,14 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
   const totals = statement.filteredTotals;
   const closing = statement.closing;
   const netPosition = Math.round((closing.supplierPayable - closing.customerReceivable) * 100) / 100;
+  const accountMode = statementAccountMode(statement.transactions);
+  const debitLabel = statementDebitLabel(accountMode);
+  const creditLabel = statementCreditLabel(accountMode);
+  const sideOptions: Array<{ id: SideFilter; label: string }> = [
+    { id: "all", label: t("all") },
+    { id: "debit", label: debitLabel },
+    { id: "credit", label: creditLabel },
+  ];
 
   const pdfBasename = khataStatementPdfBasename(person.name);
 
@@ -250,29 +261,44 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
   return (
     <ListingPage
       className="khata-statement-page"
-      title="Khata Statement"
-      description={`${person.name} — printable A4 ledger statement.`}
+      title={t("khataStatement")}
+      description={person.name}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Khata", href: "/people/khata" },
+        { label: t("home"), href: "/" },
+        { label: t("khata"), href: "/people/khata" },
         { label: person.name },
       ]}
+      exportPayload={{
+        fileName: `khata-statement-${person.name}`,
+        title: `${t("khataStatement")} — ${person.name}`,
+        headers: [t("date"), t("billNo"), t("type"), t("account"), t("description"), debitLabel, creditLabel, t("balance")],
+        rows: statement.transactions.map((row) => [
+          row.date,
+          row.voucherNumber ?? "—",
+          khataTypeLabel(row.typeLabel),
+          row.account === "customer" ? t("customer") : t("supplier"),
+          translateKhataDescription(row.description),
+          row.debit,
+          row.credit,
+          row.runningBalance,
+        ]),
+      }}
       actions={
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <OutlineButton href={`/people/khata?person=${person.id}`}>
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            Back to Khata
+            <ArrowLeft className="icon-back h-4 w-4" aria-hidden />
+            {t("back")} {t("khata")}
           </OutlineButton>
           <PrimaryButton type="button" onClick={() => printKhataStatement(person.name)}>
             <Printer className="h-4 w-4" aria-hidden />
-            Print A4
+            {t("printStatement")}
           </PrimaryButton>
         </div>
       }
       filters={
         <div className="khata-statement-filters flex flex-wrap items-end gap-3 print:hidden">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Transaction side">
-            {SIDE_OPTIONS.map((option) => (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("transactionFilters")}>
+            {sideOptions.map((option) => (
               <OutlineButton
                 key={option.id}
                 type="button"
@@ -285,7 +311,7 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
               </OutlineButton>
             ))}
           </div>
-          <Field label="From date" htmlFor="khata-stmt-from">
+          <Field label={t("fromDate")} htmlFor="khata-stmt-from">
             <Input
               id="khata-stmt-from"
               type="date"
@@ -293,7 +319,7 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
               onChange={(event) => applyFilters({ from: event.target.value })}
             />
           </Field>
-          <Field label="To date" htmlFor="khata-stmt-to">
+          <Field label={t("toDate")} htmlFor="khata-stmt-to">
             <Input
               id="khata-stmt-to"
               type="date"
@@ -303,7 +329,7 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
           </Field>
           {from || to ? (
             <OutlineButton type="button" size="sm" onClick={() => applyFilters({ from: "", to: "" })}>
-              Clear dates
+              {t("clearDates")}
             </OutlineButton>
           ) : null}
         </div>
@@ -323,53 +349,53 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
             />
             <div className="khata-statement-branding-text">
               <p className="khata-statement-brand">{BRAND_NAME}</p>
-              <h1 className="khata-statement-title">KHATA STATEMENT</h1>
+              <h1 className="khata-statement-title">{t("khataStatement")}</h1>
               <p className="khata-statement-person">{person.name}</p>
               {person.phone ? <p className="khata-statement-contact">{person.phone}</p> : null}
             </div>
           </div>
           <div className="khata-statement-meta">
             <p>{periodLabel(statement.filters.from, statement.filters.to, generatedAt)}</p>
-            {isFilteredSide ? <p>Showing: {statement.filters.sideLabel}</p> : null}
-            <p className="khata-statement-generated">Generated {generatedAt}</p>
+            {isFilteredSide ? <p>{t("showing")}: {side === "debit" ? debitLabel : creditLabel}</p> : null}
+            <p className="khata-statement-generated">{t("generated")} {formatDateTime(generatedAt)}</p>
           </div>
         </header>
 
-        <section className="khata-statement-balances" aria-label="Account balances">
+        <section className="khata-statement-balances" aria-label={t("accountBalances")}>
           <div className="khata-statement-balance-card">
-            <p className="khata-statement-balance-label">Customer Receivable</p>
+            <p className="khata-statement-balance-label">{t("youWillReceive")}</p>
             <p className="khata-statement-balance-value">{formatPkr(accounts.customer.receivable)}</p>
-            <p className="khata-statement-balance-hint">Current outstanding</p>
+            <p className="khata-statement-balance-hint">{t("theyStillOwe")}</p>
           </div>
           <div className="khata-statement-balance-card">
-            <p className="khata-statement-balance-label">Supplier Payable</p>
+            <p className="khata-statement-balance-label">{t("youWillPay")}</p>
             <p className="khata-statement-balance-value">{formatPkr(accounts.supplier.payable)}</p>
-            <p className="khata-statement-balance-hint">Current outstanding</p>
+            <p className="khata-statement-balance-hint">{t("youStillOwe")}</p>
           </div>
         </section>
 
-        <section className="khata-statement-period" aria-label="Period summary">
+        <section className="khata-statement-period" aria-label={t("periodSummary")}>
           <div className="khata-statement-period-row">
             <span>
-              Period debit <strong>{formatPkr(totals.debit)}</strong>
+              {t("period")} {debitLabel} <strong>{formatPkr(totals.debit)}</strong>
             </span>
             <span>
-              Period credit <strong>{formatPkr(totals.credit)}</strong>
+              {t("period")} {creditLabel} <strong>{formatPkr(totals.credit)}</strong>
             </span>
             <span>
-              Transactions <strong>{totals.count}</strong>
+              {t("transactions")} <strong>{totals.count}</strong>
             </span>
           </div>
           {hasDateFilter ? (
             <p className="khata-statement-opening">
-              Opening — receivable {formatPkr(statement.opening.customerReceivable)}, payable{" "}
+              {t("opening")} — {t("youWillReceive")} {formatPkr(statement.opening.customerReceivable)}, {t("youWillPay")}{" "}
               {formatPkr(statement.opening.supplierPayable)}
             </p>
           ) : null}
           {isFilteredSide ? (
             <p className="khata-statement-note">
-              Debit/credit totals are for {statement.filters.sideLabel.toLowerCase()} rows only
-              {hasDateFilter ? " in the selected dates" : ""}.
+              {debitLabel} / {creditLabel} {t("totalsForRowsOnly").replace("{n}", side === "debit" ? debitLabel : creditLabel)}
+              {hasDateFilter ? ` ${t("inSelectedDates")}` : ""}.
             </p>
           ) : null}
         </section>
@@ -378,18 +404,18 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
           <Table>
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Voucher</th>
-                <th>Transaction</th>
-                <th className="text-right">Debit</th>
-                <th className="text-right">Credit</th>
+                <th>{t("date")}</th>
+                <th>{t("billNo")}</th>
+                <th>{t("document")}</th>
+                <th className="text-right">{debitLabel}</th>
+                <th className="text-right">{creditLabel}</th>
               </tr>
             </thead>
             <tbody>
               {statement.transactions.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="text-center text-brand-muted">
-                    No transactions match the selected filters.
+                    {t("noTransactionsMatch")}
                   </td>
                 </tr>
               ) : (
@@ -400,8 +426,8 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
                       <td>{formatDisplayDate(row.date)}</td>
                       <td>{row.voucherNumber || "—"}</td>
                       <td>
-                        <span className="khata-statement-tx">{row.typeLabel}</span>
-                        {detail ? <span className="khata-statement-tx-detail">{detail}</span> : null}
+                        <span className="khata-statement-tx">{khataTypeLabel(row.typeLabel)}</span>
+                        {detail ? <span className="khata-statement-tx-detail">{translateKhataDescription(detail)}</span> : null}
                       </td>
                       <td className="text-right tabular-nums">{moneyCell(row.debit)}</td>
                       <td className="text-right tabular-nums">{moneyCell(row.credit)}</td>
@@ -413,8 +439,8 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
             <tfoot>
               <tr className="khata-statement-total-row">
                 <td colSpan={3} className="khata-statement-total-label">
-                  TOTAL — {totals.count} transaction{totals.count === 1 ? "" : "s"}
-                  {isFilteredSide ? ` (${statement.filters.sideLabel})` : ""}
+                  {t("totals")} — {t("transactionsCount").replace("{n}", String(totals.count))}
+                  {isFilteredSide ? ` (${side === "debit" ? debitLabel : creditLabel})` : ""}
                 </td>
                 <td className="text-right tabular-nums khata-statement-total-amount">
                   {formatPkr(totals.debit)}
@@ -427,20 +453,20 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
           </Table>
         </section>
 
-        <section className="khata-statement-closing" aria-label="Closing balances">
+        <section className="khata-statement-closing" aria-label={t("closingBalances")}>
           <div className="khata-statement-closing-grid">
             <div>
-              <span className="khata-statement-closing-label">Closing Customer Receivable</span>
+              <span className="khata-statement-closing-label">{t("theyStillOwe")}</span>
               <strong className="tabular-nums">{formatPkr(closing.customerReceivable)}</strong>
             </div>
             <div>
-              <span className="khata-statement-closing-label">Closing Supplier Payable</span>
+              <span className="khata-statement-closing-label">{t("youStillOwe")}</span>
               <strong className="tabular-nums">{formatPkr(closing.supplierPayable)}</strong>
             </div>
             <div className="khata-statement-net">
-              <span className="khata-statement-closing-label">Net position (info only)</span>
+              <span className="khata-statement-closing-label">{t("netPositionInfo")}</span>
               <strong className="tabular-nums">{formatPkr(netPosition)}</strong>
-              <span className="khata-statement-note">Supplier payable − customer receivable. Accounts are not merged.</span>
+              <span className="khata-statement-note">{t("accountsNotMerged")}</span>
             </div>
           </div>
         </section>
@@ -448,7 +474,7 @@ export function PeopleKhataStatementMysql({ person, generatedAt, statement, acco
         <footer className="khata-statement-footer print:hidden">
           <p>
             <Link href={`/people/khata?person=${person.id}`} className="text-brand-emerald hover:underline">
-              Return to {person.name}&apos;s Khata
+              {t("khata")} — {person.name}
             </Link>
           </p>
         </footer>

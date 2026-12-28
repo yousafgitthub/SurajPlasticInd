@@ -4,6 +4,8 @@ import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton, Textarea } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
 import type { ServerColor } from "@/components/rawPlastic/receivingServerTypes";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type Props = {
   open: boolean;
@@ -76,8 +78,8 @@ export function QuickAddColorModal({ open, onClose, onCreated, inertiaOnly = ["c
   return (
     <Modal
       open={open}
-      title="Add color"
-      description="Creates an active material color for receiving and sorting lines."
+      title={t("addColor")}
+      description={t("quickColorHelp")}
       onClose={() => {
         reset();
         onClose();
@@ -85,10 +87,10 @@ export function QuickAddColorModal({ open, onClose, onCreated, inertiaOnly = ["c
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-color-form" processing={processing}>
-            Save color
+            {t("saveColor")}
           </PrimaryButton>
         </>
       }
@@ -96,13 +98,13 @@ export function QuickAddColorModal({ open, onClose, onCreated, inertiaOnly = ["c
       <form id="quick-add-color-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
-        <Field label="Color name" htmlFor="quick-color-name" error={errors.name} required>
+        <Field label={t("colorName")} htmlFor="quick-color-name" error={errors.name} required>
           <Input id="quick-color-name" value={name} onChange={(event) => setName(event.target.value)} required />
         </Field>
-        <Field label="Color code" htmlFor="quick-color-code" error={errors.color_code} hint="Optional HEX for a swatch in dropdowns">
+        <Field label={t("colorCode")} htmlFor="quick-color-code" error={errors.color_code} hint={t("optional")}>
           <div className="flex items-center gap-3">
             <Input
               id="quick-color-code"
@@ -113,7 +115,7 @@ export function QuickAddColorModal({ open, onClose, onCreated, inertiaOnly = ["c
             />
             <input
               type="color"
-              aria-label="Pick color"
+              aria-label={t("pickColor")}
               value={preview ?? "#cccccc"}
               disabled={!preview}
               className="h-10 w-12 cursor-pointer rounded border border-brand-border disabled:opacity-50"
@@ -121,7 +123,7 @@ export function QuickAddColorModal({ open, onClose, onCreated, inertiaOnly = ["c
             />
           </div>
         </Field>
-        <Field label="Description" htmlFor="quick-color-desc" error={errors.description}>
+        <Field label={t("description")} htmlFor="quick-color-desc" error={errors.description}>
           <Textarea id="quick-color-desc" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} />
         </Field>
       </form>

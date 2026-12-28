@@ -4,6 +4,8 @@ import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
 import type { BagProductOption } from "@/components/bags/bagProductionTypes";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type Props = {
   open: boolean;
@@ -62,8 +64,8 @@ export function QuickAddProductModal({
   return (
     <Modal
       open={open}
-      title="Add bag product"
-      description="Creates an active product for bag production, orders, and invoices."
+      title={t("addBagProduct")}
+      description={t("quickProductHelp")}
       onClose={() => {
         reset();
         onClose();
@@ -71,10 +73,10 @@ export function QuickAddProductModal({
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-product-form" processing={processing}>
-            Save product
+            {t("saveProduct")}
           </PrimaryButton>
         </>
       }
@@ -82,10 +84,10 @@ export function QuickAddProductModal({
       <form id="quick-add-product-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
-        <Field label="Product name" htmlFor="quick-product-name" error={errors.name} required>
+        <Field label={t("productName")} htmlFor="quick-product-name" error={errors.name} required>
           <Input
             id="quick-product-name"
             value={name}

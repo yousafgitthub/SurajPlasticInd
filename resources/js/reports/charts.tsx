@@ -1,6 +1,7 @@
 "use client";
 
 import { formatKg, formatRs } from "@/lib/format";
+import { t } from "@/lib/labels";
 
 export type ChartSlice = {
   id: string;
@@ -31,7 +32,7 @@ export function ReportDonut({
 }) {
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   if (total <= 0) {
-    return <p className="text-sm text-brand-muted">No chart data for the selected filters.</p>;
+    return <p className="text-sm text-brand-muted">{t("noChartData")}</p>;
   }
   const radius = 46;
   const circumference = 2 * Math.PI * radius;
@@ -76,7 +77,7 @@ export function ReportDonut({
               <span className="truncate">{slice.label}</span>
             </span>
             <span className="shrink-0 font-semibold tabular-nums">
-              {unit === "PKR" ? formatRs(slice.value) : `${formatKg(slice.value)} ${unit}`}
+              {unit === "PKR" ? formatRs(slice.value) : `${formatKg(slice.value)} ${unit === "KG" ? t("kg") : unit}`}
             </span>
           </li>
         ))}
@@ -94,7 +95,7 @@ export function ReportBars({
 }) {
   const max = Math.max(...rows.map((row) => row.value), 0);
   if (!rows.length || max <= 0) {
-    return <p className="text-sm text-brand-muted">No chart data for the selected filters.</p>;
+    return <p className="text-sm text-brand-muted">{t("noChartData")}</p>;
   }
   return (
     <ul className="space-y-3">
@@ -105,7 +106,7 @@ export function ReportBars({
             <div className="mb-1 flex items-center justify-between gap-2 text-sm">
               <span className="truncate text-brand-text">{row.label}</span>
               <span className="shrink-0 font-semibold tabular-nums text-brand-text">
-                {unit === "PKR" ? formatRs(row.value) : `${formatKg(row.value)} KG`}
+                {unit === "PKR" ? formatRs(row.value) : `${formatKg(row.value)} ${t("kg")}`}
               </span>
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">

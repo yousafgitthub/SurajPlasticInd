@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import type { Crumb } from "@/components/ui/Breadcrumb";
 import { cx } from "@/lib/cx";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type FormPageProps = {
   title: string;
@@ -29,7 +30,7 @@ export function FormPage({
   const mutationBusy = useMutationBusy();
 
   return (
-    <div className={cx("w-full max-w-[1280px]", className)}>
+    <div className={cx("w-full", className)}>
       <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} />
       <form
         className="space-y-4"
@@ -42,7 +43,7 @@ export function FormPage({
       >
         {errorSummary ? (
           <div className="rounded-card border border-[#fecaca] bg-[#fef2f2] p-4 text-sm text-[#991b1b]" role="alert">
-            {errorSummary}
+            {typeof errorSummary === "string" ? simpleFieldError(errorSummary) : errorSummary}
           </div>
         ) : null}
         {children}

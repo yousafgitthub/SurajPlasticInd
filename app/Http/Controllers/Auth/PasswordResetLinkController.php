@@ -20,12 +20,15 @@ class PasswordResetLinkController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'email' => ['required', 'email'],
+            'locale' => ['nullable', 'in:en,ur'],
         ]);
 
-        Password::sendResetLink($request->only('email'));
+        app()->setLocale(($validated['locale'] ?? 'en') === 'ur' ? 'ur' : 'en');
 
-        return back()->with('status', __('If that email address is in our system, we will send a password reset link shortly.'));
+        Password::sendResetLink(['email' => $validated['email']]);
+
+        return back()->with('status', 'If that email address is in our system, we will send a password reset link shortly.');
     }
 }

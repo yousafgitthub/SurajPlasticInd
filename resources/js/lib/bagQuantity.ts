@@ -1,3 +1,5 @@
+import { t } from "@/lib/labels";
+
 /** UI helpers for Bags ↔ KG conversion. Transaction APIs stay KG-only. */
 
 export type QtyMode = "kg" | "bags";
@@ -18,14 +20,14 @@ export function bagsModeBlockedHint(
   hasSelection: boolean,
 ): string {
   if (!hasSelection) {
-    if (kind === "dana") return "Select a Dana first to use Bags mode.";
-    if (kind === "dana-category") return "Select a data type first to use Bags mode.";
-    return "Select a product first to use Bags mode.";
+    if (kind === "dana") return t("bagsModeSelectDana");
+    if (kind === "dana-category") return t("bagsModeSelectType");
+    return t("bagsModeSelectProduct");
   }
   if (kind === "dana" || kind === "dana-category") {
-    return "Bags mode needs KG per bag on this Dana category in Administration → Packaging.";
+    return t("bagsModeNeedDanaKg");
   }
-  return "Bags mode needs KG per bag on this finished bag product in Administration → Packaging.";
+  return t("bagsModeNeedBagKg");
 }
 
 export function bagsToKg(bagCount: number, kgPerBag: number): number {
@@ -49,7 +51,10 @@ export function approxBagsFromKg(qtyKg: number, kgPerBag: number | null | undefi
   const approximate = remainder > 0.0005;
   if (approximate) {
     const shown = Math.round(raw * 1000) / 1000;
-    return { text: `≈ ${shown} bags`, approximate: true };
+    return { text: t("approxBags").replace("{n}", String(shown)), approximate: true };
   }
-  return { text: `${nearest} bag${nearest === 1 ? "" : "s"}`, approximate: false };
+  return {
+    text: (nearest === 1 ? t("bagCount") : t("bagCountPlural")).replace("{n}", String(nearest)),
+    approximate: false,
+  };
 }

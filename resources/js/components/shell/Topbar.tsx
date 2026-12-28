@@ -4,14 +4,74 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, router, usePage } from "@inertiajs/react";
 import { useAppRouter as useRouter } from "@/lib/inertia-navigation";
 import { Bell, Calendar, ChevronDown, Menu, Search } from "lucide-react";
-import { searchNav, type NavItem } from "@/lib/navigation";
+import { navItemLabel, searchNav } from "@/lib/navigation";
+import { formatPkr } from "@/lib/format";
+import { t, type LabelKey } from "@/lib/labels";
+import { readUiLanguage } from "@/lib/uiLanguage";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/controls";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { useShell } from "./shell-context";
 
 type Panel = "date" | "notifications" | "user";
 
+type SearchHit = {
+  id: string | number;
+  label: string;
+  detail: string | null;
+  amount: number | null;
+  tone: "receive" | "pay" | "neutral" | null;
+  href: string;
+};
+
+type SearchGroup = {
+  type: string;
+  label: string;
+  items: SearchHit[];
+};
+
+const GROUP_LABELS: Record<string, LabelKey> = {
+  people: "people",
+  invoices: "salesBills",
+  purchases: "purchases",
+  orders: "orders",
+  payments: "payments",
+  expenses: "expenses",
+  products: "products",
+  pages: "pages",
+};
+
+function groupLabel(type: string): string {
+  const key = GROUP_LABELS[type];
+  return key ? t(key) : type;
+}
+
+const UR_WEEKDAYS_SHORT = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
+const UR_WEEKDAYS_LONG = ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"];
+const UR_MONTHS = ["جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون", "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر"];
+
+function karachiParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "2-digit",
+    month: "numeric",
+    year: "numeric",
+    timeZone: "Asia/Karachi",
+  }).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  return {
+    weekdayIndex: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday")),
+    day: get("day"),
+    monthIndex: Number(get("month")) - 1,
+    year: get("year"),
+  };
+}
+
 function formatShort(date: Date) {
+  if (readUiLanguage() === "ur") {
+    const parts = karachiParts(date);
+    return `${UR_WEEKDAYS_SHORT[parts.weekdayIndex] ?? ""}، ${parts.day} ${UR_MONTHS[parts.monthIndex] ?? ""} ${parts.year}`;
+  }
   const parts = new Intl.DateTimeFormat("en-GB", {
     weekday: "short",
     day: "2-digit",
@@ -24,6 +84,10 @@ function formatShort(date: Date) {
 }
 
 function formatLong(date: Date) {
+  if (readUiLanguage() === "ur") {
+    const parts = karachiParts(date);
+    return `${UR_WEEKDAYS_LONG[parts.weekdayIndex] ?? ""}، ${Number(parts.day)} ${UR_MONTHS[parts.monthIndex] ?? ""} ${parts.year}`;
+  }
   return new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -65,10 +129,24 @@ export function Topbar() {
   const [focusTick, setFocusTick] = useState(0);
   const headerRef = useRef<HTMLElement>(null);
   const resultsId = useId();
-  const results = searchNav(query);
+  const [remoteGroups, setRemoteGroups] = useState<SearchGroup[]>([]);
+  const [searching, setSearching] = useState(false);
+  const pageHits = searchNav(query).map((entry) => ({
+    id: entry.href,
+    label: navItemLabel(entry),
+    detail: t(entry.groupKey),
+    amount: null,
+    tone: null,
+    href: entry.href,
+  }));
+  const groups: SearchGroup[] = [
+    ...remoteGroups,
+    ...(pageHits.length > 0 ? [{ type: "pages", label: t("pages"), items: pageHits }] : []),
+  ];
+  const firstHit = groups.flatMap((group) => group.items)[0] ?? null;
 
   const focusSearch = () => {
-    const nodes = headerRef.current?.querySelectorAll<HTMLInputElement>('input[aria-label="Search pages"]');
+    const nodes = headerRef.current?.querySelectorAll<HTMLInputElement>(`input[aria-label="${t("search")}"]`);
     const visible = Array.from(nodes ?? []).find((node) => node.getClientRects().length > 0);
     (visible ?? nodes?.[0])?.focus();
   };
@@ -102,7 +180,43 @@ export function Topbar() {
     return () => document.removeEventListener("mousedown", onDown);
   }, [panel, searchOpen]);
 
-  const openResult = (entry: NavItem) => {
+  useEffect(() => {
+    const needle = query.trim();
+    if (needle === "") {
+      setRemoteGroups([]);
+      setSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      fetch(`/search?q=${encodeURIComponent(needle)}`, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      })
+        .then((response) => (response.ok ? response.json() : { groups: [] }))
+        .then((payload: { groups?: Array<{ type: string; items: SearchHit[] }> }) => {
+          setRemoteGroups((payload.groups ?? []).map((group) => ({
+            type: group.type,
+            label: groupLabel(group.type),
+            items: group.items,
+          })));
+        })
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          setRemoteGroups([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearching(false);
+        });
+    }, 200);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  const openResult = (entry: SearchHit) => {
     setQuery("");
     setSearchOpen(false);
     setMobileSearch(false);
@@ -119,7 +233,7 @@ export function Topbar() {
       <div className="topbar-inner">
         <Button
           variant="icon"
-          aria-label={isDesktop ? (collapsed ? "Expand sidebar" : "Collapse sidebar") : mobileOpen ? "Close menu" : "Open menu"}
+          aria-label={isDesktop ? (collapsed ? t("expandSidebar") : t("collapseSidebar")) : mobileOpen ? t("closeMenu") : t("openMenu")}
           aria-controls="app-sidebar"
           aria-expanded={isDesktop ? !collapsed : mobileOpen}
           onClick={toggleNavigation}
@@ -127,10 +241,12 @@ export function Topbar() {
           <Menu className="h-5 w-5" />
         </Button>
 
-        <div className="relative hidden min-w-0 flex-1 md:block md:max-w-xl">
+        <div className="relative hidden min-w-0 flex-1 lg:block lg:max-w-xl">
           <SearchBox
             query={query}
-            results={results}
+            groups={groups}
+            firstHit={firstHit}
+            searching={searching}
             resultsId={resultsId}
             open={searchOpen && query.trim().length > 0}
             onQuery={(value) => {
@@ -143,11 +259,12 @@ export function Topbar() {
           />
         </div>
 
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <div className="ms-auto flex items-center gap-1 sm:gap-2">
+          <LanguageSwitch />
           <Button
             variant="icon"
-            className="md:hidden"
-            aria-label="Search"
+            className="lg:hidden"
+            aria-label={t("search")}
             aria-expanded={mobileSearch}
             onClick={() => {
               setMobileSearch((open) => !open);
@@ -158,7 +275,13 @@ export function Topbar() {
           </Button>
 
           <div className="relative">
-            <button type="button" className="header-chip text-brand-muted" onClick={() => togglePanel("date")}>
+            <button
+              type="button"
+              className="header-chip text-brand-muted"
+              aria-label={t("factoryDate")}
+              aria-expanded={panel === "date"}
+              onClick={() => togglePanel("date")}
+            >
               <Calendar className="h-4 w-4" aria-hidden />
               <span className="hidden sm:inline" suppressHydrationWarning>
                 {formatShort(now)}
@@ -166,12 +289,12 @@ export function Topbar() {
               <ChevronDown className="hidden h-3.5 w-3.5 sm:inline" aria-hidden />
             </button>
             {panel === "date" && (
-              <div className="popover right-0 w-64">
-                <p className="px-2 pt-1 text-xs font-semibold uppercase tracking-wide text-brand-muted">Factory date</p>
+              <div className="popover end-0 w-64">
+                <p className="px-2 pt-1 text-xs font-semibold uppercase tracking-wide text-brand-muted">{t("factoryDate")}</p>
                 <p className="px-2 py-2 text-sm font-semibold" suppressHydrationWarning>
                   {formatLong(now)}
                 </p>
-                <p className="px-2 pb-1 text-xs text-brand-muted">Times use Pakistan time (PKT).</p>
+                <p className="px-2 pb-1 text-xs text-brand-muted">{t("pakistanTime")}</p>
               </div>
             )}
           </div>
@@ -179,7 +302,7 @@ export function Topbar() {
           <div className="relative">
             <Button
               variant="icon"
-              aria-label="Notifications"
+              aria-label={t("notifications")}
               aria-expanded={panel === "notifications"}
               onClick={() => togglePanel("notifications")}
             >
@@ -187,9 +310,9 @@ export function Topbar() {
               <span className="topbar-bell-dot" aria-hidden />
             </Button>
             {panel === "notifications" && (
-              <div className="popover right-0 w-72">
-                <p className="px-2 py-1 text-sm font-semibold">Notifications</p>
-                <p className="px-2 pb-2 text-sm text-brand-muted">No notifications yet.</p>
+              <div className="popover end-0 w-72">
+                <p className="px-2 py-1 text-sm font-semibold">{t("notifications")}</p>
+                <p className="px-2 pb-2 text-sm text-brand-muted">{t("noNotifications")}</p>
               </div>
             )}
           </div>
@@ -205,32 +328,35 @@ export function Topbar() {
               <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-emerald text-xs font-bold text-white">
                 {user ? initials(user.name) : "?"}
               </span>
-              <span className="hidden text-sm font-semibold text-brand-text md:inline">{user?.name ?? "Signed in"}</span>
+              <span className="hidden max-w-[12rem] truncate text-sm font-semibold text-brand-text xl:inline">{user?.name ?? t("signedIn")}</span>
               <ChevronDown className="hidden h-3.5 w-3.5 text-brand-muted sm:inline" aria-hidden />
             </button>
             {panel === "user" && (
-              <div className="popover right-0 w-64" role="menu">
+              <div className="popover end-0 w-64" role="menu">
                 <p className="px-2 pt-1 text-sm font-semibold">{user?.name}</p>
                 <p className="px-2 text-xs text-brand-muted">{user?.email}</p>
-                <p className="px-2 pb-2 text-xs text-brand-muted">{user?.role_label ?? user?.role}</p>
+                <p className="px-2 pb-2 text-xs text-brand-muted">{user?.role === "admin" ? t("administratorRole") : user?.role === "staff" ? t("staffRole") : (user?.role_label ?? user?.role)}</p>
                 <Link href="/settings" className="menu-item" role="menuitem" onClick={() => setPanel(null)}>
-                  Settings
+                  {t("settings")}
+                </Link>
+                <Link href="/settings#change-password" className="menu-item" role="menuitem" onClick={() => setPanel(null)}>
+                  {t("changePassword")}
                 </Link>
                 {user?.role === "admin" && (
                   <Link href="/administration" className="menu-item" role="menuitem" onClick={() => setPanel(null)}>
-                    Administration
+                    {t("administration")}
                   </Link>
                 )}
                 <button
                   type="button"
-                  className="menu-item w-full text-left"
+                  className="menu-item w-full text-start"
                   role="menuitem"
                   onClick={() => {
                     setPanel(null);
                     router.post("/logout");
                   }}
                 >
-                  Sign out
+                  {t("signOut")}
                 </button>
               </div>
             )}
@@ -243,7 +369,9 @@ export function Topbar() {
           <SearchBox
             autoFocus
             query={query}
-            results={results}
+            groups={groups}
+            firstHit={firstHit}
+            searching={searching}
             resultsId={`${resultsId}-mobile`}
             open={query.trim().length > 0}
             onQuery={(value) => {
@@ -261,7 +389,9 @@ export function Topbar() {
 
 function SearchBox({
   query,
-  results,
+  groups,
+  firstHit,
+  searching,
   resultsId,
   open,
   onQuery,
@@ -270,27 +400,31 @@ function SearchBox({
   autoFocus,
 }: {
   query: string;
-  results: NavItem[];
+  groups: SearchGroup[];
+  firstHit: SearchHit | null;
+  searching: boolean;
   resultsId: string;
   open: boolean;
   onQuery: (value: string) => void;
-  onOpenResult: (entry: NavItem) => void;
+  onOpenResult: (entry: SearchHit) => void;
   onClose: () => void;
   autoFocus?: boolean;
 }) {
+  const empty = groups.length === 0 && !searching;
+
   return (
     <div className="relative">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" aria-hidden />
+      <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" aria-hidden />
       <Input
         value={query}
         autoFocus={autoFocus}
         autoComplete="off"
-        placeholder="Search anything..."
-        aria-label="Search pages"
+        placeholder={t("searchEverything")}
+        aria-label={t("search")}
         aria-expanded={open}
         aria-controls={resultsId}
         role="combobox"
-        className="input-search"
+        className="input-search search-input-field"
         onChange={(event) => onQuery(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -298,31 +432,45 @@ function SearchBox({
             onClose();
             event.currentTarget.blur();
           }
-          if (event.key === "Enter" && results[0]) {
+          if (event.key === "Enter" && firstHit) {
             event.preventDefault();
-            onOpenResult(results[0]);
+            onOpenResult(firstHit);
           }
         }}
       />
-      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-brand-border bg-white px-1.5 py-0.5 text-[10px] font-medium text-brand-muted lg:inline">
+      <kbd className="pointer-events-none absolute end-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-brand-border bg-white px-1.5 py-0.5 text-[10px] font-medium text-brand-muted lg:inline">
         Ctrl+K
       </kbd>
       {open && (
-        <div id={resultsId} role="listbox" className="popover left-0 right-0 max-h-72 overflow-y-auto p-1">
-          {results.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-brand-muted">No matching pages.</p>
+        <div id={resultsId} role="listbox" className="popover inset-x-0 max-h-72 overflow-y-auto p-1">
+          {searching && groups.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-brand-muted">{t("searching")}</p>
+          ) : empty ? (
+            <p className="px-3 py-2 text-sm text-brand-muted">{t("nothingFound")}</p>
           ) : (
-            results.map((entry) => (
-              <button
-                key={entry.href}
-                type="button"
-                role="option"
-                className="menu-item justify-between"
-                onClick={() => onOpenResult(entry)}
-              >
-                <span>{entry.label}</span>
-                <span className="text-xs text-brand-muted">{entry.group}</span>
-              </button>
+            groups.map((group) => (
+              <div key={group.type}>
+                <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-brand-muted">{group.label}</p>
+                {group.items.map((entry) => (
+                  <button
+                    key={`${group.type}-${entry.id}-${entry.href}`}
+                    type="button"
+                    role="option"
+                    className="menu-item justify-between"
+                    onClick={() => onOpenResult(entry)}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate">{entry.label}</span>
+                      {entry.detail ? <span className="block truncate text-xs text-brand-muted">{entry.detail}</span> : null}
+                    </span>
+                    {entry.amount !== null ? (
+                      <span className={`shrink-0 text-sm tabular-nums ${entry.tone === "receive" ? "text-emerald-700" : entry.tone === "pay" ? "text-red-700" : "text-brand-muted"}`}>
+                        {formatPkr(Math.abs(entry.amount))}
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
             ))
           )}
         </div>

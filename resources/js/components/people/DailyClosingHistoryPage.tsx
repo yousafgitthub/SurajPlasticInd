@@ -1,8 +1,9 @@
 import { router } from "@inertiajs/react";
 import { ListingPage } from "@/components/patterns/ListingPage";
 import { DataTable, DateRangeFilter, FilterSelect, OutlineButton, type Column } from "@/components/ui";
-import { formatRs } from "@/lib/format";
-import { downloadReportCsv, downloadReportPdf } from "@/lib/reportDownload";
+import { formatDisplayDate, formatRs } from "@/lib/format";
+import { t } from "@/lib/labels";
+import { downloadReportCsv, downloadReportExcel, downloadReportPdf } from "@/lib/reportDownload";
 
 type Row = {
   id: number;
@@ -33,8 +34,8 @@ export function DailyClosingHistoryPage({ history }: { history: History }) {
 
   const exportPayload = {
     fileName: "daily-closing-history",
-    title: "Daily Closing History",
-    headers: ["Date", "Account", "Opening", "Received", "Paid", "Expected", "Actual", "Difference", "Status"],
+    title: t("dailyClosingHistory"),
+    headers: [t("date"), t("account"), t("opening"), t("received"), t("paid"), t("expectedClosing"), t("actualCounted"), t("difference"), t("status")],
     rows: history.rows.map((row) => [
       row.date,
       row.accountName,
@@ -44,29 +45,29 @@ export function DailyClosingHistoryPage({ history }: { history: History }) {
       formatRs(row.expected),
       formatRs(row.actual),
       formatRs(row.difference),
-      row.status,
+      row.status === "closed" ? t("closed") : row.status,
     ]),
   };
 
   const columns: Column<Row>[] = [
     {
       id: "date",
-      header: "Date",
+      header: t("date"),
       cell: (row) => (
         <a className="font-semibold text-brand-emerald hover:underline" href={`/people/daily-closing?date=${row.date}&cash_account_id=${row.accountId}`}>
-          {row.date}
+          {formatDisplayDate(row.date)}
         </a>
       ),
     },
-    { id: "account", header: "Account", cell: (row) => row.accountName },
-    { id: "opening", header: "Opening", align: "right", cell: (row) => formatRs(row.opening) },
-    { id: "received", header: "Received", align: "right", cell: (row) => formatRs(row.received) },
-    { id: "paid", header: "Paid", align: "right", cell: (row) => formatRs(row.paid) },
-    { id: "expected", header: "Expected", align: "right", cell: (row) => formatRs(row.expected) },
-    { id: "actual", header: "Actual", align: "right", cell: (row) => formatRs(row.actual) },
+    { id: "account", header: t("account"), cell: (row) => row.accountName },
+    { id: "opening", header: t("opening"), align: "right", cell: (row) => formatRs(row.opening) },
+    { id: "received", header: t("received"), align: "right", cell: (row) => formatRs(row.received) },
+    { id: "paid", header: t("paid"), align: "right", cell: (row) => formatRs(row.paid) },
+    { id: "expected", header: t("expectedClosing"), align: "right", cell: (row) => formatRs(row.expected) },
+    { id: "actual", header: t("actualCounted"), align: "right", cell: (row) => formatRs(row.actual) },
     {
       id: "diff",
-      header: "Difference",
+      header: t("difference"),
       align: "right",
       cell: (row) => (
         <span className={row.difference < 0 ? "text-brand-danger" : row.difference > 0 ? "text-brand-warning" : "text-brand-emerald"}>
@@ -74,25 +75,28 @@ export function DailyClosingHistoryPage({ history }: { history: History }) {
         </span>
       ),
     },
-    { id: "status", header: "Status", cell: (row) => (row.generation > 1 ? `Closed (rev ${row.generation})` : "Closed") },
+    { id: "status", header: t("status"), cell: (row) => (row.generation > 1 ? t("closedRevision").replace("{n}", String(row.generation)) : t("closed")) },
   ];
 
   return (
     <ListingPage
-      title="Daily Closing History"
-      description="Saved closing snapshots. Earlier generations stay after a day is reopened and closed again."
-      breadcrumbs={[{ label: "Daily Closing", href: "/people/daily-closing" }, { label: "History" }]}
+      title={t("dailyClosingHistory")}
+      description={t("dailyClosingHistoryHelp")}
+      breadcrumbs={[{ label: t("home"), href: "/" }, { label: t("dailyClosing"), href: "/people/daily-closing" }, { label: t("history") }]}
       actions={
         <div className="flex flex-wrap gap-2">
-          <OutlineButton href="/people/daily-closing">Today</OutlineButton>
+          <OutlineButton href="/people/daily-closing">{t("today")}</OutlineButton>
+          <OutlineButton type="button" onClick={() => downloadReportExcel(exportPayload)}>
+            {t("excel")}
+          </OutlineButton>
           <OutlineButton type="button" onClick={() => downloadReportCsv(exportPayload)}>
-            CSV
+            {t("csv")}
           </OutlineButton>
           <OutlineButton type="button" onClick={() => downloadReportPdf(exportPayload)}>
-            PDF
+            {t("pdf")}
           </OutlineButton>
           <OutlineButton type="button" onClick={() => window.print()}>
-            Print
+            {t("print")}
           </OutlineButton>
         </div>
       }
@@ -103,11 +107,11 @@ export function DailyClosingHistoryPage({ history }: { history: History }) {
             onChange={(range) => visit({ from: range.from, to: range.to, cash_account_id: history.filters.cash_account_id ? String(history.filters.cash_account_id) : "" })}
           />
           <FilterSelect
-            label="Account"
+            label={t("account")}
             value={history.filters.cash_account_id ? String(history.filters.cash_account_id) : ""}
             onChange={(event) => visit({ cash_account_id: event.target.value })}
           >
-            <option value="">All accounts</option>
+            <option value="">{t("allAccounts")}</option>
             {history.accounts.map((account) => (
               <option key={account.id} value={account.id}>
                 {account.name}
@@ -118,7 +122,13 @@ export function DailyClosingHistoryPage({ history }: { history: History }) {
       }
     >
       <div className="report-print-area">
-        <DataTable columns={columns} rows={history.rows} rowKey={(row) => String(row.id)} emptyTitle="No closed days in this range" />
+        <DataTable
+          columns={columns}
+          rows={history.rows}
+          rowKey={(row) => String(row.id)}
+          emptyTitle={t("noClosedDays")}
+          emptyDescription={t("closeDayThenHistory")}
+        />
       </div>
     </ListingPage>
   );

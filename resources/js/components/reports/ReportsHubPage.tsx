@@ -4,6 +4,7 @@ import { ListingPage } from "@/components/patterns/ListingPage";
 import { OutlineButton, SummaryCard } from "@/components/ui";
 import { REPORT_CARDS } from "@/reports/catalog";
 import { ReportCardSection } from "@/components/reports/reportCardLink";
+import { t } from "@/lib/labels";
 
 export function ReportsHubPage() {
   const stock = REPORT_CARDS.filter((card) => card.group === "stock");
@@ -12,22 +13,22 @@ export function ReportsHubPage() {
 
   return (
     <ListingPage
-      title="Reports"
-      description="Stock, production, and financial reports from posted factory documents."
-      breadcrumbs={[{ label: "Reports" }]}
+      title={t("reports")}
+      description={t("reportsHelp")}
+      breadcrumbs={[{ label: t("reports") }]}
       actions={
         <>
-          <OutlineButton href="/reports/stock">Stock reports</OutlineButton>
-          <OutlineButton href="/reports/production">Production reports</OutlineButton>
-          <OutlineButton href="/reports/financial">Financial reports</OutlineButton>
+          <OutlineButton href="/reports/stock">{t("stockReports")}</OutlineButton>
+          <OutlineButton href="/reports/production">{t("productionReports")}</OutlineButton>
+          <OutlineButton href="/reports/financial">{t("financialReports")}</OutlineButton>
         </>
       }
       summaries={
         <>
-          <SummaryCard label="Stock reports" value={String(stock.length)} />
-          <SummaryCard label="Production reports" value={String(production.length)} tone="emerald" />
-          <SummaryCard label="Financial reports" value={String(financial.length)} tone="blue" />
-          <SummaryCard label="Total" value={String(REPORT_CARDS.length)} tone="warning" />
+          <SummaryCard label={t("stockReports")} value={String(stock.length)} />
+          <SummaryCard label={t("productionReports")} value={String(production.length)} tone="emerald" />
+          <SummaryCard label={t("financialReports")} value={String(financial.length)} tone="blue" />
+          <SummaryCard label={t("total")} value={String(REPORT_CARDS.length)} tone="warning" />
         </>
       }
     >

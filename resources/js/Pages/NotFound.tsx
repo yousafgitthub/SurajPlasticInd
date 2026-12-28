@@ -1,15 +1,14 @@
-import { Link } from "@inertiajs/react";
+import { Head } from "@inertiajs/react";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { PrimaryButton } from "@/components/ui/Button";
+import { t } from "@/lib/labels";
 
 export default function NotFound() {
   return (
     <div>
-      <PageHeader title="Page not found" description="This route is not registered in the factory workspace." />
-      <p className="mt-4 text-brand-muted">
-        <Link href="/" className="font-medium text-brand-emerald hover:underline">
-          Return to dashboard
-        </Link>
-      </p>
+      <Head title={t("pageNotFound")} />
+      <PageHeader title={t("pageNotFound")} description={t("pageNotFoundHelp")} />
+      <PrimaryButton href="/">{t("goToDashboard")}</PrimaryButton>
     </div>
   );
 }

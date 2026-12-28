@@ -57,8 +57,8 @@ class PersonKhataBalanceTest extends TestCase
                 && ! str_contains(strtolower($query['query']), 'insert'))
             ->count();
 
-        // One aggregate join, plus the paginator COUNT query that repeats it. Not one query per person.
-        $this->assertLessThanOrEqual(2, $khataSelects);
+        // Aggregate join for the page, paginator COUNT, and list totals. Not one query per person.
+        $this->assertLessThanOrEqual(3, $khataSelects);
 
         $response->assertInertia(fn ($page) => $page
             ->component('people/khata')
@@ -66,7 +66,10 @@ class PersonKhataBalanceTest extends TestCase
             ->where('people.data.0.remaining', fn ($value) => (float) $value === 60.0)
             ->where('people.data.0.total', fn ($value) => (float) $value === 100.0)
             ->where('people.data.1.remaining', fn ($value) => (float) $value === 60.0)
-            ->where('people.data.2.remaining', fn ($value) => (float) $value === 60.0));
+            ->where('people.data.2.remaining', fn ($value) => (float) $value === 60.0)
+            ->where('people.data.0.lastPaymentDate', '2026-12-02')
+            ->where('people.data.1.lastPaymentDate', '2026-12-02')
+            ->where('people.data.2.lastPaymentDate', '2026-12-02'));
     }
 
     public function test_person_with_no_transactions_has_zero_totals(): void

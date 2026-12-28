@@ -1,7 +1,7 @@
-import { Link } from "@inertiajs/react";
-import { BarChart3, Box, Users } from "lucide-react";
+import { BarChart3, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { brandLogoSrc, BRAND_LOGO_HEIGHT, BRAND_LOGO_WIDTH, BRAND_NAME } from "@/lib/brand";
+import { t } from "@/lib/labels";
 
 type AuthShellProps = {
   title: string;
@@ -11,47 +11,46 @@ type AuthShellProps = {
 };
 
 const FEATURES = [
-  { icon: Box, text: "Posted factory records only" },
-  { icon: BarChart3, text: "Raw plastic · Dana · Finished bags" },
-  { icon: Users, text: "People ledger and payments" },
+  { icon: BarChart3, key: "authFeatureStock" },
+  { icon: Users, key: "authFeaturePeople" },
 ] as const;
 
 export function AuthShell({ title, subtitle, children, headerIcon = "lock" }: AuthShellProps) {
   return (
     <div className="auth-page">
       <div className="auth-frame">
-        <aside className="auth-brand" aria-label="New Suraj Plastic Industry">
+        <aside className="auth-brand" aria-label={BRAND_NAME}>
           <div className="auth-brand-factory-photo" aria-hidden />
           <div className="auth-brand-bg" aria-hidden />
           <div className="auth-brand-content">
             <header className="auth-brand-top">
               <BrandLogo />
-              <p className="auth-company">New Suraj Plastic Industry</p>
-              <p className="auth-packaging-line">Innovative Packaging Solutions for a Better Tomorrow</p>
+              <div className="auth-brand-identity">
+                <p className="auth-company">{BRAND_NAME}</p>
+                <p className="auth-packaging-line">{t("authPackaging")}</p>
+              </div>
             </header>
 
             <div className="auth-brand-copy">
               <h2 className="auth-headline">
-                Factory Management
+                {t("authHeadline")}
                 <br />
-                <span className="auth-headline-accent">Information System</span>
+                <span className="auth-headline-accent">{t("authHeadlineAccent")}</span>
               </h2>
-              <p className="auth-tagline">
-                Internal staff access for receiving, production, stock, sales, and khata.
-              </p>
+              <p className="auth-tagline">{t("authTagline")}</p>
               <ul className="auth-features">
-                {FEATURES.map(({ icon: Icon, text }) => (
-                  <li key={text}>
+                {FEATURES.map(({ icon: Icon, key }) => (
+                  <li key={key}>
                     <span className="auth-feature-icon" aria-hidden>
                       <Icon className="h-4 w-4" strokeWidth={2} />
                     </span>
-                    <span>{text}</span>
+                    <span>{t(key)}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <p className="auth-slogan">Growing Together…</p>
+            <p className="auth-slogan">{t("authSlogan")}</p>
           </div>
         </aside>
 
@@ -65,16 +64,7 @@ export function AuthShell({ title, subtitle, children, headerIcon = "lock" }: Au
               {subtitle ? <p className="auth-form-subtitle">{subtitle}</p> : null}
             </header>
             {children}
-            <p className="auth-card-foot">
-              <Link href="/login" className="auth-card-foot-link">
-                New Suraj Plastic Industry
-              </Link>
-              <span className="auth-card-foot-dot" aria-hidden>
-                ·
-              </span>
-              Authorised staff only
-            </p>
-            <div className="auth-card-deco" aria-hidden />
+            <p className="auth-card-foot">{t("authorisedStaff")}</p>
           </div>
         </div>
       </div>
@@ -85,7 +75,7 @@ export function AuthShell({ title, subtitle, children, headerIcon = "lock" }: Au
 function BrandLogo() {
   return (
     <div className="auth-logo">
-      <img src={brandLogoSrc()} alt={BRAND_NAME} className="auth-logo-img" width={BRAND_LOGO_WIDTH} height={BRAND_LOGO_HEIGHT} />
+      <img src={brandLogoSrc()} alt="" className="auth-logo-img" width={BRAND_LOGO_WIDTH} height={BRAND_LOGO_HEIGHT} />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { router } from "@inertiajs/react";
 import { ListingPage } from "@/components/patterns/ListingPage";
-import { DataTable, FilterSelect, SummaryCard, Pagination, type Column } from "@/components/ui";
+import { DataTable, FilterSelect, LowStockAlert, PrimaryButton, SummaryCard, Pagination, type Column } from "@/components/ui";
 import { formatKg, formatRs } from "@/lib/format";
+import { t } from "@/lib/labels";
 import type { LaravelPaginator } from "./receivingServerTypes";
 
 type LotRow = {
@@ -23,38 +24,52 @@ type Props = {
 
 export function StockPageMysql({ lots, totals, filterSorted }: Props) {
   const columns: Column<LotRow>[] = [
-    { id: "material", header: "Material", cell: (row) => `${row.categoryName ?? "—"} · ${row.color}` },
-    { id: "state", header: "State", cell: (row) => <span className="capitalize">{row.sortedState}</span> },
-    { id: "person", header: "Supplier", cell: (row) => row.personName ?? "—" },
-    { id: "receipt", header: "Receipt #", cell: (row) => row.sourceReceiptId },
-    { id: "kg", header: "Available KG", align: "right", cell: (row) => formatKg(row.availableKg) },
-    { id: "rate", header: "Avg rate", align: "right", cell: (row) => formatRs(row.avgRate) },
+    { id: "material", header: t("material"), cell: (row) => `${row.categoryName ?? "—"} · ${row.color}` },
+    { id: "state", header: t("state"), cell: (row) => (row.sortedState === "sorted" ? t("sorted") : row.sortedState === "unsorted" ? t("unsorted") : row.sortedState) },
+    { id: "person", header: t("supplier"), cell: (row) => row.personName ?? "—" },
+    { id: "receipt", header: t("receiptNo"), cell: (row) => row.sourceReceiptId },
+    { id: "kg", header: t("availableKgShort"), align: "right", cell: (row) => formatKg(row.availableKg) },
+    { id: "rate", header: t("avgRate"), align: "right", cell: (row) => formatRs(row.avgRate) },
   ];
 
   return (
     <ListingPage
-      title="Raw Plastic Stock"
-      description="Live lots from MySQL stock movements."
+      title={t("rawPlasticStock")}
+      description={t("rawPlasticStockHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Raw Material" },
-        { label: "Stock" },
+        { label: t("home"), href: "/" },
+        { label: t("rawMaterial") },
+        { label: t("stock") },
       ]}
+      exportPayload={{
+        fileName: "raw-plastic-stock",
+        title: t("rawPlasticStock"),
+        headers: [t("material"), t("color"), t("state"), t("supplier"), t("receipt"), t("availableKgShort"), t("avgRate")],
+        rows: lots.data.map((row) => [
+          row.categoryName ?? "—",
+          row.color,
+          row.sortedState,
+          row.personName ?? "—",
+          row.sourceReceiptId,
+          row.availableKg,
+          row.avgRate,
+        ]),
+      }}
       summaries={
         <>
-          <SummaryCard label="Sorted KG" value={`${formatKg(totals.sortedKg)} KG`} tone="emerald" />
-          <SummaryCard label="Unsorted KG" value={`${formatKg(totals.unsortedKg)} KG`} tone="warning" />
+          <SummaryCard label={t("sortedKg")} value={`${formatKg(totals.sortedKg)} ${t("kg")}`} tone="emerald" />
+          <SummaryCard label={t("unsortedKg")} value={`${formatKg(totals.unsortedKg)} ${t("kg")}`} tone="warning" />
         </>
       }
       filters={
         <FilterSelect
-          label="Sorted state"
+          label={t("sortedState")}
           value={filterSorted}
           onChange={(e) => router.get("/raw-material/stock", { sorted: e.target.value }, { preserveState: true })}
         >
-          <option value="all">All</option>
-          <option value="sorted">Sorted only</option>
-          <option value="unsorted">Unsorted only</option>
+          <option value="all">{t("all")}</option>
+          <option value="sorted">{t("sortedOnly")}</option>
+          <option value="unsorted">{t("unsortedOnly")}</option>
         </FilterSelect>
       }
       footer={
@@ -66,8 +81,26 @@ export function StockPageMysql({ lots, totals, filterSorted }: Props) {
         />
       }
     >
-      <p className="mb-3 text-xs font-medium text-[#0f766e]">MySQL stock lots</p>
-      <DataTable columns={columns} rows={lots.data} rowKey={(row) => String(row.id)} emptyTitle="No stock on hand" />
+      <LowStockAlert
+        items={
+          totals.sortedKg + totals.unsortedKg <= 0
+            ? [{ label: t("rawWastePlastic"), kg: totals.sortedKg + totals.unsortedKg, href: "/raw-material/receiving/new" }]
+            : []
+        }
+      />
+      <p className="mb-3 text-xs font-medium text-[#0f766e]">{t("stockLots")}</p>
+      <DataTable
+        columns={columns}
+        rows={lots.data}
+        rowKey={(row) => String(row.id)}
+        emptyTitle={t("noStockOnHand")}
+        emptyDescription={t("noStockOnHandHelp")}
+        emptyAction={
+          <PrimaryButton href="/raw-material/receiving/new" size="sm">
+            {t("newReceipt")}
+          </PrimaryButton>
+        }
+      />
     </ListingPage>
   );
 }

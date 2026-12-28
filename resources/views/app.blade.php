@@ -6,7 +6,18 @@
         <meta name="brand-logo" content="{{ asset('images/ns-logo.png') }}">
         <link rel="icon" type="image/png" href="{{ asset('images/ns-logo.png') }}">
         <link rel="preload" as="image" href="{{ asset('images/ns-logo.png') }}">
-        <title inertia>New Suraj Plastic Industry</title>
+        <title inertia>New Suraj Plastic</title>
+        <script>
+            (function () {
+                try {
+                    if (window.localStorage.getItem("suraj-plastic.ui-language") === "ur") {
+                        document.documentElement.lang = "ur";
+                        document.documentElement.dir = "rtl";
+                        document.documentElement.classList.add("ui-urdu");
+                    }
+                } catch (e) {}
+            })();
+        </script>
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&family=noto-naskh-arabic:400,700&family=noto-nastaliq-urdu:400" rel="stylesheet" />
         @viteReactRefresh

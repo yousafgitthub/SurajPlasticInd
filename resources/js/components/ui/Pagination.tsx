@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { OutlineButton } from "./Button";
 import { cx } from "@/lib/cx";
+import { t } from "@/lib/labels";
 
 type PaginationProps = {
   page: number;
@@ -22,29 +23,29 @@ export function Pagination({ page, pageSize, total, onPageChange, className, dis
   return (
     <div className={cx("pagination", className)}>
       <p className="text-sm text-brand-muted">
-        {total === 0 ? "0 records" : `Showing ${from}–${to} of ${total}`}
+        {total === 0 ? `0 ${t("records")}` : `${t("showing")} ${from}–${to} ${t("of")} ${total}`}
       </p>
       <div className="flex items-center gap-2">
         <OutlineButton
           size="sm"
           disabled={disabled || safePage <= 1}
-          aria-label="Previous page"
+          aria-label={t("previousPage")}
           onClick={() => onPageChange(safePage - 1)}
         >
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-          Prev
+          <ChevronLeft className="pagination-chevron h-4 w-4" aria-hidden />
+          {t("prev")}
         </OutlineButton>
         <span className="text-sm font-medium text-brand-text" aria-live="polite">
-          Page {safePage} of {pageCount}
+          {t("page")} {safePage} {t("of")} {pageCount}
         </span>
         <OutlineButton
           size="sm"
           disabled={disabled || safePage >= pageCount}
-          aria-label="Next page"
+          aria-label={t("nextPage")}
           onClick={() => onPageChange(safePage + 1)}
         >
-          Next
-          <ChevronRight className="h-4 w-4" aria-hidden />
+          {t("next")}
+          <ChevronRight className="pagination-chevron h-4 w-4" aria-hidden />
         </OutlineButton>
       </div>
     </div>

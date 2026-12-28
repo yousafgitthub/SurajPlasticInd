@@ -3,6 +3,8 @@ import { useState } from "react";
 import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type ExpenseCategoryOption = { id: number | string; name: string };
 
@@ -63,8 +65,8 @@ export function QuickAddExpenseCategoryModal({
   return (
     <Modal
       open={open}
-      title="Add expense category"
-      description="Creates an active expense category for factory costs."
+      title={t("addExpenseCategory")}
+      description={t("quickExpenseCategoryHelp")}
       onClose={() => {
         reset();
         onClose();
@@ -72,10 +74,10 @@ export function QuickAddExpenseCategoryModal({
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-expense-category-form" processing={processing}>
-            Save category
+            {t("saveExpenseCategory")}
           </PrimaryButton>
         </>
       }
@@ -83,10 +85,10 @@ export function QuickAddExpenseCategoryModal({
       <form id="quick-add-expense-category-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
-        <Field label="Category name" htmlFor="quick-expense-cat-name" error={errors.name} required>
+        <Field label={t("categoryName")} htmlFor="quick-expense-cat-name" error={errors.name} required>
           <Input
             id="quick-expense-cat-name"
             value={name}

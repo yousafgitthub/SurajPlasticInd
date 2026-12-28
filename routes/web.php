@@ -35,12 +35,15 @@ Route::middleware(['auth', 'active', 'bootstrapped'])->group(function () {
     Route::post('/mis/quick-master/machines', [\App\Http\Controllers\Mis\QuickMasterDataController::class, 'storeMachine'])
         ->name('mis.quick-master.machine.store');
 
+    Route::get('/search', [\App\Http\Controllers\Search\GlobalSearchController::class, 'index'])->name('search');
     Route::get('/', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
     Route::get('/settings', [\App\Http\Controllers\SettingsController::class, 'edit'])->name('settings.edit');
     Route::put('/settings', [\App\Http\Controllers\SettingsController::class, 'update'])
         ->middleware('admin')
         ->name('settings.update');
     Route::get('/enquiries', [\App\Http\Controllers\Website\WebsiteEnquiryAdminController::class, 'index'])->name('enquiries.index');
+    Route::post('/enquiries/{enquiry}/spam', [\App\Http\Controllers\Website\WebsiteEnquiryAdminController::class, 'spam'])->name('enquiries.spam');
+    Route::post('/enquiries/{enquiry}/delete', [\App\Http\Controllers\Website\WebsiteEnquiryAdminController::class, 'hide'])->name('enquiries.delete');
     Route::get('/waste/register', [PageController::class, 'show'])->defaults('page', 'waste/register');
     Route::get('/waste/stock', [PageController::class, 'show'])->defaults('page', 'waste/stock');
 

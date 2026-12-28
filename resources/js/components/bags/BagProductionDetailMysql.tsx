@@ -11,7 +11,9 @@ import {
   Table,
   useToast,
 } from "@/components/ui";
-import { formatKg } from "@/lib/format";
+import { formatDisplayDate, formatKg } from "@/lib/format";
+import { t } from "@/lib/labels";
+import { stockMoveTypeLabel, translateStockNote, uiErrorMessage } from "@/lib/systemMessages";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { BagBatchDetail, BagMovementRow } from "./bagProductionTypes";
 
@@ -32,8 +34,8 @@ export function BagProductionDetailMysql({
       {},
       {
         onError: (errors) => {
-          const message = typeof errors.batch === "string" ? errors.batch : "Cancel failed.";
-          toast.push({ tone: "danger", title: "Could not cancel", description: message });
+          const message = typeof errors.batch === "string" ? uiErrorMessage(errors.batch, t("couldNotCancel")) : t("couldNotCancel");
+          toast.push({ tone: "danger", title: t("couldNotCancel"), description: message });
         },
       },
     );
@@ -43,16 +45,16 @@ export function BagProductionDetailMysql({
     <>
       <DetailPage
         title={batch.number}
-        description="Dana consumption, finished bags, waste, and stock movements for this batch."
+        description={t("bagBatchDetailHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Bag Production", href: "/bags/production" },
+          { label: t("home"), href: "/" },
+          { label: t("bagProduction"), href: "/bags/production" },
           { label: batch.number },
         ]}
         meta={<StatusBadge status={batch.status as "draft" | "posted" | "cancelled"} />}
         actions={
           <>
-            {batch.status === "draft" ? <PrimaryButton href={`/bags/production/${batch.id}/edit`}>Edit draft</PrimaryButton> : null}
+            {batch.status === "draft" ? <PrimaryButton href={`/bags/production/${batch.id}/edit`}>{t("editDraft")}</PrimaryButton> : null}
             {batch.status === "draft" ? (
               <PrimaryButton
                 type="button"
@@ -62,52 +64,52 @@ export function BagProductionDetailMysql({
                     onError: (errors) =>
                       toast.push({
                         tone: "danger",
-                        title: typeof errors.batch === "string" ? errors.batch : "Post failed.",
+                        title: typeof errors.batch === "string" ? uiErrorMessage(errors.batch, t("couldNotSaveBatch")) : t("couldNotSaveBatch"),
                       }),
                   })
                 }
               >
-                Post
+                {t("confirmBatch")}
               </PrimaryButton>
             ) : null}
             {batch.status !== "cancelled" ? (
               <OutlineButton type="button" onClick={() => setConfirmCancel(true)}>
-                Cancel batch
+                {t("cancelBatch")}
               </OutlineButton>
             ) : null}
-            <OutlineButton href="/bags/finished">Finished stock</OutlineButton>
+            <OutlineButton href="/bags/finished">{t("finishedStock")}</OutlineButton>
           </>
         }
       >
         <div className="space-y-4">
-          <DetailPanel title="Header">
+          <DetailPanel title={t("basicDetails")}>
             <DetailGrid
               items={[
-                { label: "Date", value: batch.date },
-                { label: "Product", value: batch.productName ?? "—" },
-                { label: "Hall", value: batch.hallName ?? "—" },
-                { label: "Machine", value: batch.machineName ?? "—" },
-                { label: "Operator", value: batch.operator || "—" },
-                { label: "Shift", value: batch.shift || "—" },
+                { label: t("date"), value: formatDisplayDate(batch.date) },
+                { label: t("product"), value: batch.productName ?? "—" },
+                { label: t("hall"), value: batch.hallName ?? "—" },
+                { label: t("machine"), value: batch.machineName ?? "—" },
+                { label: t("operator"), value: batch.operator || "—" },
+                { label: t("shift"), value: batch.shift || "—" },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Totals">
+          <DetailPanel title={t("totals")}>
             <DetailGrid
               items={[
-                { label: "Dana consumed", value: `${formatKg(batch.totalDanaKg)} KG` },
-                { label: "Finished bags", value: `${formatKg(batch.finishedKg)} KG` },
-                { label: "Production difference", value: `${formatKg(batch.differenceKg ?? batch.finishedKg - batch.totalDanaKg)} KG` },
-                { label: "Production waste", value: `${formatKg(batch.wasteKg)} KG` },
+                { label: t("kgUsed"), value: `${formatKg(batch.totalDanaKg)} ${t("kg")}` },
+                { label: t("finishedBags"), value: `${formatKg(batch.finishedKg)} ${t("kg")}` },
+                { label: t("productionDifferenceKg"), value: `${formatKg(batch.differenceKg ?? batch.finishedKg - batch.totalDanaKg)} ${t("kg")}` },
+                { label: t("productionWasteKg"), value: `${formatKg(batch.wasteKg)} ${t("kg")}` },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Dana inputs">
+          <DetailPanel title={t("danaInputs")}>
             <Table>
               <thead>
                 <tr>
-                  <th>Lot</th>
-                  <th className="text-right">KG</th>
+                  <th>{t("lot")}</th>
+                  <th className="text-right">{t("kg")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -120,23 +122,23 @@ export function BagProductionDetailMysql({
               </tbody>
             </Table>
           </DetailPanel>
-          <DetailPanel title="Stock movements">
+          <DetailPanel title={t("stockMovements")}>
             {movements.length === 0 ? (
-              <p className="text-sm text-brand-muted">No stock movements until the batch is posted.</p>
+              <p className="text-sm text-brand-muted">{t("noMovementsUntilPosted")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>Note</th>
-                    <th className="text-right">KG</th>
+                    <th>{t("type")}</th>
+                    <th>{t("note")}</th>
+                    <th className="text-right">{t("kg")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {movements.map((move) => (
                     <tr key={move.id}>
-                      <td>{move.type}</td>
-                      <td>{move.note}</td>
+                      <td>{stockMoveTypeLabel(move.type)}</td>
+                      <td>{translateStockNote(move.note)}</td>
                       <td className="text-right tabular-nums">{formatKg(move.qtyKg)}</td>
                     </tr>
                   ))}
@@ -148,9 +150,9 @@ export function BagProductionDetailMysql({
       </DetailPage>
       <ConfirmationDialog
         open={confirmCancel}
-        title="Cancel this bag batch?"
-        description="Posted stock movements will be reversed. This cannot be used if finished goods from this batch have already been sold."
-        confirmLabel="Cancel batch"
+        title={t("cancelBagBatchQuestion")}
+        description={t("cancelBagBatchHelp")}
+        confirmLabel={t("cancelBatch")}
         tone="danger"
         busy={busy}
         onCancel={() => setConfirmCancel(false)}

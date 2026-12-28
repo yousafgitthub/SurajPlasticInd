@@ -11,10 +11,12 @@ import {
   PrimaryButton,
   SearchInput,
   StatusBadge,
+  statusLabel,
   SummaryCard,
   type Column,
 } from "@/components/ui";
-import { formatKg, formatPkr } from "@/lib/format";
+import { formatDisplayDate, formatKg, formatPkr } from "@/lib/format";
+import { t } from "@/lib/labels";
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
 
 type PurchaseRow = {
@@ -45,64 +47,78 @@ export function PurchaseListMysql({ purchases, summaries, filters, people }: Pro
   const columns: Column<PurchaseRow>[] = [
     {
       id: "number",
-      header: "Purchase",
+      header: t("purchase"),
       cell: (row) => (
         <Link href={`/dana/purchases/${row.id}`} className="font-semibold text-brand-emerald hover:underline">
           {row.number}
         </Link>
       ),
     },
-    { id: "date", header: "Date", cell: (row) => row.purchase_date },
-    { id: "person", header: "Supplier", cell: (row) => row.person?.name ?? "—" },
-    { id: "kg", header: "KG", align: "right", cell: (row) => formatKg(row.total_kg) },
-    { id: "amount", header: "Value", align: "right", cell: (row) => formatPkr(row.total_amount) },
-    { id: "outstanding", header: "Outstanding", align: "right", cell: (row) => formatPkr(row.outstanding_amount) },
-    { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
+    { id: "date", header: t("date"), cell: (row) => formatDisplayDate(row.purchase_date) },
+    { id: "person", header: t("supplier"), cell: (row) => row.person?.name ?? "—" },
+    { id: "kg", header: t("kg"), align: "right", cell: (row) => formatKg(row.total_kg) },
+    { id: "amount", header: t("value"), align: "right", cell: (row) => formatPkr(row.total_amount) },
+    { id: "outstanding", header: t("stillToPay"), align: "right", cell: (row) => formatPkr(row.outstanding_amount) },
+    { id: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status} /> },
   ];
 
   return (
     <ListingPage
-      title="Dana Purchases"
-      description="External Dana purchases create purchased lots, separate from manufactured Dana. Posted documents update stock and supplier khata."
+      title={t("danaPurchases")}
+      description={t("danaPurchasesHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Dana Operations" },
-        { label: "Dana Purchases" },
+        { label: t("home"), href: "/" },
+        { label: t("danaOperations") },
+        { label: t("danaPurchases") },
       ]}
+      exportPayload={{
+        fileName: "dana-purchases",
+        title: t("danaPurchases"),
+        headers: [t("purchase"), t("date"), t("supplier"), t("kg"), t("value"), t("stillToPay"), t("status")],
+        rows: purchases.data.map((row) => [
+          row.number,
+          row.purchase_date,
+          row.person?.name ?? "—",
+          row.total_kg,
+          row.total_amount,
+          row.outstanding_amount,
+          statusLabel(row.status),
+        ]),
+      }}
       actions={
         <PrimaryButton href="/dana/purchases/new">
           <Plus className="h-4 w-4" aria-hidden />
-          New purchase
+          {t("newPurchase")}
         </PrimaryButton>
       }
       summaries={
         <>
-          <SummaryCard label="Posted purchases" value={String(summaries.postedCount)} />
-          <SummaryCard label="Posted KG" value={`${formatKg(summaries.postedKg)} KG`} />
-          <SummaryCard label="Posted value" value={formatPkr(summaries.postedAmount)} />
-          <SummaryCard label="Outstanding" value={formatPkr(summaries.outstanding)} tone="danger" />
+          <SummaryCard label={t("confirmedPurchases")} value={String(summaries.postedCount)} />
+          <SummaryCard label={t("confirmedKg")} value={`${formatKg(summaries.postedKg)} ${t("kg")}`} />
+          <SummaryCard label={t("confirmedValue")} value={formatPkr(summaries.postedAmount)} />
+          <SummaryCard label={t("stillToPay")} value={formatPkr(summaries.outstanding)} tone="danger" />
         </>
       }
       filters={
         <FilterBar
           actions={
             <OutlineButton size="sm" onClick={() => router.get("/dana/purchases")}>
-              Reset filters
+              {t("resetFilters")}
             </OutlineButton>
           }
         >
           <SearchInput
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
-            placeholder="Search purchase or supplier..."
-            aria-label="Search Dana purchases"
+            placeholder={t("searchPurchaseOrSupplier")}
+            aria-label={t("searchDanaPurchases")}
           />
           <FilterSelect
-            label="Supplier"
+            label={t("supplier")}
             value={filters.person_id ?? "all"}
             onChange={(event) => applyFilters({ person_id: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All suppliers</option>
+            <option value="all">{t("allSuppliers")}</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
@@ -110,14 +126,14 @@ export function PurchaseListMysql({ purchases, summaries, filters, people }: Pro
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Status"
+            label={t("status")}
             value={filters.status ?? "all"}
             onChange={(event) => applyFilters({ status: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="posted">Posted</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="all">{t("allStatuses")}</option>
+            <option value="draft">{t("draft")}</option>
+            <option value="posted">{t("confirmed")}</option>
+            <option value="cancelled">{t("cancelled")}</option>
           </FilterSelect>
           <DateRangeFilter
             value={{ from: filters.from ?? "", to: filters.to ?? "" }}
@@ -140,11 +156,11 @@ export function PurchaseListMysql({ purchases, summaries, filters, people }: Pro
         columns={columns}
         rows={purchases.data}
         rowKey={(row) => String(row.id)}
-        emptyTitle="No Dana purchases yet"
-        emptyDescription="Record an external Dana purchase to add purchased stock and supplier payable."
+        emptyTitle={t("noDanaPurchases")}
+        emptyDescription={t("noDanaPurchasesHelp")}
         emptyAction={
           <PrimaryButton href="/dana/purchases/new" size="sm">
-            New purchase
+            {t("newPurchase")}
           </PrimaryButton>
         }
       />

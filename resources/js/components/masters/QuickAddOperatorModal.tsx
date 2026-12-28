@@ -4,6 +4,8 @@ import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
 import type { DanaOperatorOption } from "@/components/dana/danaProductionTypes";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type Props = {
   open: boolean;
@@ -64,8 +66,8 @@ export function QuickAddOperatorModal({
   return (
     <Modal
       open={open}
-      title="Add operator"
-      description="Creates a worker that can be selected on production and payroll."
+      title={t("addOperator")}
+      description={t("quickOperatorHelp")}
       onClose={() => {
         reset();
         onClose();
@@ -73,10 +75,10 @@ export function QuickAddOperatorModal({
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-operator-form" processing={processing}>
-            Save operator
+            {t("saveOperator")}
           </PrimaryButton>
         </>
       }
@@ -84,13 +86,13 @@ export function QuickAddOperatorModal({
       <form id="quick-add-operator-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
-        <Field label="Operator name" htmlFor="quick-operator-name" error={errors.name} required>
+        <Field label={t("operator")} htmlFor="quick-operator-name" error={errors.name} required>
           <Input id="quick-operator-name" value={name} onChange={(event) => setName(event.target.value)} required />
         </Field>
-        <Field label="Phone" htmlFor="quick-operator-phone" error={errors.phone}>
+        <Field label={t("phone")} htmlFor="quick-operator-phone" error={errors.phone}>
           <Input id="quick-operator-phone" value={phone} onChange={(event) => setPhone(event.target.value)} />
         </Field>
       </form>

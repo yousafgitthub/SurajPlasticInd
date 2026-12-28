@@ -12,8 +12,10 @@ import {
   useToast,
 } from "@/components/ui";
 import { approxBagsFromKg } from "@/lib/bagQuantity";
-import { formatKg, formatPkr } from "@/lib/format";
+import { formatDisplayDate, formatKg, formatPkr } from "@/lib/format"; 
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { t } from "@/lib/labels";
+import { salesProductTypeLabel, uiErrorMessage } from "@/lib/systemMessages";
 import type { OrderDetail } from "./salesMysqlTypes";
 
 export function OrderDetailMysql({ order }: { order: OrderDetail }) {
@@ -28,10 +30,10 @@ export function OrderDetailMysql({ order }: { order: OrderDetail }) {
     <>
       <DetailPage
         title={order.number}
-        description="Customer order. Finished stock is not reserved until an invoice is posted."
+        description={t("orderDetailHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Orders", href: "/sales/orders" },
+          { label: t("home"), href: "/" },
+          { label: t("orders"), href: "/sales/orders" },
           { label: order.number },
         ]}
         meta={
@@ -42,7 +44,7 @@ export function OrderDetailMysql({ order }: { order: OrderDetail }) {
         }
         actions={
           <>
-            {order.status === "draft" ? <PrimaryButton href={`/sales/orders/${order.id}/edit`}>Edit draft</PrimaryButton> : null}
+            {order.status === "draft" ? <PrimaryButton href={`/sales/orders/${order.id}/edit`}>{t("editDraft")}</PrimaryButton> : null}
             {order.status === "draft" ? (
               <PrimaryButton
                 type="button"
@@ -50,56 +52,56 @@ export function OrderDetailMysql({ order }: { order: OrderDetail }) {
                 onClick={() =>
                   router.post(`/sales/orders/${order.id}/post`, {}, {
                     onError: (errors) =>
-                      toast.push({ tone: "danger", title: typeof errors.order === "string" ? errors.order : "Post failed." }),
+                      toast.push({ tone: "danger", title: typeof errors.order === "string" ? uiErrorMessage(errors.order, t("couldNotSaveOrder")) : t("couldNotSaveOrder") }),
                   })
                 }
               >
-                Post
+                {t("confirmOrder")}
               </PrimaryButton>
             ) : null}
             {order.canInvoice ? (
-              <PrimaryButton href={`/sales/invoices/new?order=${order.id}`}>Create Sales Invoice</PrimaryButton>
+              <PrimaryButton href={`/sales/invoices/new?order=${order.id}`}>{t("createSalesInvoice")}</PrimaryButton>
             ) : null}
             {order.status !== "cancelled" ? (
               <OutlineButton type="button" onClick={() => setConfirmCancel(true)}>
-                Cancel order
+                {t("cancelOrder")}
               </OutlineButton>
             ) : null}
           </>
         }
       >
         <div className="space-y-4">
-          <DetailPanel title="Order information">
+          <DetailPanel title={t("orderInformation")}>
             <DetailGrid
               items={[
-                { label: "Order number", value: order.number },
-                { label: "Customer", value: order.personName ?? "—" },
-                { label: "Order date", value: order.date },
-                { label: "Expected delivery", value: order.expectedDeliveryDate || "—" },
-                { label: "Order status", value: <StatusBadge status={order.fulfilmentStatus} label={order.fulfilmentLabel ?? order.fulfilmentStatus} /> },
-                { label: "Original amount", value: formatPkr(order.totalAmount) },
+                { label: t("order"), value: order.number },
+                { label: t("customer"), value: order.personName ?? "—" },
+                { label: t("orderDate"), value: formatDisplayDate(order.date) },
+                { label: t("expectedDelivery"), value: order.expectedDeliveryDate ? formatDisplayDate(order.expectedDeliveryDate) : "—" },
+                { label: t("orderStatus"), value: <StatusBadge status={order.fulfilmentStatus} label={order.fulfilmentLabel ?? order.fulfilmentStatus} /> },
+                { label: t("total"), value: formatPkr(order.totalAmount) },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Quantity summary">
+          <DetailPanel title={t("quantitySummary")}>
             <DetailGrid
               items={[
-                { label: "Total ordered KG", value: `${formatKg(order.totalKg)} KG` },
-                { label: "Total invoiced KG", value: `${formatKg(invoicedKg)} KG` },
-                { label: "Remaining KG", value: `${formatKg(remainingKg)} KG` },
+                { label: t("orderedKg"), value: `${formatKg(order.totalKg)} ${t("kg")}` },
+                { label: t("invoicedKg"), value: `${formatKg(invoicedKg)} ${t("kg")}` },
+                { label: t("remainingKg"), value: `${formatKg(remainingKg)} ${t("kg")}` },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Products">
+          <DetailPanel title={t("products")}>
             <Table>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th className="text-right">Ordered KG</th>
-                  <th className="text-right">Invoiced KG</th>
-                  <th className="text-right">Remaining KG</th>
-                  <th className="text-right">Rate</th>
-                  <th className="text-right">Amount</th>
+                  <th>{t("product")}</th>
+                  <th className="text-right">{t("orderedKg")}</th>
+                  <th className="text-right">{t("invoicedKg")}</th>
+                  <th className="text-right">{t("remainingKg")}</th>
+                  <th className="text-right">{t("rate")}</th>
+                  <th className="text-right">{t("amount")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -107,7 +109,7 @@ export function OrderDetailMysql({ order }: { order: OrderDetail }) {
                   <tr key={line.id ?? `${line.productId}-${line.qtyKg}`}>
                     <td>
                       <span className="block text-xs text-brand-muted">
-                        {line.productTypeLabel ?? (line.lineType === "dana" ? "Dana" : "Finished Bags")}
+                        {salesProductTypeLabel(line.productTypeLabel, line.lineType)}
                       </span>
                       {line.productName}
                     </td>
@@ -127,18 +129,18 @@ export function OrderDetailMysql({ order }: { order: OrderDetail }) {
               </tbody>
             </Table>
           </DetailPanel>
-          <DetailPanel title="Invoice history">
+          <DetailPanel title={t("invoiceHistory")}>
             {invoices.length === 0 ? (
-              <p className="text-sm text-brand-muted">No sales invoices have been created from this order.</p>
+              <p className="text-sm text-brand-muted">{t("noInvoicesFromOrder")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Invoice</th>
-                    <th>Date</th>
-                    <th className="text-right">Quantity</th>
-                    <th className="text-right">Amount</th>
-                    <th>Payment status</th>
+                    <th>{t("invoice")}</th>
+                    <th>{t("date")}</th>
+                    <th className="text-right">{t("totalKg")}</th>
+                    <th className="text-right">{t("amount")}</th>
+                    <th>{t("paymentStatus")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -149,8 +151,8 @@ export function OrderDetailMysql({ order }: { order: OrderDetail }) {
                           {invoice.number}
                         </Link>
                       </td>
-                      <td>{invoice.date}</td>
-                      <td className="text-right tabular-nums">{formatKg(invoice.qtyKg)} KG</td>
+                      <td>{formatDisplayDate(invoice.date)}</td>
+                      <td className="text-right tabular-nums">{formatKg(invoice.qtyKg)} {t("kg")}</td>
                       <td className="text-right tabular-nums">{formatPkr(invoice.amount)}</td>
                       <td>
                         <StatusBadge status={invoice.paymentStatus} label={invoice.paymentLabel} />
@@ -165,16 +167,16 @@ export function OrderDetailMysql({ order }: { order: OrderDetail }) {
       </DetailPage>
       <ConfirmationDialog
         open={confirmCancel}
-        title="Cancel this order?"
-        description="Related sales invoices must be cancelled first. Orders do not reverse stock."
-        confirmLabel="Cancel order"
+        title={t("cancelOrderQuestion")}
+        description={t("cancelOrderHelp")}
+        confirmLabel={t("cancelOrder")}
         tone="danger"
         busy={busy}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
           router.post(`/sales/orders/${order.id}/cancel`, {}, {
             onError: (errors) =>
-              toast.push({ tone: "danger", title: typeof errors.order === "string" ? errors.order : "Cancel failed." }),
+              toast.push({ tone: "danger", title: typeof errors.order === "string" ? uiErrorMessage(errors.order, t("couldNotCancel")) : t("couldNotCancel") }),
           });
         }}
       />

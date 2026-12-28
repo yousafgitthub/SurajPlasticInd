@@ -13,6 +13,7 @@ import {
   Select,
   useToast,
 } from "@/components/ui";
+import { t } from "@/lib/labels";
 
 type PersonPickerProps = {
   value: string;
@@ -25,7 +26,7 @@ type PersonPickerProps = {
 export function PersonPicker({
   value,
   onChange,
-  label = "Supplier / person",
+  label = t("supplierPerson"),
   error,
   roleFilter = "raw_supplier",
 }: PersonPickerProps) {
@@ -54,7 +55,7 @@ export function PersonPicker({
             aria-invalid={error ? true : undefined}
             onChange={(event) => onChange(event.target.value)}
           >
-            <option value="">Select person</option>
+            <option value="">{t("selectPerson")}</option>
             {options.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
@@ -62,22 +63,22 @@ export function PersonPicker({
               </option>
             ))}
           </Select>
-          <OutlineButton type="button" onClick={() => setOpen(true)} title="Add person without creating a duplicate">
+          <OutlineButton type="button" onClick={() => setOpen(true)} title={t("addPersonNoDuplicate")}>
             <Plus className="h-4 w-4" aria-hidden />
-            New
+            {t("new")}
           </OutlineButton>
         </div>
       </Field>
 
       <Modal
         open={open}
-        title="Add person"
-        description="One person record can hold multiple roles. Matching name or phone is blocked."
+        title={t("addPerson")}
+        description={t("quickPersonHelp")}
         onClose={() => setOpen(false)}
         footer={
           <>
             <OutlineButton type="button" onClick={() => setOpen(false)}>
-              Cancel
+              {t("cancel")}
             </OutlineButton>
             <PrimaryButton
               type="button"
@@ -90,7 +91,7 @@ export function PersonPicker({
                     roles: [roleFilter],
                   });
                   if (!result.ok) {
-                    setFormError(result.errors[0] ?? "Could not save.");
+                    setFormError(result.errors[0] ?? t("couldNotSave"));
                     return false;
                   }
                   onChange(result.person.id);
@@ -98,11 +99,11 @@ export function PersonPicker({
                   setName("");
                   setPhone("");
                   setFormError("");
-                  toast.push({ tone: "success", title: "Person added", description: result.person.name });
+                  toast.push({ tone: "success", title: t("personAdded"), description: result.person.name });
                 })
               }
             >
-              Save person
+              {t("savePerson")}
             </PrimaryButton>
           </>
         }
@@ -113,10 +114,10 @@ export function PersonPicker({
               {formError}
             </p>
           ) : null}
-          <Field label="Name" htmlFor="new-person-name" required>
+          <Field label={t("name")} htmlFor="new-person-name" required>
             <Input id="new-person-name" value={name} onChange={(event) => setName(event.target.value)} />
           </Field>
-          <Field label="Phone" htmlFor="new-person-phone" hint="Used to prevent duplicate people.">
+          <Field label={t("phone")} htmlFor="new-person-phone" hint={t("duplicatePersonHelp")}>
             <Input id="new-person-phone" value={phone} onChange={(event) => setPhone(event.target.value)} />
           </Field>
         </div>

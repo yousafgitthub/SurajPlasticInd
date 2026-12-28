@@ -12,10 +12,12 @@ import {
   PrimaryButton,
   SearchInput,
   StatusBadge,
+  statusLabel,
   SummaryCard,
   type Column,
 } from "@/components/ui";
-import { formatKg, formatRs } from "@/lib/format";
+import { formatDisplayDate, formatKg, formatRs } from "@/lib/format";
+import { t } from "@/lib/labels";
 import type { LaravelPaginator, ServerCategory, ServerPerson, ServerReceiptRow } from "./receivingServerTypes";
 
 type Props = {
@@ -54,73 +56,88 @@ export function ReceivingListMysql({ receipts, filters, people, categories }: Pr
   const columns: Column<(typeof rows)[number]>[] = [
     {
       id: "number",
-      header: "Receipt",
+      header: t("receipt"),
       cell: (row) => (
         <Link href={`/raw-material/receiving/${row.id}`} className="font-semibold text-brand-emerald hover:underline">
           {row.number}
         </Link>
       ),
     },
-    { id: "date", header: "Date", cell: (row) => row.date },
+    { id: "date", header: t("date"), cell: (row) => formatDisplayDate(row.date) },
     {
       id: "person",
-      header: "Supplier",
+      header: t("supplier"),
       cell: (row) => (
         <Link href={`/people/khata?person=${row.personId}`} className="hover:underline">
           {row.personName}
         </Link>
       ),
     },
-    { id: "totalKg", header: "KG", align: "right", cell: (row) => formatKg(row.totalKg) },
-    { id: "totalAmount", header: "Value", align: "right", cell: (row) => formatRs(row.totalAmount) },
-    { id: "paidAmount", header: "Paid", align: "right", cell: (row) => formatRs(row.paidAmount) },
-    { id: "outstandingAmount", header: "Outstanding", align: "right", cell: (row) => formatRs(row.outstandingAmount) },
-    { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
+    { id: "totalKg", header: t("kg"), align: "right", cell: (row) => formatKg(row.totalKg) },
+    { id: "totalAmount", header: t("value"), align: "right", cell: (row) => formatRs(row.totalAmount) },
+    { id: "paidAmount", header: t("paid"), align: "right", cell: (row) => formatRs(row.paidAmount) },
+    { id: "outstandingAmount", header: t("stillToPay"), align: "right", cell: (row) => formatRs(row.outstandingAmount) },
+    { id: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status} /> },
   ];
 
   return (
     <ListingPage
-      title="Waste Purchase"
-      description="Posted receipts update raw / waste plastic stock and supplier khata. Drafts do not move stock."
+      title={t("wastePurchase")}
+      description={t("wastePurchaseHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Raw Material" },
-        { label: "Waste Purchase" },
+        { label: t("home"), href: "/" },
+        { label: t("rawMaterial") },
+        { label: t("wastePurchase") },
       ]}
+      exportPayload={{
+        fileName: "waste-purchases",
+        title: t("wastePurchase"),
+        headers: [t("receipt"), t("date"), t("supplier"), t("kg"), t("value"), t("paid"), t("stillToPay"), t("status")],
+        rows: rows.map((row) => [
+          row.number,
+          row.date,
+          row.personName,
+          row.totalKg,
+          row.totalAmount,
+          row.paidAmount,
+          row.outstandingAmount,
+          statusLabel(row.status),
+        ]),
+      }}
       actions={
         <PrimaryButton href="/raw-material/receiving/new">
           <Plus className="h-4 w-4" aria-hidden />
-          New receipt
+          {t("newReceipt")}
         </PrimaryButton>
       }
       summaries={
         <>
-          <SummaryCard label="Posted (this page)" value={String(posted.length)} />
-          <SummaryCard label="Posted KG" value={`${formatKg(postedKg)} KG`} tone="emerald" />
-          <SummaryCard label="Outstanding" value={formatRs(postedOutstanding)} tone="danger" />
-          <SummaryCard label="Total records" value={String(receipts.total)} tone="warning" />
+          <SummaryCard label={t("confirmedThisPage")} value={String(posted.length)} />
+          <SummaryCard label={t("confirmedKg")} value={`${formatKg(postedKg)} ${t("kg")}`} tone="emerald" />
+          <SummaryCard label={t("stillToPay")} value={formatRs(postedOutstanding)} tone="danger" />
+          <SummaryCard label={t("totalRecords")} value={String(receipts.total)} tone="warning" />
         </>
       }
       filters={
         <FilterBar
           actions={
             <OutlineButton size="sm" onClick={() => router.get("/raw-material/receiving")}>
-              Reset filters
+              {t("resetFilters")}
             </OutlineButton>
           }
         >
           <SearchInput
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
-            placeholder="Search receipt or supplier..."
-            aria-label="Search receipts"
+            placeholder={t("searchReceiptOrSupplier")}
+            aria-label={t("searchReceipts")}
           />
           <FilterSelect
-            label="Supplier"
+            label={t("supplier")}
             value={filters.person_id ?? "all"}
             onChange={(e) => applyFilters({ person_id: e.target.value === "all" ? "" : e.target.value })}
           >
-            <option value="all">All suppliers</option>
+            <option value="all">{t("allSuppliers")}</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
@@ -128,21 +145,21 @@ export function ReceivingListMysql({ receipts, filters, people, categories }: Pr
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Status"
+            label={t("status")}
             value={filters.status ?? "all"}
             onChange={(e) => applyFilters({ status: e.target.value === "all" ? "" : e.target.value })}
           >
-            <option value="all">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="posted">Posted</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="all">{t("allStatuses")}</option>
+            <option value="draft">{t("draft")}</option>
+            <option value="posted">{t("confirmed")}</option>
+            <option value="cancelled">{t("cancelled")}</option>
           </FilterSelect>
           <FilterSelect
-            label="Material"
+            label={t("material")}
             value={filters.category_id ?? "all"}
             onChange={(e) => applyFilters({ category_id: e.target.value === "all" ? "" : e.target.value })}
           >
-            <option value="all">All materials</option>
+            <option value="all">{t("allMaterials")}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -168,11 +185,11 @@ export function ReceivingListMysql({ receipts, filters, people, categories }: Pr
         columns={columns}
         rows={rows}
         rowKey={(row) => row.id}
-        emptyTitle="No plastic receipts"
-        emptyDescription="Create a draft receipt, then post it to update stock and Khata."
+        emptyTitle={t("noPlasticReceipts")}
+        emptyDescription={t("noPlasticReceiptsHelp")}
         emptyAction={
           <PrimaryButton href="/raw-material/receiving/new" size="sm">
-            New receipt
+            {t("newReceipt")}
           </PrimaryButton>
         }
       />

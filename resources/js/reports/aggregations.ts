@@ -265,7 +265,7 @@ export function wasteReport(state: FactoryState, range: DateRange) {
     totalKg: roundKg(rows.reduce((sum, row) => sum + row.kg, 0)),
     danaKg: roundKg(danaScrap.reduce((sum, row) => sum + row.kg, 0)),
     bagKg: roundKg(bagScrap.reduce((sum, row) => sum + row.kg, 0)),
-    note: "Shows scrap recorded on production batches only. Reused / sold / disposed waste stock (Phase 6) is not available.",
+    note: "Waste stock is not included in this report.",
   };
 }
 

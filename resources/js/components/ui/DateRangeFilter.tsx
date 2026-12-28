@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/labels";
 import { Input } from "./controls";
 import { OutlineButton } from "./Button";
 
@@ -19,8 +20,8 @@ type DateRangeFilterProps = {
 export function DateRangeFilter({
   value,
   onChange,
-  fromLabel = "From date",
-  toLabel = "To date",
+  fromLabel = t("fromDate"),
+  toLabel = t("toDate"),
   className,
 }: DateRangeFilterProps) {
   const clearable = Boolean(value.from || value.to);
@@ -49,9 +50,9 @@ export function DateRangeFilter({
         <OutlineButton
           size="sm"
           onClick={() => onChange({ from: "", to: "" })}
-          aria-label="Clear date range"
+          aria-label={t("clearDateRange")}
         >
-          Clear dates
+          {t("clearDates")}
         </OutlineButton>
       ) : null}
     </div>

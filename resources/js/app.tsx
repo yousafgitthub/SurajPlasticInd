@@ -6,11 +6,16 @@ import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
 import type { ComponentType, ReactNode } from "react";
 import AppLayout from "./Layouts/AppLayout";
 import GuestLayout from "./Layouts/GuestLayout";
+import { applyUiLanguage, readUiLanguage } from "./lib/uiLanguage";
 
-const appName = import.meta.env.VITE_APP_NAME ?? "New Suraj Plastic Industry";
+if (typeof window !== "undefined") {
+  applyUiLanguage(readUiLanguage());
+}
+
+const appName = "New Suraj Plastic";
 
 createInertiaApp({
-  title: (title) => (title ? `${title} · ${appName}` : appName),
+  title: (title) => (title ? `${title} | ${appName}` : appName),
   resolve: async (name) => {
     const page = (await resolvePageComponent(
       `./Pages/${name}.tsx`,

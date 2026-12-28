@@ -661,16 +661,13 @@ final class DailyClosingService
     private function missingNotes(CashAccount $account): array
     {
         $notes = [
-            'Customer invoices are not cash. Only posted cash receipts and on-invoice cash received are counted.',
-            'Bank, JazzCash, EasyPaisa and other non-cash methods are kept on the Bank Account closing, not Factory Cash.',
-            'Supplier bills are not cash until paid. Initial paid amounts on receipts/purchases have no payment method and are treated as Factory Cash.',
-            'Payroll cash is the paid amount only, not the wage payable. Unpaid expenses are excluded.',
-            'There is no internal cash-to-bank transfer document yet, so transfers cannot appear as income or expense.',
-            'Reusable waste consumption and shopping/roll bag splits are not in the product/waste stock modules yet, so those lines are zero.',
-            'Delivery/dispatch is not built. Delivered KG is zero; invoiced KG is shown separately.',
+            'A sale is not cash until the customer pays in cash. Only cash receipts and cash received on the invoice are counted.',
+            'Bank, JazzCash, EasyPaisa and other non-cash payments stay on the Bank Account closing, not Factory Cash.',
+            'A supplier bill is not cash until it is paid. Cash paid on a receipt or purchase is counted as Factory Cash.',
+            'Payroll cash is the amount paid, not the unpaid wage. Unpaid expenses are not counted.',
         ];
         if ($account->kind === 'bank') {
-            array_unshift($notes, 'This is the bank book, not counted physical cash. Do not mix it with Factory Cash.');
+            array_unshift($notes, 'This is the bank book, not counted cash in the factory. Do not mix it with Factory Cash.');
         }
 
         return $notes;

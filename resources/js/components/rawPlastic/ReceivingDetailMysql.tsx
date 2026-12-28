@@ -11,7 +11,9 @@ import {
   Table,
   useToast,
 } from "@/components/ui";
-import { formatKg, formatRs } from "@/lib/format";
+import { formatDisplayDate, formatKg, formatRs } from "@/lib/format"; 
+import { t } from "@/lib/labels";
+import { khataEntryTypeLabel, translateKhataDescription } from "@/lib/systemMessages";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { ServerReceiptDetail } from "./receivingServerTypes";
 
@@ -20,6 +22,12 @@ type Props = {
   lots: { id: number; category?: string; color: string; sorted_state: string; available_kg: number }[];
   khata: { entry_type: string; amount: string | number; note: string; entry_date: string }[];
 };
+
+function sortedStateLabel(state: string) {
+  if (state === "sorted") return t("sorted");
+  if (state === "unsorted") return t("unsorted");
+  return state;
+}
 
 export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
   const toast = useToast();
@@ -30,69 +38,69 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
     <>
       <DetailPage
         title={receipt.number}
-        description="Receipt, stock lots, and Khata entries from MySQL."
+        description={t("receiptDetailHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Waste Purchase", href: "/raw-material/receiving" },
+          { label: t("home"), href: "/" },
+          { label: t("wastePurchase"), href: "/raw-material/receiving" },
           { label: receipt.number },
         ]}
         meta={<StatusBadge status={receipt.status as "draft" | "posted" | "cancelled"} />}
         actions={
           <>
             {receipt.status === "draft" ? (
-              <PrimaryButton href={`/raw-material/receiving/${receipt.id}/edit`}>Edit draft</PrimaryButton>
+              <PrimaryButton href={`/raw-material/receiving/${receipt.id}/edit`}>{t("editDraft")}</PrimaryButton>
             ) : null}
             {receipt.status === "draft" ? (
               <OutlineButton
                 type="button"
                 processing={busy}
                 onClick={() =>
-                  router.post(`/raw-material/receiving/${receipt.id}/post`, {}, { onSuccess: () => toast.push({ tone: "success", title: "Posted" }) })
+                  router.post(`/raw-material/receiving/${receipt.id}/post`, {}, { onSuccess: () => toast.push({ tone: "success", title: t("confirmed") }) })
                 }
               >
-                Post receipt
+                {t("confirmReceipt")}
               </OutlineButton>
             ) : null}
             {receipt.status !== "cancelled" ? (
               <OutlineButton type="button" onClick={() => setConfirmCancel(true)}>
-                Cancel receipt
+                {t("cancelReceipt")}
               </OutlineButton>
             ) : null}
           </>
         }
       >
-        <p className="text-xs font-medium text-[#0f766e]">MySQL record #{receipt.id}</p>
-        <DetailPanel title="Summary">
+        <p className="text-xs font-medium text-[#0f766e]">{t("mysqlRecord").replace("{id}", String(receipt.id))}</p>
+        <DetailPanel title={t("summary")}>
           <DetailGrid
             items={[
-              { label: "Date", value: receipt.date },
+              { label: t("date"), value: formatDisplayDate(receipt.date) },
               {
-                label: "Supplier",
+                label: t("supplier"),
                 value: (
                   <Link href={`/people/khata?person=${receipt.personId}`} className="text-brand-emerald hover:underline">
                     {receipt.personName ?? "—"}
                   </Link>
                 ),
               },
-              { label: "Vehicle / reference", value: receipt.vehicleRef || "—" },
-              { label: "Total KG", value: `${formatKg(receipt.totalKg)} KG` },
-              { label: "Total value", value: formatRs(receipt.totalAmount) },
-              { label: "Paid", value: formatRs(receipt.paidAmount) },
-              { label: "Outstanding", value: formatRs(receipt.outstandingAmount) },
+              { label: t("vehicleRef"), value: receipt.vehicleRef || "—" },
+              { label: t("totalKg"), value: `${formatKg(receipt.totalKg)} ${t("kg")}` },
+              { label: t("totalValue"), value: formatRs(receipt.totalAmount) },
+              { label: t("paid"), value: formatRs(receipt.paidAmount) },
+              { label: t("stillToPay"), value: formatRs(receipt.outstandingAmount) },
             ]}
           />
         </DetailPanel>
 
-        <DetailPanel title="Material lines">
+        <DetailPanel title={t("materialLines")}>
           <Table>
             <thead>
               <tr>
-                <th>Material</th>
-                <th>Color</th>
-                <th>State</th>
-                <th className="text-right">KG</th>
-                <th className="text-right">Rate</th>
-                <th className="text-right">Amount</th>
+                <th>{t("material")}</th>
+                <th>{t("color")}</th>
+                <th>{t("state")}</th>
+                <th className="text-right">{t("kg")}</th>
+                <th className="text-right">{t("rate")}</th>
+                <th className="text-right">{t("amount")}</th>
               </tr>
             </thead>
             <tbody>
@@ -100,7 +108,7 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
                 <tr key={line.id}>
                   <td>{line.categoryName}</td>
                   <td>{line.color}</td>
-                  <td className="capitalize">{line.sortedState}</td>
+                  <td className="capitalize">{sortedStateLabel(line.sortedState)}</td>
                   <td className="text-right">{formatKg(line.qtyKg)}</td>
                   <td className="text-right">{formatRs(line.ratePerKg)}</td>
                   <td className="text-right">{formatRs(line.amount)}</td>
@@ -111,14 +119,14 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
         </DetailPanel>
 
         {lots.length > 0 && (
-          <DetailPanel title="Stock lots">
+          <DetailPanel title={t("stockLots")}>
             <Table>
               <thead>
                 <tr>
-                  <th>Material</th>
-                  <th>Color</th>
-                  <th>State</th>
-                  <th className="text-right">Available KG</th>
+                  <th>{t("material")}</th>
+                  <th>{t("color")}</th>
+                  <th>{t("state")}</th>
+                  <th className="text-right">{t("availableKgShort")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -126,7 +134,7 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
                   <tr key={lot.id}>
                     <td>{lot.category}</td>
                     <td>{lot.color}</td>
-                    <td className="capitalize">{lot.sorted_state}</td>
+                    <td className="capitalize">{sortedStateLabel(lot.sorted_state)}</td>
                     <td className="text-right">{formatKg(lot.available_kg)}</td>
                   </tr>
                 ))}
@@ -136,21 +144,21 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
         )}
 
         {khata.length > 0 && (
-          <DetailPanel title="Khata entries">
+          <DetailPanel title={t("khataEntries")}>
             <Table>
               <thead>
                 <tr>
-                  <th>Type</th>
-                  <th className="text-right">Amount</th>
-                  <th>Note</th>
+                  <th>{t("type")}</th>
+                  <th className="text-right">{t("amount")}</th>
+                  <th>{t("note")}</th>
                 </tr>
               </thead>
               <tbody>
                 {khata.map((entry, i) => (
                   <tr key={i}>
-                    <td className="capitalize">{entry.entry_type}</td>
+                    <td>{khataEntryTypeLabel(entry.entry_type)}</td>
                     <td className="text-right">{formatRs(Number(entry.amount))}</td>
-                    <td>{entry.note}</td>
+                    <td>{translateKhataDescription(entry.note)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -161,9 +169,9 @@ export function ReceivingDetailMysql({ receipt, lots, khata }: Props) {
 
       <ConfirmationDialog
         open={confirmCancel}
-        title="Cancel receipt?"
-        description="Posted receipts reverse stock and remove linked Khata rows. History is preserved."
-        confirmLabel="Cancel receipt"
+        title={t("cancelReceiptQuestion")}
+        description={t("cancelReceiptHelp")}
+        confirmLabel={t("cancelReceipt")}
         tone="danger"
         busy={busy}
         onConfirm={() => router.post(`/raw-material/receiving/${receipt.id}/cancel`)}

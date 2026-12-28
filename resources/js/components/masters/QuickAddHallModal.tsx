@@ -4,6 +4,8 @@ import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
 import type { DanaHallOption } from "@/components/dana/danaProductionTypes";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type Props = {
   open: boolean;
@@ -62,8 +64,8 @@ export function QuickAddHallModal({
   return (
     <Modal
       open={open}
-      title="Add production hall"
-      description="Creates an active production hall for production, expenses, and bag batches."
+      title={t("addProductionHall")}
+      description={t("quickHallHelp")}
       onClose={() => {
         reset();
         onClose();
@@ -71,10 +73,10 @@ export function QuickAddHallModal({
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-hall-form" processing={processing}>
-            Save hall
+            {t("saveHall")}
           </PrimaryButton>
         </>
       }
@@ -82,10 +84,10 @@ export function QuickAddHallModal({
       <form id="quick-add-hall-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
-        <Field label="Production hall name" htmlFor="quick-hall-name" error={errors.name} required>
+        <Field label={t("hallName")} htmlFor="quick-hall-name" error={errors.name} required>
           <Input
             id="quick-hall-name"
             value={name}

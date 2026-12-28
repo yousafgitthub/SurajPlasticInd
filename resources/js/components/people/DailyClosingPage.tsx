@@ -17,7 +17,10 @@ import {
   Textarea,
 } from "@/components/ui";
 import { formatKg, formatRs } from "@/lib/format";
-import { downloadReportCsv, downloadReportPdf } from "@/lib/reportDownload";
+import { simpleFieldError } from "@/lib/simpleFieldError";
+import { t } from "@/lib/labels";
+import { translateSystemMessage } from "@/lib/systemMessages";
+import { downloadReportCsv, downloadReportExcel, downloadReportPdf } from "@/lib/reportDownload";
 
 type CashLine = {
   type: string;
@@ -62,12 +65,13 @@ type Report = {
   audits: { id: number; action: string; reason: string | null; performedBy: string | null; performedAt: string | null }[];
 };
 
-const statusLabel: Record<string, string> = {
-  not_closed: "Not Closed",
-  draft: "Draft",
-  closed: "Closed",
-  reopened: "Reopened",
-};
+function closingStatusLabel(status: string): string {
+  if (status === "draft") return t("draft");
+  if (status === "not_closed") return t("notClosed");
+  if (status === "closed") return t("closed");
+  if (status === "reopened") return t("reopened");
+  return status;
+}
 
 function statusVariant(status: string): "neutral" | "success" | "warning" | "danger" | "info" {
   if (status === "closed") return "success";
@@ -76,10 +80,18 @@ function statusVariant(status: string): "neutral" | "success" | "warning" | "dan
   return "neutral";
 }
 
+function displayDifferenceLabel(label: string | null): string | undefined {
+  if (!label) return undefined;
+  if (label === "Balanced" || label === t("balanced")) return t("balanced");
+  if (label === "Cash Short" || label === t("cashShort")) return t("cashShort");
+  if (label === "Cash Excess" || label === t("cashExcess")) return t("cashExcess");
+  return label;
+}
+
 function differenceTone(label: string | null): "emerald" | "danger" | "warning" | "default" {
-  if (label === "Balanced") return "emerald";
-  if (label === "Cash Short") return "danger";
-  if (label === "Cash Excess") return "warning";
+  if (label === "Balanced" || label === t("balanced")) return "emerald";
+  if (label === "Cash Short" || label === t("cashShort")) return "danger";
+  if (label === "Cash Excess" || label === t("cashExcess")) return "warning";
   return "default";
 }
 
@@ -104,49 +116,52 @@ export function DailyClosingPage({ report }: { report: Report }) {
 
   const actualNumber = form.data.actual_closing_balance === "" ? null : Number(form.data.actual_closing_balance);
   const liveDifference = actualNumber === null || Number.isNaN(actualNumber) ? null : actualNumber - report.expectedClosing;
-  const liveLabel = liveDifference === null ? null : Math.abs(liveDifference) < 0.01 ? "Balanced" : liveDifference < 0 ? "Cash Short" : "Cash Excess";
+  const liveLabel = liveDifference === null ? null : Math.abs(liveDifference) < 0.01 ? t("balanced") : liveDifference < 0 ? t("cashShort") : t("cashExcess");
   const needsReason = liveDifference !== null && Math.abs(liveDifference) >= 0.01;
   const allowOpeningEdit = !report.frozen && (report.opening.source === "configured" || report.opening.source === "missing");
 
   const exportPayload = {
     fileName: `daily-closing-${report.account.code}-${report.date}`,
-    title: `Daily Closing — ${report.account.name}`,
+    title: `${t("dailyClosing")} — ${report.account.name}`,
     range: { from: report.date, to: report.date },
-    headers: ["Line", "Amount (PKR)"],
+    headers: [t("line"), t("amount")],
     rows: [
-      ["Opening cash", formatRs(report.opening.balance)],
-      ["Cash received", formatRs(report.received)],
-      ["Cash paid", formatRs(report.paid)],
-      ["Expected closing", formatRs(report.expectedClosing)],
-      ["Actual counted", formatRs(actualNumber ?? report.actualClosing ?? 0)],
-      ["Difference", formatRs(liveDifference ?? report.difference ?? 0)],
+      [t("openingCash"), formatRs(report.opening.balance)],
+      [t("cashReceived"), formatRs(report.received)],
+      [t("cashPaid"), formatRs(report.paid)],
+      [t("expectedClosing"), formatRs(report.expectedClosing)],
+      [t("actualCounted"), formatRs(actualNumber ?? report.actualClosing ?? 0)],
+      [t("difference"), formatRs(liveDifference ?? report.difference ?? 0)],
     ],
-    totalRow: ["Status", statusLabel[report.status] ?? report.status],
+    totalRow: [t("status"), closingStatusLabel(report.status)],
   };
 
   return (
     <ListingPage
-      title="Daily Closing"
-      description="Count factory cash, review the day's work, and keep a permanent closing record from posted MySQL transactions."
-      breadcrumbs={[{ label: "People & Finance" }, { label: "Daily Closing" }]}
+      title={t("dailyClosing")}
+      description={t("dailyClosingHelp")}
+      breadcrumbs={[{ label: t("home"), href: "/" }, { label: t("peopleAndFinance") }, { label: t("dailyClosing") }]}
       actions={
         <div className="flex flex-wrap gap-2">
-          <OutlineButton href="/people/daily-closing/history">History</OutlineButton>
+          <OutlineButton href="/people/daily-closing/history">{t("history")}</OutlineButton>
+          <OutlineButton type="button" onClick={() => downloadReportExcel(exportPayload)}>
+            {t("excel")}
+          </OutlineButton>
           <OutlineButton type="button" onClick={() => downloadReportCsv(exportPayload)}>
-            CSV
+            {t("csv")}
           </OutlineButton>
           <OutlineButton type="button" onClick={() => downloadReportPdf(exportPayload)}>
-            PDF
+            {t("pdf")}
           </OutlineButton>
           <OutlineButton type="button" onClick={() => window.print()}>
             <Printer className="h-4 w-4" aria-hidden />
-            Print
+            {t("print")}
           </OutlineButton>
         </div>
       }
       filters={
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Business date" htmlFor="closing-date">
+          <Field label={t("businessDate")} htmlFor="closing-date">
             <Input
               id="closing-date"
               type="date"
@@ -154,7 +169,7 @@ export function DailyClosingPage({ report }: { report: Report }) {
               onChange={(event) => visit(event.target.value, report.account.id)}
             />
           </Field>
-          <FilterSelect label="Account" value={String(report.account.id)} onChange={(event) => visit(report.date, Number(event.target.value))}>
+          <FilterSelect label={t("account")} value={String(report.account.id)} onChange={(event) => visit(report.date, Number(event.target.value))}>
             {report.accounts.map((account) => (
               <option key={account.id} value={account.id}>
                 {account.name}
@@ -165,41 +180,41 @@ export function DailyClosingPage({ report }: { report: Report }) {
       }
       summaries={
         <>
-          <SummaryCard label="Status" value={<Badge variant={statusVariant(report.status)}>{statusLabel[report.status] ?? report.status}</Badge>} />
-          <SummaryCard label="Opening cash" value={formatRs(report.opening.balance)} />
-          <SummaryCard label="Cash received" value={<span className="text-brand-blue">{formatRs(report.received)}</span>} tone="blue" />
-          <SummaryCard label="Cash paid" value={<span className="text-brand-danger">{formatRs(report.paid)}</span>} tone="danger" />
-          <SummaryCard label="Expected closing" value={formatRs(report.expectedClosing)} />
+          <SummaryCard label={t("status")} value={<Badge variant={statusVariant(report.status)}>{closingStatusLabel(report.status)}</Badge>} />
+          <SummaryCard label={t("openingCash")} value={formatRs(report.opening.balance)} />
+          <SummaryCard label={t("cashReceived")} value={<span className="text-brand-success">{formatRs(report.received)}</span>} tone="emerald" />
+          <SummaryCard label={t("cashPaid")} value={<span className="text-brand-danger">{formatRs(report.paid)}</span>} tone="danger" />
+          <SummaryCard label={t("expectedClosing")} value={formatRs(report.expectedClosing)} />
           <SummaryCard
-            label="Actual counted"
+            label={t("actualCounted")}
             value={formatRs(actualNumber ?? report.actualClosing ?? 0)}
-            hint={report.actualClosing === null && actualNumber === null ? "Not entered" : undefined}
+            hint={report.actualClosing === null && actualNumber === null ? t("notEntered") : undefined}
           />
           <SummaryCard
-            label="Difference"
+            label={t("difference")}
             value={<span className={liveLabel === "Cash Short" ? "text-brand-danger" : liveLabel === "Cash Excess" ? "text-brand-warning" : "text-brand-emerald"}>{formatRs(liveDifference ?? report.difference ?? 0)}</span>}
-            hint={liveLabel ?? report.differenceLabel ?? undefined}
+            hint={liveLabel ?? displayDifferenceLabel(report.differenceLabel)}
             tone={differenceTone(liveLabel ?? report.differenceLabel)}
           />
-          <SummaryCard label="Account" value={report.account.name} hint={report.account.kind === "cash" ? "Physical cash" : "Bank / digital"} />
+          <SummaryCard label={t("account")} value={report.account.name} hint={report.account.kind === "cash" ? t("cash") : t("bank")} />
         </>
       }
     >
       <div className="report-print-area space-y-4">
         {report.opening.warning ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{report.opening.warning}</div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{translateSystemMessage(report.opening.warning)}</div>
         ) : null}
         {report.frozen ? (
           <p className="text-sm text-brand-muted">
-            Closed by {report.closedBy ?? "—"} at {report.closedAt ?? "—"}. Figures below are the saved snapshot.
+            {t("closedBySnapshot").replace("{name}", report.closedBy ?? "—")} {report.closedAt ?? ""}
           </p>
         ) : null}
 
         <section className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
-          <h2 className="mb-3 text-sm font-semibold text-brand-text">Cash count</h2>
+          <h2 className="mb-3 text-sm font-semibold text-brand-text">{t("cashCount")}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {allowOpeningEdit ? (
-              <Field label="Opening cash" htmlFor="opening_balance" hint="Used only when there is no previous closing.">
+              <Field label={t("openingCash")} htmlFor="opening_balance" hint={t("openingCashHint")} error={form.errors.opening_balance}>
                 <NumericInput
                   id="opening_balance"
                   value={form.data.opening_balance}
@@ -209,11 +224,11 @@ export function DailyClosingPage({ report }: { report: Report }) {
               </Field>
             ) : (
               <p className="text-sm">
-                Opening from {report.opening.previousDate ?? "configured balance"}
+                {t("openingFrom")} {report.opening.previousDate ?? t("configuredBalance")}
                 <span className="block font-semibold tabular-nums">{formatRs(report.opening.balance)}</span>
               </p>
             )}
-            <Field label="Actual counted cash" htmlFor="actual_closing_balance" required>
+            <Field label={t("actualCountedCash")} htmlFor="actual_closing_balance" required error={form.errors.actual_closing_balance}>
               <NumericInput
                 id="actual_closing_balance"
                 value={form.data.actual_closing_balance}
@@ -222,9 +237,10 @@ export function DailyClosingPage({ report }: { report: Report }) {
               />
             </Field>
             <Field
-              label="Difference explanation"
+              label={t("differenceExplanation")}
               htmlFor="difference_reason"
-              hint={needsReason ? "Required when cash is short or excess." : "Optional when balanced."}
+              hint={needsReason ? t("reasonRequiredCashDiff") : t("optional")}
+              error={form.errors.difference_reason}
               className="sm:col-span-2"
             >
               <Textarea
@@ -236,25 +252,27 @@ export function DailyClosingPage({ report }: { report: Report }) {
               />
             </Field>
           </div>
-          {form.errors.form ? <p className="mt-3 text-sm text-brand-danger">{form.errors.form}</p> : null}
+          {(form.errors as Record<string, string | undefined>).form ? (
+            <p className="mt-3 text-sm text-brand-danger">{simpleFieldError((form.errors as Record<string, string | undefined>).form)}</p>
+          ) : null}
           <div className="mt-4 flex flex-wrap gap-2">
             {report.canClose ? (
               <>
-                <SecondaryButton type="button" disabled={form.processing} onClick={() => form.post("/people/daily-closing")}>
-                  Save draft
+                <SecondaryButton type="button" processing={form.processing} onClick={() => form.post("/people/daily-closing")}>
+                  {t("saveForLater")}
                 </SecondaryButton>
-                <PrimaryButton type="button" disabled={form.processing || actualNumber === null} onClick={() => setCloseOpen(true)}>
-                  Close day
+                <PrimaryButton type="button" processing={form.processing} disabled={actualNumber === null} onClick={() => setCloseOpen(true)}>
+                  {t("closeDay")}
                 </PrimaryButton>
               </>
             ) : null}
             {report.canReopen && isAdmin && report.closingId ? (
               <>
-                <Field label="Reopening reason" htmlFor="reopen_reason" required className="w-full sm:col-span-2">
+                <Field label={t("reopeningReason")} htmlFor="reopen_reason" required error={form.errors.reason} className="w-full sm:col-span-2">
                   <Textarea id="reopen_reason" rows={2} value={form.data.reason} onChange={(event) => form.setData("reason", event.target.value)} />
                 </Field>
-                <OutlineButton type="button" onClick={() => setReopenOpen(true)} disabled={!form.data.reason.trim()}>
-                  Reopen day
+                <OutlineButton type="button" onClick={() => setReopenOpen(true)} disabled={!form.data.reason.trim() || form.processing}>
+                  {t("reopenDay")}
                 </OutlineButton>
               </>
             ) : null}
@@ -262,58 +280,58 @@ export function DailyClosingPage({ report }: { report: Report }) {
         </section>
 
         <CashSection
-          title="Cash received"
-          totalLabel="Total received"
+          title={t("cashReceived")}
+          totalLabel={t("total")}
           rows={report.cashIn}
-          empty="No cash received on this date"
-          amountClass="text-brand-blue"
+          empty={t("noCashReceivedDate")}
+          amountClass="text-brand-success"
         />
         <CashSection
-          title="Cash paid"
-          totalLabel="Total paid"
+          title={t("cashPaid")}
+          totalLabel={t("totalPaid")}
           rows={report.cashOut}
-          empty="No cash paid on this date"
+          empty={t("noCashPaidDate")}
           amountClass="text-brand-danger"
         />
 
         <section className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
-          <h2 className="mb-3 text-sm font-semibold text-brand-text">Factory operations</h2>
+          <h2 className="mb-3 text-sm font-semibold text-brand-text">{t("factoryOperations")}</h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <OpBlock title="Raw material" items={[
-              ["Received", `${formatKg(report.operations.raw.receivedKg)} KG`],
-              ["Purchases", formatRs(report.operations.raw.purchaseAmount)],
-              ["Supplier payments", formatRs(report.operations.raw.supplierPayments)],
+            <OpBlock title={t("rawMaterial")} items={[
+              [t("received"), `${formatKg(report.operations.raw.receivedKg)} ${t("kg")}`],
+              [t("purchases"), formatRs(report.operations.raw.purchaseAmount)],
+              [t("supplierPayments"), formatRs(report.operations.raw.supplierPayments)],
             ]} />
-            <OpBlock title="Dana production" items={[
-              ["Produced", `${formatKg(report.operations.dana.producedKg)} KG`],
-              ["Raw consumed", `${formatKg(report.operations.dana.rawConsumedKg)} KG`],
-              ["Waste consumed", `${formatKg(report.operations.dana.wasteConsumedKg)} KG`],
+            <OpBlock title={t("danaProduction")} items={[
+              [t("produced"), `${formatKg(report.operations.dana.producedKg)} ${t("kg")}`],
+              [t("rawConsumed"), `${formatKg(report.operations.dana.rawConsumedKg)} ${t("kg")}`],
+              [t("wasteConsumed"), `${formatKg(report.operations.dana.wasteConsumedKg)} ${t("kg")}`],
             ]} />
-            <OpBlock title="Bag production" items={[
-              ["Finished", `${formatKg(report.operations.bags.producedKg)} KG`],
-              ["Shopping bags", `${formatKg(report.operations.bags.shoppingKg)} KG`],
-              ["Roll bags", `${formatKg(report.operations.bags.rollKg)} KG`],
-              ["Dana consumed", `${formatKg(report.operations.bags.danaConsumedKg)} KG`],
-              ["Waste generated", `${formatKg(report.operations.bags.wasteGeneratedKg)} KG`],
+            <OpBlock title={t("bagProduction")} items={[
+              [t("finishedKg"), `${formatKg(report.operations.bags.producedKg)} ${t("kg")}`],
+              [t("shoppingBags"), `${formatKg(report.operations.bags.shoppingKg)} ${t("kg")}`],
+              [t("rollBags"), `${formatKg(report.operations.bags.rollKg)} ${t("kg")}`],
+              [t("danaConsumed"), `${formatKg(report.operations.bags.danaConsumedKg)} ${t("kg")}`],
+              [t("wasteGenerated"), `${formatKg(report.operations.bags.wasteGeneratedKg)} ${t("kg")}`],
             ]} />
-            <OpBlock title="Sales" items={[
-              ["Invoices", String(report.operations.sales.invoiceCount)],
-              ["Invoiced", `${formatKg(report.operations.sales.invoicedKg)} KG`],
-              ["Invoice amount", formatRs(report.operations.sales.invoicedAmount)],
-              ["Delivered", `${formatKg(report.operations.sales.deliveredKg)} KG`],
-              ["Pending orders", String(report.operations.sales.pendingOrders)],
+            <OpBlock title={t("sales")} items={[
+              [t("invoices"), String(report.operations.sales.invoiceCount)],
+              [t("invoiced"), `${formatKg(report.operations.sales.invoicedKg)} ${t("kg")}`],
+              [t("invoiceAmount"), formatRs(report.operations.sales.invoicedAmount)],
+              [t("delivered"), `${formatKg(report.operations.sales.deliveredKg)} ${t("kg")}`],
+              [t("pendingOrders"), String(report.operations.sales.pendingOrders)],
             ]} />
-            <OpBlock title="Payroll paid" items={[
-              ["Daily wages", formatRs(report.operations.payroll.dailyPaid)],
-              ["Monthly salary", formatRs(report.operations.payroll.monthlyPaid)],
-              ["Total paid", formatRs(report.operations.payroll.totalPaid)],
+            <OpBlock title={t("payrollPaid")} items={[
+              [t("dailyWages"), formatRs(report.operations.payroll.dailyPaid)],
+              [t("monthlySalary"), formatRs(report.operations.payroll.monthlyPaid)],
+              [t("totalPaid"), formatRs(report.operations.payroll.totalPaid)],
             ]} />
           </div>
         </section>
 
         {report.audits.length > 0 ? (
           <section className="rounded-xl border border-brand-border bg-white p-4 shadow-card">
-            <h2 className="mb-3 text-sm font-semibold text-brand-text">Audit trail</h2>
+            <h2 className="mb-3 text-sm font-semibold text-brand-text">{t("auditTrail")}</h2>
             <ul className="space-y-1 text-sm">
               {report.audits.map((audit) => (
                 <li key={audit.id}>
@@ -328,16 +346,16 @@ export function DailyClosingPage({ report }: { report: Report }) {
 
         <ul className="list-disc space-y-1 pl-5 text-sm text-brand-muted">
           {report.missingNotes.map((note) => (
-            <li key={note}>{note}</li>
+            <li key={note}>{translateSystemMessage(note)}</li>
           ))}
         </ul>
       </div>
 
       <ConfirmationDialog
         open={closeOpen}
-        title="Close this business day?"
-        description="The cash snapshot will be saved and money documents for this date cannot be changed until an administrator reopens the day."
-        confirmLabel="Close day"
+        title={t("closeThisDay")}
+        description={t("closeThisDayHelp")}
+        confirmLabel={t("closeDay")}
         tone="primary"
         busy={form.processing}
         onCancel={() => setCloseOpen(false)}
@@ -347,9 +365,9 @@ export function DailyClosingPage({ report }: { report: Report }) {
       />
       <ConfirmationDialog
         open={reopenOpen}
-        title="Reopen this closed day?"
-        description="The existing closing stays in history. Enter a reason, then close again after any corrections."
-        confirmLabel="Reopen"
+        title={t("reopenThisDay")}
+        description={t("reopenThisDayHelp")}
+        confirmLabel={t("reopen")}
         tone="danger"
         busy={form.processing}
         onCancel={() => setReopenOpen(false)}
@@ -397,10 +415,10 @@ function CashTable({ rows, empty }: { rows: CashLine[]; empty: string }) {
   return (
     <DataTable
       columns={[
-        { id: "number", header: "Document", cell: (row) => <Link href={row.href} className="font-semibold text-brand-emerald hover:underline">{row.number}</Link> },
-        { id: "person", header: "Person / category", cell: (row) => row.person },
-        { id: "method", header: "Method", cell: (row) => row.method },
-        { id: "amount", header: "Amount", align: "right", cell: (row) => formatRs(row.amount) },
+        { id: "number", header: t("document"), cell: (row) => <Link href={row.href} className="font-semibold text-brand-emerald hover:underline">{row.number}</Link> },
+        { id: "person", header: t("personOrCategory"), cell: (row) => row.person },
+        { id: "method", header: t("method"), cell: (row) => row.method },
+        { id: "amount", header: t("amount"), align: "right", cell: (row) => formatRs(row.amount) },
       ]}
       rows={rows}
       rowKey={(row) => `${row.type}-${row.number}`}

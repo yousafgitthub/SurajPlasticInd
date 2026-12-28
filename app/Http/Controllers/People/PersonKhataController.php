@@ -29,6 +29,14 @@ class PersonKhataController extends Controller
         if (! in_array($type, ['all', 'purchases', 'sales', 'payments'], true)) {
             $type = 'all';
         }
+        $side = strtolower(trim((string) $request->get('side', 'all')));
+        if (! in_array($side, ['all', 'customers', 'suppliers'], true)) {
+            $side = 'all';
+        }
+        $sort = strtolower(trim((string) $request->get('sort', 'name')));
+        if (! in_array($sort, ['name', 'balance'], true)) {
+            $sort = 'name';
+        }
 
         $balances = KhataEntry::query()
             ->select('person_id')
@@ -36,8 +44,14 @@ class PersonKhataController extends Controller
             ->selectRaw(KhataTransactionService::PayableRemainingSql.' as payable_remaining')
             ->selectRaw(KhataTransactionService::TotalSql.' as total')
             ->selectRaw(KhataTransactionService::PaidSql.' as paid')
-            ->groupBy('person_id')
-            ->havingRaw(KhataTransactionService::ReceivableRemainingSql.' > 0 OR '.KhataTransactionService::PayableRemainingSql.' > 0');
+            ->groupBy('person_id');
+        if ($side === 'customers') {
+            $balances->havingRaw(KhataTransactionService::ReceivableRemainingSql.' > 0');
+        } elseif ($side === 'suppliers') {
+            $balances->havingRaw(KhataTransactionService::PayableRemainingSql.' > 0');
+        } else {
+            $balances->havingRaw(KhataTransactionService::ReceivableRemainingSql.' > 0 OR '.KhataTransactionService::PayableRemainingSql.' > 0');
+        }
 
         $peopleQuery = Person::query()
             ->joinSub($balances, 'khata_balances', 'khata_balances.person_id', '=', 'mis_people.id')
@@ -46,10 +60,25 @@ class PersonKhataController extends Controller
             ->selectRaw('khata_balances.payable_remaining as payable_remaining')
             ->selectRaw('khata_balances.total as total')
             ->selectRaw('khata_balances.paid as paid')
-            ->orderBy('mis_people.name')
-            ->orderBy('mis_people.id');
+            ->selectRaw("(SELECT MAX(entry_date) FROM mis_khata_entries AS last_pay WHERE last_pay.person_id = mis_people.id AND last_pay.entry_type IN ('receipt', 'payment')) as last_payment_date");
+        if ($sort === 'balance') {
+            $peopleQuery
+                ->orderByRaw('ABS(khata_balances.receivable_remaining - khata_balances.payable_remaining) DESC')
+                ->orderBy('mis_people.name')
+                ->orderBy('mis_people.id');
+        } else {
+            $peopleQuery->orderBy('mis_people.name')->orderBy('mis_people.id');
+        }
         if ($q !== '') {
             $peopleQuery->where('mis_people.name', 'like', '%'.$q.'%');
+        }
+
+        $summaryRows = (clone $peopleQuery)->get();
+        $youWillReceive = 0.0;
+        $youWillPay = 0.0;
+        foreach ($summaryRows as $summaryPerson) {
+            $youWillReceive += max((float) $summaryPerson->getAttribute('receivable_remaining'), 0);
+            $youWillPay += max((float) $summaryPerson->getAttribute('payable_remaining'), 0);
         }
 
         $people = $peopleQuery
@@ -66,6 +95,9 @@ class PersonKhataController extends Controller
                     'payableRemaining' => $payable,
                     'remaining' => round(max($receivable, 0) + max($payable, 0), 2),
                     'total' => round((float) $person->getAttribute('total'), 2),
+                    'lastPaymentDate' => $person->getAttribute('last_payment_date')
+                        ? substr((string) $person->getAttribute('last_payment_date'), 0, 10)
+                        : null,
                 ];
             });
 
@@ -95,10 +127,16 @@ class PersonKhataController extends Controller
         return Inertia::render('people/khata', [
             'people' => $people,
             'ledger' => $ledger,
+            'summaries' => [
+                'youWillReceive' => round($youWillReceive, 2),
+                'youWillPay' => round($youWillPay, 2),
+            ],
             'filters' => [
                 'person' => $personId > 0 ? (string) $personId : '',
                 'q' => $q,
                 'type' => $type,
+                'side' => $side,
+                'sort' => $sort,
             ],
         ]);
     }
@@ -157,6 +195,8 @@ class PersonKhataController extends Controller
                 'person' => $person->id,
                 'q' => $request->get('q'),
                 'type' => $request->get('type', 'all'),
+                'side' => $request->get('side', 'all'),
+                'sort' => $request->get('sort', 'name'),
             ])
             ->with('status', 'Payment saved.');
     }

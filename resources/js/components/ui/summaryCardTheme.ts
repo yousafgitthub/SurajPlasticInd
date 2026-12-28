@@ -35,13 +35,32 @@ export type SummaryTone = "default" | "emerald" | "blue" | "warning" | "danger";
 export const toneToAccent: Record<SummaryTone, SummaryAccent> = {
   default: "slate",
   emerald: "green",
-  blue: "blue",
+  blue: "slate",
   warning: "orange",
   danger: "rose",
 };
 
-export function resolveSummaryAccent(tone: SummaryTone, accent?: SummaryAccent): SummaryAccent {
-  return accent ?? toneToAccent[tone];
+const meaningFromAccent: Record<string, SummaryAccent> = {
+  slate: "slate",
+  emerald: "green",
+  green: "green",
+  teal: "green",
+  orange: "orange",
+  amber: "orange",
+  warning: "orange",
+  rose: "rose",
+  danger: "rose",
+  blue: "slate",
+  cyan: "slate",
+  indigo: "slate",
+  violet: "slate",
+};
+
+export function resolveSummaryAccent(tone: SummaryTone, accent?: string): SummaryAccent {
+  if (accent && meaningFromAccent[accent]) {
+    return meaningFromAccent[accent];
+  }
+  return toneToAccent[tone] ?? "slate";
 }
 
 /** Label-aware default icon when callers do not pass one. */

@@ -4,6 +4,8 @@ import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
 import type { DanaCategoryOption } from "@/components/dana/danaProductionTypes";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type Purpose = "good" | "scrap";
 
@@ -63,11 +65,11 @@ export function QuickAddDanaCategoryModal({ open, purpose, onClose, onCreated, i
     );
   };
 
-  const title = purpose === "scrap" ? "Add scrap type" : "Add data type";
+  const title = purpose === "scrap" ? t("addScrapType") : t("addDataType");
   const description =
     purpose === "scrap"
-      ? "Creates an active scrap / waste category for Dana production batches."
-      : "Creates an active good Dana output type (Washing Dana stock).";
+      ? t("quickScrapCategoryHelp")
+      : t("quickDanaCategoryHelp");
 
   return (
     <Modal
@@ -81,10 +83,10 @@ export function QuickAddDanaCategoryModal({ open, purpose, onClose, onCreated, i
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-dana-category-form" processing={processing}>
-            Save
+            {t("save")}
           </PrimaryButton>
         </>
       }
@@ -92,11 +94,11 @@ export function QuickAddDanaCategoryModal({ open, purpose, onClose, onCreated, i
       <form id="quick-add-dana-category-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
         <Field
-          label={purpose === "scrap" ? "Scrap / waste type name" : "Data type name"}
+          label={purpose === "scrap" ? t("scrapType") : t("dataType")}
           htmlFor="quick-dana-cat-name"
           error={errors.name}
           required
@@ -104,7 +106,7 @@ export function QuickAddDanaCategoryModal({ open, purpose, onClose, onCreated, i
           <Input id="quick-dana-cat-name" value={name} onChange={(event) => setName(event.target.value)} required />
         </Field>
         {purpose === "good" ? (
-          <Field label="Default color label" htmlFor="quick-dana-default-color" error={errors.default_color} required hint="Applied when this type is chosen; you can change color per line.">
+          <Field label={t("defaultColorLabel")} htmlFor="quick-dana-default-color" error={errors.default_color} required hint={t("appliedWhenTypeChosen")}>
             <Input
               id="quick-dana-default-color"
               value={defaultColor}

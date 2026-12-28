@@ -11,9 +11,17 @@ import {
   Table,
   useToast,
 } from "@/components/ui";
-import { formatPkr } from "@/lib/format";
+import { formatDisplayDate, formatPkr } from "@/lib/format"; 
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { t } from "@/lib/labels";
+import { khataEntryTypeLabel, paymentTargetTypeLabel, translateStockNote, uiErrorMessage } from "@/lib/systemMessages";
 import type { PaymentDetail } from "./salesMysqlTypes";
+
+function methodLabel(method: string) {
+  if (method === "cash") return t("cash");
+  if (method === "bank") return t("bank");
+  return method;
+}
 
 export function PaymentDetailMysql({
   payment,
@@ -30,16 +38,16 @@ export function PaymentDetailMysql({
     <>
       <DetailPage
         title={payment.number}
-        description="One khata row per posted payment document, plus allocations to invoices or supplier bills."
+        description={t("paymentDetailHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Payments", href: "/sales/payments" },
+          { label: t("home"), href: "/" },
+          { label: t("payments"), href: "/sales/payments" },
           { label: payment.number },
         ]}
         meta={<StatusBadge status={payment.status as "draft" | "posted" | "cancelled"} />}
         actions={
           <>
-            {payment.status === "draft" ? <PrimaryButton href={`/sales/payments/${payment.id}/edit`}>Edit draft</PrimaryButton> : null}
+            {payment.status === "draft" ? <PrimaryButton href={`/sales/payments/${payment.id}/edit`}>{t("editDraft")}</PrimaryButton> : null}
             {payment.status === "draft" ? (
               <PrimaryButton
                 type="button"
@@ -47,57 +55,57 @@ export function PaymentDetailMysql({
                 onClick={() =>
                   router.post(`/sales/payments/${payment.id}/post`, {}, {
                     onError: (errors) =>
-                      toast.push({ tone: "danger", title: typeof errors.payment === "string" ? errors.payment : "Post failed." }),
+                      toast.push({ tone: "danger", title: typeof errors.payment === "string" ? uiErrorMessage(errors.payment, t("couldNotSavePayment")) : t("couldNotSavePayment") }),
                   })
                 }
               >
-                Post
+                {t("confirmPayment")}
               </PrimaryButton>
             ) : null}
             {payment.status !== "cancelled" ? (
               <OutlineButton type="button" onClick={() => setConfirmCancel(true)}>
-                Cancel
+                {t("cancelPayment")}
               </OutlineButton>
             ) : null}
           </>
         }
       >
         <div className="space-y-4">
-          <DetailPanel title="Header">
+          <DetailPanel title={t("basicDetails")}>
             <DetailGrid
               items={[
-                { label: "Date", value: payment.date },
-                { label: "Person", value: payment.personName ?? "—" },
-                { label: "Direction", value: payment.direction === "in" ? "Receipt in" : "Payment out" },
-                { label: "Method", value: payment.method },
-                { label: "Reference", value: payment.reference || "—" },
+                { label: t("date"), value: formatDisplayDate(payment.date) },
+                { label: t("person"), value: payment.personName ?? "—" },
+                { label: t("direction"), value: payment.direction === "in" ? t("moneyReceived") : t("moneyPaid") },
+                { label: t("method"), value: methodLabel(payment.method) },
+                { label: t("reference"), value: payment.reference || "—" },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Amounts">
+          <DetailPanel title={t("amounts")}>
             <DetailGrid
               items={[
-                { label: "Amount", value: formatPkr(payment.amount) },
-                { label: "Unallocated", value: formatPkr(payment.unallocatedAmount) },
+                { label: t("amount"), value: formatPkr(payment.amount) },
+                { label: t("amountLeft"), value: formatPkr(payment.unallocatedAmount) },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Allocations">
+          <DetailPanel title={t("billsForThisPayment")}>
             {payment.allocations.length === 0 ? (
-              <p className="text-sm text-brand-muted">No allocations on this document.</p>
+              <p className="text-sm text-brand-muted">{t("noAllocations")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>Document</th>
-                    <th className="text-right">Amount</th>
+                    <th>{t("type")}</th>
+                    <th>{t("document")}</th>
+                    <th className="text-right">{t("amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {payment.allocations.map((line) => (
                     <tr key={line.id}>
-                      <td>{line.targetType}</td>
+                      <td>{paymentTargetTypeLabel(line.targetType)}</td>
                       <td>{line.targetId}</td>
                       <td className="text-right tabular-nums">{formatPkr(line.amount)}</td>
                     </tr>
@@ -106,23 +114,23 @@ export function PaymentDetailMysql({
               </Table>
             )}
           </DetailPanel>
-          <DetailPanel title="Khata">
+          <DetailPanel title={t("khata")}>
             {khata.length === 0 ? (
-              <p className="text-sm text-brand-muted">No khata row until the payment is posted.</p>
+              <p className="text-sm text-brand-muted">{t("noKhataUntilPosted")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>Note</th>
-                    <th className="text-right">Amount</th>
+                    <th>{t("type")}</th>
+                    <th>{t("note")}</th>
+                    <th className="text-right">{t("amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {khata.map((entry, index) => (
                     <tr key={`${entry.entry_type}-${index}`}>
-                      <td>{entry.entry_type}</td>
-                      <td>{entry.note}</td>
+                      <td>{khataEntryTypeLabel(entry.entry_type)}</td>
+                      <td>{translateStockNote(entry.note)}</td>
                       <td className="text-right tabular-nums">{formatPkr(Number(entry.amount))}</td>
                     </tr>
                   ))}
@@ -134,16 +142,16 @@ export function PaymentDetailMysql({
       </DetailPage>
       <ConfirmationDialog
         open={confirmCancel}
-        title="Cancel this payment?"
-        description="Posted khata will be removed and document outstanding amounts will be restored."
-        confirmLabel="Cancel payment"
+        title={t("cancelPaymentQuestion")}
+        description={t("cancelPaymentHelp")}
+        confirmLabel={t("cancelPayment")}
         tone="danger"
         busy={busy}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
           router.post(`/sales/payments/${payment.id}/cancel`, {}, {
             onError: (errors) =>
-              toast.push({ tone: "danger", title: typeof errors.payment === "string" ? errors.payment : "Cancel failed." }),
+              toast.push({ tone: "danger", title: typeof errors.payment === "string" ? uiErrorMessage(errors.payment, t("couldNotCancel")) : t("couldNotCancel") }),
           });
         }}
       />

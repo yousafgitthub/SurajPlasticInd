@@ -11,10 +11,13 @@ import {
   PrimaryButton,
   SearchInput,
   StatusBadge,
+  statusLabel,
   SummaryCard,
   type Column,
 } from "@/components/ui";
-import { formatPkr } from "@/lib/format";
+import { formatDisplayDate, formatPkr } from "@/lib/format";
+import { t } from "@/lib/labels";
+import { paymentMethodLabel } from "@/lib/systemMessages";
 import type { PaymentPaginator, PaymentRow, SalesPersonOption } from "./salesMysqlTypes";
 
 type Props = {
@@ -32,67 +35,81 @@ export function PaymentListMysql({ payments, summaries, filters, people }: Props
   const columns: Column<PaymentRow>[] = [
     {
       id: "number",
-      header: "Document",
+      header: t("document"),
       cell: (row) => (
         <Link href={`/sales/payments/${row.id}`} className="font-semibold text-brand-emerald hover:underline">
           {row.number}
         </Link>
       ),
     },
-    { id: "date", header: "Date", cell: (row) => row.payment_date },
-    { id: "person", header: "Person", cell: (row) => row.person?.name ?? "—" },
-    { id: "dir", header: "Direction", cell: (row) => (row.direction === "in" ? "Receipt" : "Payment") },
-    { id: "amount", header: "Amount", align: "right", cell: (row) => formatPkr(row.amount) },
-    { id: "method", header: "Method", cell: (row) => row.method },
-    { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
+    { id: "date", header: t("date"), cell: (row) => formatDisplayDate(row.payment_date) },
+    { id: "person", header: t("person"), cell: (row) => row.person?.name ?? "—" },
+    { id: "dir", header: t("direction"), cell: (row) => (row.direction === "in" ? t("moneyReceived") : t("moneyPaid")) },
+    { id: "amount", header: t("amount"), align: "right", cell: (row) => formatPkr(row.amount) },
+    { id: "method", header: t("method"), cell: (row) => paymentMethodLabel(row.method) },
+    { id: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
   ];
 
   return (
     <ListingPage
-      title="Payments"
-      description="Each posted document creates one khata row. Allocations update outstanding amounts on invoices, plastic receipts, or Dana purchases."
+      title={t("payments")}
+      description={t("paymentsHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Sales" },
-        { label: "Payments" },
+        { label: t("home"), href: "/" },
+        { label: t("sales") },
+        { label: t("payments") },
       ]}
+      exportPayload={{
+        fileName: "payments",
+        title: t("payments"),
+        headers: [t("document"), t("date"), t("person"), t("direction"), t("amount"), t("method"), t("status")],
+        rows: payments.data.map((row) => [
+          row.number,
+          row.payment_date,
+          row.person?.name ?? "—",
+          row.direction === "in" ? t("moneyReceived") : t("moneyPaid"),
+          row.amount,
+          paymentMethodLabel(row.method),
+          statusLabel(row.status),
+        ]),
+      }}
       actions={
         <PrimaryButton href="/sales/payments/new">
           <Plus className="h-4 w-4" aria-hidden />
-          New payment
+          {t("newPayment")}
         </PrimaryButton>
       }
       summaries={
         <>
-          <SummaryCard label="Posted documents" value={String(summaries.postedCount)} />
-          <SummaryCard label="Posted receipts" value={formatPkr(summaries.postedIn)} tone="emerald" />
-          <SummaryCard label="Posted payments" value={formatPkr(summaries.postedOut)} />
+          <SummaryCard label={t("confirmedDocuments")} value={String(summaries.postedCount)} />
+          <SummaryCard label={t("confirmedReceipts")} value={formatPkr(summaries.postedIn)} tone="emerald" />
+          <SummaryCard label={t("confirmedPayments")} value={formatPkr(summaries.postedOut)} />
         </>
       }
       filters={
         <FilterBar
           actions={
             <OutlineButton size="sm" onClick={() => router.get("/sales/payments")}>
-              Reset filters
+              {t("resetFilters")}
             </OutlineButton>
           }
         >
           <SearchInput
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
-            placeholder="Search number, person, reference..."
-            aria-label="Search payments"
+            placeholder={t("searchPaymentDocs")}
+            aria-label={t("searchPayments")}
           />
           <DateRangeFilter
             value={{ from: filters.from ?? "", to: filters.to ?? "" }}
             onChange={(value) => applyFilters({ from: value.from, to: value.to })}
           />
           <FilterSelect
-            label="Person"
+            label={t("person")}
             value={filters.person_id ?? "all"}
             onChange={(event) => applyFilters({ person_id: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All people</option>
+            <option value="all">{t("allPeople")}</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
@@ -100,23 +117,23 @@ export function PaymentListMysql({ payments, summaries, filters, people }: Props
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Direction"
+            label={t("direction")}
             value={filters.direction ?? "all"}
             onChange={(event) => applyFilters({ direction: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All</option>
-            <option value="in">Receipts in</option>
-            <option value="out">Payments out</option>
+            <option value="all">{t("all")}</option>
+            <option value="in">{t("moneyReceived")}</option>
+            <option value="out">{t("moneyPaid")}</option>
           </FilterSelect>
           <FilterSelect
-            label="Status"
+            label={t("status")}
             value={filters.status ?? "all"}
             onChange={(event) => applyFilters({ status: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="posted">Posted</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="all">{t("allStatuses")}</option>
+            <option value="draft">{t("draft")}</option>
+            <option value="posted">{t("confirmed")}</option>
+            <option value="cancelled">{t("cancelled")}</option>
           </FilterSelect>
         </FilterBar>
       }
@@ -135,11 +152,11 @@ export function PaymentListMysql({ payments, summaries, filters, people }: Props
         columns={columns}
         rows={payments.data}
         rowKey={(row) => String(row.id)}
-        emptyTitle="No payment documents yet"
-        emptyDescription="Record a customer receipt or supplier payment, then post it to update khata."
+        emptyTitle={t("noPayments")}
+        emptyDescription={t("noPaymentsHelp")}
         emptyAction={
           <PrimaryButton href="/sales/payments/new" size="sm">
-            New payment
+            {t("newPayment")}
           </PrimaryButton>
         }
       />

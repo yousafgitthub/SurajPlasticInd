@@ -1,7 +1,8 @@
 import { Link } from "@inertiajs/react";
 import { ListingPage } from "@/components/patterns/ListingPage";
-import { OutlineButton, SummaryCard, Table } from "@/components/ui";
+import { EmptyState, OutlineButton, PrimaryButton, SummaryCard, Table } from "@/components/ui";
 import { formatKg, formatRs } from "@/lib/format";
+import { t } from "@/lib/labels";
 
 type PurchaseRow = {
   id: number;
@@ -25,43 +26,52 @@ type Props = {
 export function PurchasesHubMysql({ receipts, danaPurchases, summaries }: Props) {
   return (
     <ListingPage
-      title="Purchases"
-      description="Supplier purchases from Waste Purchase and Dana Purchases in MySQL. This hub links them — it does not create a second purchase or ledger module."
+      title={t("purchases")}
+      description={t("purchasesHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Sales & Purchases" },
-        { label: "Purchases" },
+        { label: t("home"), href: "/" },
+        { label: t("salesAndPurchases") },
+        { label: t("purchases") },
       ]}
+      exportPayload={{
+        fileName: "purchases",
+        title: t("purchases"),
+        headers: [t("type"), t("document"), t("supplier"), t("kg"), t("stillToPay")],
+        rows: [
+          ...receipts.map((row) => [t("wastePurchase"), row.number, row.personName, row.totalKg, row.outstandingAmount]),
+          ...danaPurchases.map((row) => [t("danaPurchaseAction"), row.number, row.personName, row.totalKg, row.outstandingAmount]),
+        ],
+      }}
       actions={
         <>
-          <OutlineButton href="/raw-material/receiving/new">New waste purchase</OutlineButton>
-          <OutlineButton href="/dana/purchases/new">New Dana purchase</OutlineButton>
+          <OutlineButton href="/raw-material/receiving/new">{t("newWastePurchase")}</OutlineButton>
+          <OutlineButton href="/dana/purchases/new">{t("newDanaPurchase")}</OutlineButton>
         </>
       }
       summaries={
         <>
-          <SummaryCard label="Plastic receipts" value={String(summaries.receiptCount)} />
-          <SummaryCard label="Dana purchases" value={String(summaries.danaCount)} tone="blue" />
-          <SummaryCard label="Open plastic payable" value={formatRs(summaries.plasticOutstanding)} tone="danger" />
-          <SummaryCard label="Open Dana payable" value={formatRs(summaries.danaOutstanding)} tone="warning" />
+          <SummaryCard label={t("plasticReceipts")} value={String(summaries.receiptCount)} />
+          <SummaryCard label={t("danaPurchases")} value={String(summaries.danaCount)} tone="blue" />
+          <SummaryCard label={t("openPlasticPayable")} value={formatRs(summaries.plasticOutstanding)} tone="danger" />
+          <SummaryCard label={t("openDanaPayable")} value={formatRs(summaries.danaOutstanding)} tone="warning" />
         </>
       }
     >
       <div className="grid gap-4 xl:grid-cols-2">
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="section-title">Recent plastic receiving</h2>
+            <h2 className="section-title">{t("recentPlasticReceiving")}</h2>
             <Link href="/raw-material/receiving" className="text-sm text-brand-emerald hover:underline">
-              Open module
+              {t("openModule")}
             </Link>
           </div>
           <Table>
             <thead>
               <tr>
-                <th>Receipt</th>
-                <th>Supplier</th>
-                <th className="text-right">KG</th>
-                <th className="text-right">Outstanding</th>
+                <th>{t("receipt")}</th>
+                <th>{t("supplier")}</th>
+                <th className="text-right">{t("kg")}</th>
+                <th className="text-right">{t("stillToPay")}</th>
               </tr>
             </thead>
             <tbody>
@@ -79,23 +89,30 @@ export function PurchasesHubMysql({ receipts, danaPurchases, summaries }: Props)
               ))}
             </tbody>
           </Table>
-          {!receipts.length ? <p className="text-sm text-brand-muted">No posted plastic receipts.</p> : null}
+          {!receipts.length ? (
+            <EmptyState
+              compact
+              title={t("noPostedPlasticReceipts")}
+              description={t("noPostedPlasticReceiptsHelp")}
+              action={<PrimaryButton href="/raw-material/receiving/new" size="sm">{t("newWastePurchase")}</PrimaryButton>}
+            />
+          ) : null}
         </section>
 
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="section-title">Recent Dana purchases</h2>
+            <h2 className="section-title">{t("recentDanaPurchases")}</h2>
             <Link href="/dana/purchases" className="text-sm text-brand-emerald hover:underline">
-              Open module
+              {t("openModule")}
             </Link>
           </div>
           <Table>
             <thead>
               <tr>
-                <th>Purchase</th>
-                <th>Supplier</th>
-                <th className="text-right">KG</th>
-                <th className="text-right">Outstanding</th>
+                <th>{t("purchase")}</th>
+                <th>{t("supplier")}</th>
+                <th className="text-right">{t("kg")}</th>
+                <th className="text-right">{t("stillToPay")}</th>
               </tr>
             </thead>
             <tbody>
@@ -113,7 +130,14 @@ export function PurchasesHubMysql({ receipts, danaPurchases, summaries }: Props)
               ))}
             </tbody>
           </Table>
-          {!danaPurchases.length ? <p className="text-sm text-brand-muted">No posted Dana purchases.</p> : null}
+          {!danaPurchases.length ? (
+            <EmptyState
+              compact
+              title={t("noPostedDanaPurchases")}
+              description={t("noPostedDanaPurchasesHelp")}
+              action={<PrimaryButton href="/dana/purchases/new" size="sm">{t("newDanaPurchase")}</PrimaryButton>}
+            />
+          ) : null}
         </section>
       </div>
     </ListingPage>

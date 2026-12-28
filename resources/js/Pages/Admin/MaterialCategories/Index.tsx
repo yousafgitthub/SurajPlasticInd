@@ -4,7 +4,10 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { PrimaryButton } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ListExcelButton } from "@/components/ui/ListExcelButton";
 import { Table } from "@/components/ui/Table";
+import { t } from "@/lib/labels";
 
 type Row = {
   id: number;
@@ -30,41 +33,58 @@ export default function MaterialCategoriesIndex({ categories }: { categories: Ro
 
   return (
     <div>
-      <Head title="Categories" />
+      <Head title={t("materialCategories")} />
       <PageHeader
-        title="Categories"
-        description="Master categories for plastic receiving, sorting, and stock (raw material types)."
-        actions={<PrimaryButton href="/admin/material-categories/create">Add category</PrimaryButton>}
+        title={t("materialCategories")}
+        description={t("masterCategoriesHelp")}
+        actions={
+          <>
+            <ListExcelButton
+              payload={{
+                fileName: "material-categories",
+                title: t("materialCategories"),
+                headers: [t("name"), t("description"), t("status")],
+                rows: filtered.map((row) => [row.name, row.description ?? "—", row.is_active ? t("active") : t("inactive")]),
+              }}
+            />
+            <PrimaryButton href="/admin/material-categories/create">{t("addCategory")}</PrimaryButton>
+          </>
+        }
       />
       <div className="listing-toolbar mt-4">
         <SearchInput
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search categories…"
-          aria-label="Search categories"
+          onChange={setQuery}
+          placeholder={t("search")}
+          aria-label={t("search")}
           className="w-full sm:max-w-sm"
         />
         <p className="text-sm text-brand-muted">
-          {filtered.length} of {categories.length} shown
+          {t("showing")} {filtered.length} {t("of")} {categories.length}
         </p>
       </div>
       {categories.length === 0 ? (
-        <p className="mt-4 text-sm text-brand-muted">
-          No categories yet. Add your first category — for example sorted types such as White or Colorful, or an unsorted
-          bucket for mixed arrivals.
-        </p>
+        <div className="mt-4">
+          <EmptyState
+            title={t("noCategories")}
+            description={t("addSortedTypeHelp")}
+            action={<PrimaryButton href="/admin/material-categories/create">{t("addCategory")}</PrimaryButton>}
+          />
+        </div>
       ) : filtered.length === 0 ? (
-        <p className="mt-4 text-sm text-brand-muted">No categories match your search.</p>
+        <div className="mt-4">
+          <EmptyState title={t("noMatches")} description={t("emptyListHelp")} />
+        </div>
       ) : (
         <div className="mt-4">
           <Table>
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Description</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Usage</th>
+                <th>{t("name")}</th>
+                <th>{t("description")}</th>
+                <th>{t("type")}</th>
+                <th>{t("status")}</th>
+                <th>{t("usage")}</th>
                 <th />
               </tr>
             </thead>
@@ -73,20 +93,20 @@ export default function MaterialCategoriesIndex({ categories }: { categories: Ro
                 <tr key={category.id}>
                   <td className="font-medium">{category.name}</td>
                   <td className="max-w-xs truncate text-sm text-brand-muted">{category.description || "—"}</td>
-                  <td>{category.is_unsorted_bucket ? "Unsorted bucket" : "Sorted category"}</td>
+                  <td>{category.is_unsorted_bucket ? t("unsortedBucket") : t("sortedCategory")}</td>
                   <td>
                     <StatusBadge
                       status={category.is_active ? "active" : "inactive"}
-                      label={category.is_active ? "Active" : "Inactive"}
+                      label={category.is_active ? t("active") : t("inactive")}
                     />
                   </td>
-                  <td className="text-sm text-brand-muted">{category.in_use ? "In use" : "—"}</td>
+                  <td className="text-sm text-brand-muted">{category.in_use ? t("inUse") : "—"}</td>
                   <td className="text-right">
                     <Link
                       href={`/admin/material-categories/${category.id}/edit`}
                       className="text-sm font-medium text-brand-emerald hover:underline"
                     >
-                      Edit
+                      {t("edit")}
                     </Link>
                   </td>
                 </tr>

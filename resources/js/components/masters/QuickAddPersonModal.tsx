@@ -4,6 +4,8 @@ import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton, Select } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
 import type { SalesPersonOption } from "@/components/sales/salesMysqlTypes";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 export type QuickPersonRole = "customer" | "raw_supplier" | "dana_supplier";
 
@@ -19,11 +21,30 @@ type Props = {
   inertiaOnly?: string[];
 };
 
-const ROLE_LABELS: Record<QuickPersonRole, string> = {
-  customer: "Customer",
-  raw_supplier: "Waste supplier",
-  dana_supplier: "Dana supplier",
-};
+function roleLabel(role: QuickPersonRole): string {
+  if (role === "customer") return t("customer");
+  if (role === "raw_supplier") return t("plasticSupplier");
+  return t("danaSupplier");
+}
+
+function localizedPersonTitle(title: string): string {
+  if (title === "Add person") return t("addPerson");
+  if (title === "Add payee") return t("addPayee");
+  return title;
+}
+
+function localizedPersonDescription(description: string): string {
+  if (description === "Creates a person for this form. Existing names are reused instead of duplicated.") {
+    return t("quickPersonHelp");
+  }
+  if (description === "Creates a customer or supplier for this payment. An existing person with the same name is reused.") {
+    return t("paymentPersonHelp");
+  }
+  if (description === "Creates a person you can attach to this expense. This does not create a Khata balance.") {
+    return t("expensePayeeHelp");
+  }
+  return description;
+}
 
 export function QuickAddPersonModal({
   open,
@@ -89,8 +110,8 @@ export function QuickAddPersonModal({
   return (
     <Modal
       open={open}
-      title={title}
-      description={description}
+      title={localizedPersonTitle(title)}
+      description={localizedPersonDescription(description)}
       onClose={() => {
         reset();
         onClose();
@@ -98,10 +119,10 @@ export function QuickAddPersonModal({
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-person-form" processing={processing}>
-            Save person
+            {t("savePerson")}
           </PrimaryButton>
         </>
       }
@@ -109,10 +130,10 @@ export function QuickAddPersonModal({
       <form id="quick-add-person-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
-        <Field label="Name" htmlFor="quick-person-name" error={errors.name} required>
+        <Field label={t("name")} htmlFor="quick-person-name" error={errors.name} required>
           <Input
             id="quick-person-name"
             value={name}
@@ -120,19 +141,19 @@ export function QuickAddPersonModal({
             required
           />
         </Field>
-        <Field label="Phone" htmlFor="quick-person-phone" error={errors.phone}>
+        <Field label={t("phone")} htmlFor="quick-person-phone" error={errors.phone}>
           <Input id="quick-person-phone" value={phone} onChange={(event) => setPhone(event.target.value)} />
         </Field>
         {showRole ? (
-          <Field label="Role" htmlFor="quick-person-role" error={errors.role} required>
+          <Field label={t("role")} htmlFor="quick-person-role" error={errors.role} required>
             <Select
               id="quick-person-role"
               value={role}
               onChange={(event) => setRole(event.target.value as QuickPersonRole)}
             >
-              {(Object.keys(ROLE_LABELS) as QuickPersonRole[]).map((entry) => (
+              {(["customer", "raw_supplier", "dana_supplier"] as QuickPersonRole[]).map((entry) => (
                 <option key={entry} value={entry}>
-                  {ROLE_LABELS[entry]}
+                  {roleLabel(entry)}
                 </option>
               ))}
             </Select>

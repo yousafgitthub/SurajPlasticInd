@@ -4,7 +4,10 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { PrimaryButton } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ListExcelButton } from "@/components/ui/ListExcelButton";
 import { Table } from "@/components/ui/Table";
+import { t } from "@/lib/labels";
 
 type Row = {
   id: number;
@@ -31,38 +34,63 @@ export default function MaterialColorsIndex({ colors }: { colors: Row[] }) {
 
   return (
     <div>
-      <Head title="Colors" />
+      <Head title={t("materialColors")} />
       <PageHeader
-        title="Colors"
-        description="Master colors for plastic receiving, sorting, and stock labels."
-        actions={<PrimaryButton href="/admin/material-colors/create">Add color</PrimaryButton>}
+        title={t("materialColors")}
+        description={t("masterColorsHelp")}
+        actions={
+          <>
+            <ListExcelButton
+              payload={{
+                fileName: "material-colors",
+                title: t("materialColors"),
+                headers: [t("name"), t("colorCode"), t("description"), t("status")],
+                rows: filtered.map((row) => [
+                  row.name,
+                  row.color_code ?? "—",
+                  row.description ?? "—",
+                  row.is_active ? t("active") : t("inactive"),
+                ]),
+              }}
+            />
+            <PrimaryButton href="/admin/material-colors/create">{t("addColor")}</PrimaryButton>
+          </>
+        }
       />
       <div className="listing-toolbar mt-4">
         <SearchInput
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search colors…"
-          aria-label="Search colors"
+          onChange={setQuery}
+          placeholder={t("search")}
+          aria-label={t("search")}
           className="w-full sm:max-w-sm"
         />
         <p className="text-sm text-brand-muted">
-          {filtered.length} of {colors.length} shown
+          {t("showing")} {filtered.length} {t("of")} {colors.length}
         </p>
       </div>
       {colors.length === 0 ? (
-        <p className="mt-4 text-sm text-brand-muted">No colors yet. Add colors used on the factory floor (for example White, Green, or Mixed).</p>
+        <div className="mt-4">
+          <EmptyState
+            title={t("noColors")}
+            description={t("addColorsHelp")}
+            action={<PrimaryButton href="/admin/material-colors/create">{t("addColor")}</PrimaryButton>}
+          />
+        </div>
       ) : filtered.length === 0 ? (
-        <p className="mt-4 text-sm text-brand-muted">No colors match your search.</p>
+        <div className="mt-4">
+          <EmptyState title={t("noMatches")} description={t("emptyListHelp")} />
+        </div>
       ) : (
         <div className="mt-4">
           <Table>
             <thead>
               <tr>
-                <th>Color</th>
-                <th>Name</th>
-                <th>Description</th>
-                <th>Status</th>
-                <th>Usage</th>
+                <th>{t("colorCode")}</th>
+                <th>{t("name")}</th>
+                <th>{t("description")}</th>
+                <th>{t("status")}</th>
+                <th>{t("usage")}</th>
                 <th />
               </tr>
             </thead>
@@ -86,12 +114,12 @@ export default function MaterialColorsIndex({ colors }: { colors: Row[] }) {
                   <td className="font-medium">{color.name}</td>
                   <td className="max-w-xs truncate text-sm text-brand-muted">{color.description || "—"}</td>
                   <td>
-                    <StatusBadge status={color.is_active ? "active" : "inactive"} label={color.is_active ? "Active" : "Inactive"} />
+                    <StatusBadge status={color.is_active ? "active" : "inactive"} label={color.is_active ? t("active") : t("inactive")} />
                   </td>
-                  <td className="text-sm text-brand-muted">{color.in_use ? "In use" : "—"}</td>
+                  <td className="text-sm text-brand-muted">{color.in_use ? t("inUse") : "—"}</td>
                   <td className="text-right">
                     <Link href={`/admin/material-colors/${color.id}/edit`} className="text-sm font-medium text-brand-emerald hover:underline">
-                      Edit
+                      {t("edit")}
                     </Link>
                   </td>
                 </tr>

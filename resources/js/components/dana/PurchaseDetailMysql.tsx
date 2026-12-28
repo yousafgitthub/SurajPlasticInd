@@ -11,7 +11,9 @@ import {
   Table,
   useToast,
 } from "@/components/ui";
-import { formatKg, formatPkr } from "@/lib/format";
+import { formatDisplayDate, formatKg, formatPkr } from "@/lib/format";
+import { t } from "@/lib/labels";
+import { khataEntryTypeLabel, stockMoveTypeLabel, translateKhataDescription, translateStockNote, uiErrorMessage } from "@/lib/systemMessages";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 
 type PurchaseDetail = {
@@ -44,61 +46,61 @@ export function PurchaseDetailMysql({
     <>
       <DetailPage
         title={purchase.number}
-        description="Purchased Dana lots and supplier khata for this document."
+        description={t("purchaseDetailHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Dana Purchases", href: "/dana/purchases" },
+          { label: t("home"), href: "/" },
+          { label: t("danaPurchases"), href: "/dana/purchases" },
           { label: purchase.number },
         ]}
         meta={<StatusBadge status={purchase.status} />}
         actions={
           <>
-            {purchase.status === "draft" ? <PrimaryButton href={`/dana/purchases/${purchase.id}/edit`}>Edit draft</PrimaryButton> : null}
+            {purchase.status === "draft" ? <PrimaryButton href={`/dana/purchases/${purchase.id}/edit`}>{t("editDraft")}</PrimaryButton> : null}
             {purchase.status === "draft" ? (
               <PrimaryButton
                 type="button"
                 processing={busy}
                 onClick={() =>
                   router.post(`/dana/purchases/${purchase.id}/post`, {}, {
-                    onError: (errors) => toast.push({ tone: "danger", title: typeof errors.purchase === "string" ? errors.purchase : "Post failed." }),
+                    onError: (errors) => toast.push({ tone: "danger", title: typeof errors.purchase === "string" ? uiErrorMessage(errors.purchase, t("couldNotSavePurchase")) : t("couldNotSavePurchase") }),
                   })
                 }
               >
-                Post
+                {t("confirmPurchase")}
               </PrimaryButton>
             ) : null}
             {purchase.status !== "cancelled" ? (
               <OutlineButton type="button" onClick={() => setConfirmCancel(true)}>
-                Cancel purchase
+                {t("cancelPurchase")}
               </OutlineButton>
             ) : null}
-            <OutlineButton href="/dana/inventory">Dana inventory</OutlineButton>
+            <OutlineButton href="/dana/inventory">{t("danaInventory")}</OutlineButton>
           </>
         }
       >
         <div className="space-y-4">
-          <DetailPanel title="Header">
+          <DetailPanel title={t("basicDetails")}>
             <DetailGrid
               items={[
-                { label: "Date", value: purchase.date },
-                { label: "Supplier", value: purchase.personName ?? "—" },
-                { label: "Total KG", value: `${formatKg(purchase.totalKg)} KG` },
-                { label: "Total value", value: formatPkr(purchase.totalAmount) },
-                { label: "Paid", value: formatPkr(purchase.paidAmount) },
-                { label: "Outstanding", value: formatPkr(purchase.outstandingAmount) },
+                { label: t("date"), value: formatDisplayDate(purchase.date) },
+                { label: t("supplier"), value: purchase.personName ?? "—" },
+                { label: t("totalKg"), value: `${formatKg(purchase.totalKg)} ${t("kg")}` },
+                { label: t("totalValue"), value: formatPkr(purchase.totalAmount) },
+                { label: t("paid"), value: formatPkr(purchase.paidAmount) },
+                { label: t("stillToPay"), value: formatPkr(purchase.outstandingAmount) },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Lines">
+          <DetailPanel title={t("items")}>
             <Table>
               <thead>
                 <tr>
-                  <th>Type</th>
-                  <th>Color</th>
-                  <th className="text-right">Bags</th>
-                  <th className="text-right">KG</th>
-                  <th className="text-right">Rate</th>
-                  <th className="text-right">Amount</th>
+                  <th>{t("type")}</th>
+                  <th>{t("color")}</th>
+                  <th className="text-right">{t("bags")}</th>
+                  <th className="text-right">{t("kg")}</th>
+                  <th className="text-right">{t("rate")}</th>
+                  <th className="text-right">{t("amount")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -115,23 +117,23 @@ export function PurchaseDetailMysql({
               </tbody>
             </Table>
           </DetailPanel>
-          <DetailPanel title="Stock movements">
+          <DetailPanel title={t("stockMovements")}>
             {movements.length === 0 ? (
-              <p className="text-sm text-brand-muted">No stock movements until the purchase is posted.</p>
+              <p className="text-sm text-brand-muted">{t("noMovementsUntilPosted")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>Note</th>
-                    <th className="text-right">KG</th>
+                    <th>{t("type")}</th>
+                    <th>{t("note")}</th>
+                    <th className="text-right">{t("kg")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {movements.map((move) => (
                     <tr key={move.id}>
-                      <td>{move.type}</td>
-                      <td>{move.note}</td>
+                      <td>{stockMoveTypeLabel(move.type)}</td>
+                      <td>{translateStockNote(move.note)}</td>
                       <td className="text-right tabular-nums">{formatKg(move.qtyKg)}</td>
                     </tr>
                   ))}
@@ -139,23 +141,23 @@ export function PurchaseDetailMysql({
               </Table>
             )}
           </DetailPanel>
-          <DetailPanel title="Khata">
+          <DetailPanel title={t("khata")}>
             {khata.length === 0 ? (
-              <p className="text-sm text-brand-muted">No khata rows until a non-zero purchase is posted.</p>
+              <p className="text-sm text-brand-muted">{t("noKhataUntilPosted")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>Note</th>
-                    <th className="text-right">Amount</th>
+                    <th>{t("type")}</th>
+                    <th>{t("note")}</th>
+                    <th className="text-right">{t("amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {khata.map((entry, index) => (
                     <tr key={`${entry.entry_type}-${index}`}>
-                      <td>{entry.entry_type}</td>
-                      <td>{entry.note}</td>
+                      <td>{khataEntryTypeLabel(entry.entry_type)}</td>
+                      <td>{translateKhataDescription(entry.note)}</td>
                       <td className="text-right tabular-nums">{formatPkr(Number(entry.amount))}</td>
                     </tr>
                   ))}
@@ -167,15 +169,15 @@ export function PurchaseDetailMysql({
       </DetailPage>
       <ConfirmationDialog
         open={confirmCancel}
-        title="Cancel this Dana purchase?"
-        description="Posted stock and khata rows will be reversed if the purchased Dana has not been consumed."
-        confirmLabel="Cancel purchase"
+        title={t("cancelPurchaseQuestion")}
+        description={t("cancelPurchaseHelp")}
+        confirmLabel={t("cancelPurchase")}
         tone="danger"
         busy={busy}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
           router.post(`/dana/purchases/${purchase.id}/cancel`, {}, {
-            onError: (errors) => toast.push({ tone: "danger", title: typeof errors.purchase === "string" ? errors.purchase : "Cancel failed." }),
+            onError: (errors) => toast.push({ tone: "danger", title: typeof errors.purchase === "string" ? uiErrorMessage(errors.purchase, t("couldNotCancel")) : t("couldNotCancel") }),
           });
         }}
       />

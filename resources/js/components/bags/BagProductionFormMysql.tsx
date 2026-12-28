@@ -5,6 +5,7 @@ import { FormPage } from "@/components/patterns/FormPage";
 import {
   ConfirmationDialog,
   Field,
+  FieldError,
   FormField,
   FormSection,
   Input,
@@ -28,6 +29,9 @@ import {
   ErpLineTd,
 } from "@/components/patterns/ErpLineTable";
 import { formatKg } from "@/lib/format";
+import { lineFieldError } from "@/lib/formErrors";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 import { parseNumericInput } from "@/lib/numericInput";
 import { roundKg, todayIsoDate } from "@/rawPlastic/utils";
 import type {
@@ -97,7 +101,8 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
   const hallMachines = machines.filter((machine) => String(machine.hallId) === form.data.hall_id);
   const operatorMissing =
     Boolean(form.data.operator) && !operators.some((entry) => entry.name === form.data.operator);
-  const formError = (form.errors as Record<string, string | undefined>).form;
+  const errors = form.errors as Record<string, string | undefined>;
+  const formError = errors.form ? simpleFieldError(errors.form) : errors.inputs ? simpleFieldError(errors.inputs) : undefined;
 
   const totals = useMemo(() => {
     const totalDanaKg = roundKg(inputs.reduce((sum, line) => sum + parseNumericInput(line.qty_kg), 0));
@@ -132,7 +137,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
       post,
     }));
     const options = {
-      onError: () => toast.push({ tone: "danger" as const, title: "Could not save batch" }),
+      onError: () => toast.push({ tone: "danger" as const, title: t("couldNotSaveBatch") }),
     };
     if (batch) {
       form.put(`/bags/production/${batch.id}`, options);
@@ -144,42 +149,43 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
   return (
     <>
       <FormPage
-        title={batch ? `Edit ${batch.number}` : "New bag production"}
-        description="Enter Dana consumed and the actual finished bag KG. Finished weight may be greater than Dana consumed. Waste is calculated and is not waste stock."
+        title={batch ? `${t("edit")} ${batch.number}` : t("newBagProduction")}
+        description={t("bagProductionFormHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Bag Production", href: "/bags/production" },
-          { label: batch ? batch.number : "New" },
+          { label: t("home"), href: "/" },
+          { label: t("bagProduction"), href: "/bags/production" },
+          { label: batch ? batch.number : t("new") },
         ]}
         errorSummary={formError ? <p>{formError}</p> : null}
         footer={
           locked ? (
-            <OutlineButton href={`/bags/production/${batch?.id}`}>Back to detail</OutlineButton>
+            <OutlineButton href={`/bags/production/${batch?.id}`}>{t("backToDetail")}</OutlineButton>
           ) : (
             <>
-              <OutlineButton href="/bags/production">Cancel</OutlineButton>
+              <OutlineButton href="/bags/production">{t("cancel")}</OutlineButton>
               <SecondaryButton type="button" processing={form.processing} onClick={() => submit(false)}>
-                Save draft
+                {t("saveForLater")}
               </SecondaryButton>
               <PrimaryButton type="button" processing={form.processing} onClick={() => setConfirmPost(true)}>
-                Post batch
+                {t("confirmBatch")}
               </PrimaryButton>
             </>
           )
         }
       >
-        <FormSection title="Batch header">
+        <FormSection title={t("basicDetails")}>
           <FormField
             id="bag-date"
-            label="Production date"
+            label={t("productionDate")}
             type="date"
             required
             disabled={locked}
             value={form.data.batch_date}
             onChange={(event) => form.setData("batch_date", event.target.value)}
+            error={errors.batch_date}
           />
-          <Field label="Product" htmlFor="product" required>
-            <SelectWithAdd addLabel="Add product" disabled={locked} onAdd={() => setProductModalOpen(true)}>
+          <Field label={t("product")} htmlFor="product" required error={errors.product_id}>
+            <SelectWithAdd addLabel={t("addProduct")} disabled={locked} onAdd={() => setProductModalOpen(true)}>
               <Select
                 id="product"
                 className="min-w-0 w-full"
@@ -187,7 +193,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
                 disabled={locked}
                 onChange={(event) => form.setData("product_id", event.target.value)}
               >
-                <option value="">Select product</option>
+                <option value="">{t("selectProduct")}</option>
                 {products.map((product) => (
                   <option key={product.id} value={String(product.id)}>
                     {product.name}
@@ -196,8 +202,8 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
               </Select>
             </SelectWithAdd>
           </Field>
-          <Field label="Hall" htmlFor="hall" required>
-            <SelectWithAdd addLabel="Add production hall" disabled={locked} onAdd={() => setHallModalOpen(true)}>
+          <Field label={t("hall")} htmlFor="hall" required error={errors.hall_id}>
+            <SelectWithAdd addLabel={t("addProductionHall")} disabled={locked} onAdd={() => setHallModalOpen(true)}>
               <Select
                 id="hall"
                 className="min-w-0 w-full"
@@ -211,7 +217,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
                   });
                 }}
               >
-                {halls.length === 0 ? <option value="">No halls</option> : null}
+                {halls.length === 0 ? <option value="">{t("noHalls")}</option> : null}
                 {halls.map((hall) => (
                   <option key={hall.id} value={String(hall.id)}>
                     {hall.name}
@@ -220,8 +226,8 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
               </Select>
             </SelectWithAdd>
           </Field>
-          <Field label="Machine" htmlFor="machine" required>
-            <SelectWithAdd addLabel="Add machine" disabled={locked} onAdd={() => setMachineModalOpen(true)}>
+          <Field label={t("machine")} htmlFor="machine" required error={errors.machine_id}>
+            <SelectWithAdd addLabel={t("addMachine")} disabled={locked} onAdd={() => setMachineModalOpen(true)}>
               <Select
                 id="machine"
                 className="min-w-0 w-full"
@@ -229,7 +235,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
                 disabled={locked}
                 onChange={(event) => form.setData("machine_id", event.target.value)}
               >
-                <option value="">Select machine</option>
+                <option value="">{t("selectMachine")}</option>
                 {hallMachines.map((machine) => (
                   <option key={machine.id} value={String(machine.id)}>
                     {machine.name}
@@ -238,8 +244,8 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
               </Select>
             </SelectWithAdd>
           </Field>
-          <Field label="Worker / operator" htmlFor="operator" required>
-            <SelectWithAdd addLabel="Add worker" disabled={locked} onAdd={() => setOperatorModalOpen(true)}>
+          <Field label={t("workerOperatorRequired")} htmlFor="operator" required error={errors.operator}>
+            <SelectWithAdd addLabel={t("addWorker")} disabled={locked} onAdd={() => setOperatorModalOpen(true)}>
               <Select
                 id="operator"
                 className="min-w-0 w-full"
@@ -247,7 +253,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
                 disabled={locked}
                 onChange={(event) => form.setData("operator", event.target.value)}
               >
-                <option value="">Select worker</option>
+                <option value="">{t("selectWorker")}</option>
                 {operatorMissing ? <option value={form.data.operator}>{form.data.operator}</option> : null}
                 {operators.map((operator) => (
                   <option key={operator.id} value={operator.name}>
@@ -259,18 +265,19 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
           </Field>
           <FormField
             id="shift"
-            label="Shift"
+            label={t("shift")}
             disabled={locked}
             value={form.data.shift}
-            placeholder="Optional"
+            placeholder={t("optional")}
             onChange={(event) => form.setData("shift", event.target.value)}
+            error={errors.shift}
           />
         </FormSection>
 
         <FormSection
           layout="stack"
-          title="Dana inputs"
-          description="Consumes available Dana lots when the batch is posted."
+          title={t("danaInputs")}
+          description={t("danaInputsHelp")}
           actions={
             locked ? null : (
               <OutlineButton
@@ -279,28 +286,28 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
                 onClick={() => setInputs((current) => [...current, { key: newKey(), group_key: "", qty_kg: "" }])}
               >
                 <Plus className="h-4 w-4" aria-hidden />
-                Add input
+                {t("addInput")}
               </OutlineButton>
             )
           }
         >
           {danaLots.length === 0 ? (
             <p className="rounded-lg border border-[#fed7aa] bg-[#fff7ed] px-3 py-2 text-sm text-[#9a3412]">
-              No Dana stock available. Post Dana production or a Dana purchase first.
+              {t("noDanaStockHelp")}
             </p>
           ) : null}
           <ErpLineTableWrap minWidth="40rem">
             <ErpLineThead>
               <tr>
-                <ErpLineTh>Dana type</ErpLineTh>
-                <ErpLineTh>Consumed KG</ErpLineTh>
-                <ErpLineTh align="center">Actions</ErpLineTh>
+                <ErpLineTh>{t("danaType")}</ErpLineTh>
+                <ErpLineTh>{t("kgUsed")}</ErpLineTh>
+                <ErpLineTh align="center">{t("actions")}</ErpLineTh>
               </tr>
             </ErpLineThead>
             <ErpLineTbody>
               {inputs.map((line, index) => (
                 <ErpLineTr key={line.key}>
-                  <ErpLineTd label={`Input ${index + 1} · Dana type`}>
+                  <ErpLineTd label={`${t("input")} ${index + 1} · ${t("danaType")}`}>
                     <Select
                       id={`in-lot-${line.key}`}
                       className="min-w-0 w-full"
@@ -314,15 +321,16 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
                         )
                       }
                     >
-                      <option value="">Select Dana type</option>
+                      <option value="">{t("selectDataType")}</option>
                       {danaLots.map((lot) => (
                         <option key={lot.key} value={lot.key}>
-                          {lot.categoryName} / {lot.color} · {formatKg(lot.availableKg)} KG available
+                          {lot.categoryName} / {lot.color} · {formatKg(lot.availableKg)} {t("kg")} {t("available")}
                         </option>
                       ))}
                     </Select>
+                    <FieldError error={lineFieldError(errors, "inputs", index, "category_id") ?? lineFieldError(errors, "inputs", index, "dana_lot_id")} />
                   </ErpLineTd>
-                  <ErpLineTd label="Consumed KG">
+                  <ErpLineTd label={t("kgUsed")}>
                     <Input
                       id={`in-qty-${line.key}`}
                       type="text"
@@ -340,13 +348,14 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
                         )
                       }
                     />
+                    <FieldError error={lineFieldError(errors, "inputs", index, "qty_kg")} />
                   </ErpLineTd>
-                  <ErpLineTd label="Actions" align="center">
+                  <ErpLineTd label={t("actions")} align="center">
                     <OutlineButton
                       type="button"
                       size="sm"
                       disabled={locked || inputs.length === 1}
-                      aria-label={`Remove input ${index + 1}`}
+                      aria-label={`${t("remove")} ${t("input")} ${index + 1}`}
                       onClick={() => setInputs((current) => current.filter((entry) => entry.key !== line.key))}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -358,15 +367,15 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
           </ErpLineTableWrap>
         </FormSection>
 
-        <FormSection title="Output quantities" description="Finished bag KG is weighed and typed in. Waste is max(0, Dana consumed − finished). Surplus finished is valid.">
-          <Field label="Dana consumed KG" htmlFor="dana-consumed">
+        <FormSection title={t("outputQuantities")} description={t("outputQuantitiesHelp")}>
+          <Field label={t("kgUsed")} htmlFor="dana-consumed">
             <p id="dana-consumed" className="flex h-10 items-center font-semibold tabular-nums">
-              {formatKg(totals.totalDanaKg)} KG
+              {formatKg(totals.totalDanaKg)} {t("kg")}
             </p>
           </Field>
           <FormField
             id="finished-kg"
-            label="Finished bags produced KG"
+            label={t("finishedBagsProducedKg")}
             type="text"
             inputMode="decimal"
             min="0"
@@ -375,15 +384,16 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
             disabled={locked}
             value={finishedKg}
             onChange={(event) => setFinishedKg(event.target.value)}
+            error={errors.finished_kg}
           />
-          <Field label="Production difference KG" htmlFor="difference-kg">
+          <Field label={t("productionDifferenceKg")} htmlFor="difference-kg">
             <p id="difference-kg" className="flex h-10 items-center font-semibold tabular-nums">
-              {formatKg(totals.differenceKg)} KG
+              {formatKg(totals.differenceKg)} {t("kg")}
             </p>
           </Field>
-          <Field label="Production waste KG" htmlFor="waste-kg">
+          <Field label={t("productionWasteKg")} htmlFor="waste-kg">
             <p id="waste-kg" className="flex h-10 items-center font-semibold tabular-nums">
-              {formatKg(totals.wasteKg)} KG
+              {formatKg(totals.wasteKg)} {t("kg")}
             </p>
           </Field>
         </FormSection>
@@ -391,9 +401,9 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
 
       <ConfirmationDialog
         open={confirmPost}
-        title="Post this bag batch?"
-        description={`This will consume ${formatKg(totals.totalDanaKg)} KG of Dana and add ${formatKg(totals.finishedKg)} KG of finished stock. Difference ${formatKg(totals.differenceKg)} KG. Waste ${formatKg(totals.wasteKg)} KG stays on the batch and is not waste stock.`}
-        confirmLabel="Post batch"
+        title={t("confirmBagBatchQuestion")}
+        description={t("confirmBagBatchHelp")}
+        confirmLabel={t("confirmBatch")}
         tone="primary"
         busy={form.processing}
         onCancel={() => setConfirmPost(false)}
@@ -407,7 +417,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
         onCreated={(id) => {
           setProductModalOpen(false);
           form.setData("product_id", String(id));
-          toast.push({ tone: "success", title: "Product added" });
+          toast.push({ tone: "success", title: t("productAdded") });
         }}
       />
       <QuickAddHallModal
@@ -421,7 +431,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
             hall_id: String(id),
             machine_id: "",
           });
-          toast.push({ tone: "success", title: "Production hall added" });
+          toast.push({ tone: "success", title: t("productionHallAdded") });
         }}
       />
       <QuickAddMachineModal
@@ -437,7 +447,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
             hall_id: String(hallId),
             machine_id: String(id),
           });
-          toast.push({ tone: "success", title: "Machine added" });
+          toast.push({ tone: "success", title: t("machineAdded") });
         }}
       />
       <QuickAddOperatorModal
@@ -450,7 +460,7 @@ export function BagProductionFormMysql({ batch, danaLots, products, halls, machi
           if (created) {
             form.setData("operator", created.name);
           }
-          toast.push({ tone: "success", title: "Worker added" });
+          toast.push({ tone: "success", title: t("workerAdded") });
         }}
       />
     </>

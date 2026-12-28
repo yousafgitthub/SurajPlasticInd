@@ -22,7 +22,7 @@ export function DetailPage({
   className,
 }: DetailPageProps) {
   return (
-    <div className={cx("w-full max-w-5xl space-y-4", className)}>
+    <div className={cx("w-full space-y-4", className)}>
       <PageHeader
         title={title}
         description={description}

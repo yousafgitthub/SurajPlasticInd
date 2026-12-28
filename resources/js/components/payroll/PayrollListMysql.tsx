@@ -10,10 +10,12 @@ import {
   PrimaryButton,
   SearchInput,
   StatusBadge,
+  statusLabel,
   SummaryCard,
   type Column,
 } from "@/components/ui";
-import { formatRs } from "@/lib/format";
+import { formatDisplayDate, formatRs } from "@/lib/format";
+import { t } from "@/lib/labels";
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
 
 type PayrollRow = {
@@ -45,17 +47,17 @@ export function PayrollListMysql({ payrolls, summaries, filters, people }: Props
   const columns: Column<PayrollRow>[] = [
     {
       id: "number",
-      header: "Payroll",
+      header: t("payroll"),
       cell: (row) => (
         <Link href={`/people/payroll/${row.id}`} className="font-semibold text-brand-emerald hover:underline">
           {row.number}
         </Link>
       ),
     },
-    { id: "date", header: "Date", cell: (row) => row.date },
+    { id: "date", header: t("date"), cell: (row) => formatDisplayDate(row.date) },
     {
       id: "person",
-      header: "Worker",
+      header: t("worker"),
       cell: (row) =>
         row.person ? (
           <Link href={`/people/khata?person=${row.person.id}`} className="hover:underline">
@@ -65,23 +67,37 @@ export function PayrollListMysql({ payrolls, summaries, filters, people }: Props
           "—"
         ),
     },
-    { id: "amount", header: "Amount", align: "right", cell: (row) => formatRs(row.amount) },
-    { id: "paid", header: "Paid", align: "right", cell: (row) => formatRs(row.paid_amount) },
-    { id: "remaining", header: "Remaining", align: "right", cell: (row) => formatRs(row.outstanding_amount) },
-    { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
+    { id: "amount", header: t("amount"), align: "right", cell: (row) => formatRs(row.amount) },
+    { id: "paid", header: t("paid"), align: "right", cell: (row) => formatRs(row.paid_amount) },
+    { id: "remaining", header: t("stillToPay"), align: "right", cell: (row) => formatRs(row.outstanding_amount) },
+    { id: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
   ];
 
   return (
     <ListingPage
-      title="Payroll"
-      description="Pay a worker or operator. Posted payroll is one khata payable and one payment — it is not entered again as a sales payment."
-      breadcrumbs={[{ label: "Home", href: "/" }, { label: "People & Finance" }, { label: "Payroll" }]}
-      actions={<PrimaryButton href="/people/payroll/new">New payroll</PrimaryButton>}
+      title={t("payroll")}
+      description={t("payrollHelp")}
+      breadcrumbs={[{ label: t("home"), href: "/" }, { label: t("peopleAndFinance") }, { label: t("payroll") }]}
+      exportPayload={{
+        fileName: "payroll",
+        title: t("payroll"),
+        headers: [t("payroll"), t("date"), t("worker"), t("amount"), t("paid"), t("stillToPay"), t("status")],
+        rows: payrolls.data.map((row) => [
+          row.number,
+          row.date,
+          row.person?.name ?? "—",
+          row.amount,
+          row.paid_amount,
+          row.outstanding_amount,
+          statusLabel(row.status),
+        ]),
+      }}
+      actions={<PrimaryButton href="/people/payroll/new">{t("newPayroll")}</PrimaryButton>}
       summaries={
         <>
-          <SummaryCard label="Posted runs" value={String(summaries.postedCount)} />
-          <SummaryCard label="Posted amount" value={formatRs(summaries.postedAmount)} />
-          <SummaryCard label="Remaining" value={formatRs(summaries.outstanding)} />
+          <SummaryCard label={t("confirmedRuns")} value={String(summaries.postedCount)} />
+          <SummaryCard label={t("confirmedAmount")} value={formatRs(summaries.postedAmount)} />
+          <SummaryCard label={t("stillToPay")} value={formatRs(summaries.outstanding)} />
         </>
       }
       filters={
@@ -90,14 +106,14 @@ export function PayrollListMysql({ payrolls, summaries, filters, people }: Props
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
             onSubmit={(value) => applyFilters({ q: value })}
-            placeholder="Search worker or number"
+            placeholder={t("searchWorkerOrNumber")}
           />
           <FilterSelect
-            label="Worker"
+            label={t("worker")}
             value={filters.person_id ?? ""}
             onChange={(event) => applyFilters({ person_id: event.target.value })}
           >
-            <option value="">All workers</option>
+            <option value="">{t("allWorkers")}</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
@@ -105,14 +121,14 @@ export function PayrollListMysql({ payrolls, summaries, filters, people }: Props
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Status"
+            label={t("status")}
             value={filters.status ?? ""}
             onChange={(event) => applyFilters({ status: event.target.value })}
           >
-            <option value="">All</option>
-            <option value="draft">Draft</option>
-            <option value="posted">Posted</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="">{t("all")}</option>
+            <option value="draft">{t("draft")}</option>
+            <option value="posted">{t("confirmed")}</option>
+            <option value="cancelled">{t("cancelled")}</option>
           </FilterSelect>
           <DateRangeFilter
             value={{ from: filters.from ?? "", to: filters.to ?? "" }}
@@ -129,11 +145,22 @@ export function PayrollListMysql({ payrolls, summaries, filters, people }: Props
         />
       }
     >
-      <DataTable columns={columns} rows={payrolls.data} rowKey={(row) => String(row.id)} emptyTitle="No payroll yet" />
+      <DataTable
+        columns={columns}
+        rows={payrolls.data}
+        rowKey={(row) => String(row.id)}
+        emptyTitle={t("noPayroll")}
+        emptyDescription={t("noPayrollHelp")}
+        emptyAction={
+          <PrimaryButton href="/people/payroll/new" size="sm">
+            {t("newPayroll")}
+          </PrimaryButton>
+        }
+      />
       <p className="mt-3 text-sm text-brand-muted">
-        Workers are the same people used in Dana production.{" "}
+        {t("workersSameAsDana")}{" "}
         <OutlineButton href="/people/operators" size="sm">
-          Worker list
+          {t("workerList")}
         </OutlineButton>
       </p>
     </ListingPage>

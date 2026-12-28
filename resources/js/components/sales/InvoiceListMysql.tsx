@@ -12,10 +12,12 @@ import {
   PrimaryButton,
   SearchInput,
   StatusBadge,
+  statusLabel,
   SummaryCard,
   type Column,
 } from "@/components/ui";
-import { formatKg, formatPkr } from "@/lib/format";
+import { formatDisplayDate, formatKg, formatPkr } from "@/lib/format";
+import { t } from "@/lib/labels"; 
 import type { InvoicePaginator, InvoiceRow, SalesInvoiceReceipt, SalesPersonOption } from "./salesMysqlTypes";
 import { InvoiceReceiptPrintDialog } from "./InvoiceReceiptPrintDialog";
 
@@ -44,44 +46,44 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
   const columns: Column<InvoiceRow>[] = [
     {
       id: "number",
-      header: "Invoice",
+      header: t("invoice"),
       cell: (row) => (
         <Link href={`/sales/invoices/${row.id}`} className="font-semibold text-brand-emerald hover:underline">
           {row.number}
         </Link>
       ),
     },
-    { id: "date", header: "Date", cell: (row) => row.invoice_date },
-    { id: "person", header: "Customer", cell: (row) => row.person?.name ?? "—" },
+    { id: "date", header: t("date"), cell: (row) => formatDisplayDate(row.invoice_date) },
+    { id: "person", header: t("customer"), cell: (row) => row.person?.name ?? "—" },
     {
       id: "types",
-      header: "Products",
+      header: t("products"),
       cell: (row) => {
         const types = row.productTypes ?? [];
         if (types.length === 0) return "—";
-        if (types.includes("bag") && types.includes("dana")) return "Bags + Dana";
-        return types[0] === "dana" ? "Dana" : "Finished Bags";
+        if (types.includes("bag") && types.includes("dana")) return t("bagsPlusDana");
+        return types[0] === "dana" ? t("dana") : t("finishedBags");
       },
     },
-    { id: "kg", header: "KG", align: "right", cell: (row) => formatKg(row.total_kg) },
-    { id: "amount", header: "Total", align: "right", cell: (row) => formatPkr(row.total_amount) },
-    { id: "out", header: "Outstanding", align: "right", cell: (row) => formatPkr(row.outstanding_amount) },
+    { id: "kg", header: t("kg"), align: "right", cell: (row) => formatKg(row.total_kg) },
+    { id: "amount", header: t("total"), align: "right", cell: (row) => formatPkr(row.total_amount) },
+    { id: "out", header: t("stillToReceive"), align: "right", cell: (row) => formatPkr(row.outstanding_amount) },
     {
       id: "pay",
-      header: "Payment",
+      header: t("payment"),
       cell: (row) => <StatusBadge status={row.payment_status} label={row.payment_label ?? row.payment_status} />,
     },
-    { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
+    { id: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
     {
       id: "actions",
-      header: "Actions",
+      header: t("actions"),
       cell: (row) => (
         <div className="flex flex-wrap items-center gap-2">
           <OutlineButton
             type="button"
             size="sm"
-            title="Print receipt"
-            aria-label={`Print receipt for ${row.number}`}
+            title={t("printReceipt")}
+            aria-label={`${t("printReceipt")} ${row.number}`}
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -89,11 +91,11 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
             }}
           >
             <Printer className="h-4 w-4" aria-hidden />
-            <span className="sr-only">Print receipt</span>
-            <span className="hidden sm:inline">Print receipt</span>
+            <span className="sr-only">{t("printReceipt")}</span>
+            <span className="hidden sm:inline">{t("printReceipt")}</span>
           </OutlineButton>
           <Link href={`/sales/invoices/${row.id}`} className="text-sm font-medium text-brand-emerald hover:underline">
-            View
+            {t("view")}
           </Link>
         </div>
       ),
@@ -103,52 +105,67 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
   return (
     <>
     <ListingPage
-      title="Sales invoices"
-      description="Posted invoices reduce finished bag and/or Dana stock and create customer khata. Initial cash on the invoice is a receipt; later receipts use payment documents."
+      title={t("salesInvoices")}
+      description={t("salesInvoicesHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Sales" },
-        { label: "Invoices" },
+        { label: t("home"), href: "/" },
+        { label: t("sales") },
+        { label: t("invoices") },
       ]}
+      exportPayload={{
+        fileName: "sales-invoices",
+        title: t("salesInvoices"),
+        headers: [t("invoice"), t("date"), t("customer"), t("kg"), t("total"), t("stillToReceive"), t("payment"), t("status")],
+        rows: invoices.data.map((row) => [
+          row.number,
+          row.invoice_date,
+          row.person?.name ?? "—",
+          row.total_kg,
+          row.total_amount,
+          row.outstanding_amount,
+          statusLabel(row.payment_status, row.payment_label ?? row.payment_status),
+          statusLabel(row.status),
+        ]),
+      }}
       actions={
         <PrimaryButton href="/sales/invoices/new">
           <Plus className="h-4 w-4" aria-hidden />
-          New invoice
+          {t("newInvoice")}
         </PrimaryButton>
       }
       summaries={
         <>
-          <SummaryCard label="Posted invoices" value={String(summaries.postedCount)} />
-          <SummaryCard label="Finished bags sales" value={formatPkr(summaries.bagAmount ?? 0)} tone="blue" hint={`${formatKg(summaries.bagKg ?? 0)} KG`} />
-          <SummaryCard label="Dana sales" value={formatPkr(summaries.danaAmount ?? 0)} tone="warning" hint={`${formatKg(summaries.danaKg ?? 0)} KG`} />
-          <SummaryCard label="Total sales" value={formatPkr(summaries.postedAmount)} tone="emerald" />
-          <SummaryCard label="Outstanding" value={formatPkr(summaries.postedOutstanding)} tone="danger" />
+          <SummaryCard label={t("confirmedInvoices")} value={String(summaries.postedCount)} />
+          <SummaryCard label={t("finishedBagsSales")} value={formatPkr(summaries.bagAmount ?? 0)} tone="blue" hint={`${formatKg(summaries.bagKg ?? 0)} ${t("kg")}`} />
+          <SummaryCard label={t("danaSales")} value={formatPkr(summaries.danaAmount ?? 0)} tone="warning" hint={`${formatKg(summaries.danaKg ?? 0)} ${t("kg")}`} />
+          <SummaryCard label={t("totalSales")} value={formatPkr(summaries.postedAmount)} tone="emerald" />
+          <SummaryCard label={t("stillToReceive")} value={formatPkr(summaries.postedOutstanding)} tone="danger" />
         </>
       }
       filters={
         <FilterBar
           actions={
             <OutlineButton size="sm" onClick={() => router.get("/sales/invoices")}>
-              Reset filters
+              {t("resetFilters")}
             </OutlineButton>
           }
         >
           <SearchInput
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
-            placeholder="Search invoice or customer..."
-            aria-label="Search invoices"
+            placeholder={t("searchInvoiceOrCustomer")}
+            aria-label={t("searchInvoices")}
           />
           <DateRangeFilter
             value={{ from: filters.from ?? "", to: filters.to ?? "" }}
             onChange={(value) => applyFilters({ from: value.from, to: value.to })}
           />
           <FilterSelect
-            label="Customer"
+            label={t("customer")}
             value={filters.person_id ?? "all"}
             onChange={(event) => applyFilters({ person_id: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All customers</option>
+            <option value="all">{t("allCustomers")}</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
@@ -156,25 +173,25 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Status"
+            label={t("status")}
             value={filters.status ?? "all"}
             onChange={(event) => applyFilters({ status: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="posted">Posted</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="all">{t("allStatuses")}</option>
+            <option value="draft">{t("draft")}</option>
+            <option value="posted">{t("confirmed")}</option>
+            <option value="cancelled">{t("cancelled")}</option>
           </FilterSelect>
           <FilterSelect
-            label="Product type"
+            label={t("productType")}
             value={filters.product_type ?? "all"}
             onChange={(event) =>
               applyFilters({ product_type: event.target.value === "all" ? "" : event.target.value })
             }
           >
-            <option value="all">All sales</option>
-            <option value="bag">Finished Bags</option>
-            <option value="dana">Dana</option>
+            <option value="all">{t("allSales")}</option>
+            <option value="bag">{t("finishedBags")}</option>
+            <option value="dana">{t("dana")}</option>
           </FilterSelect>
         </FilterBar>
       }
@@ -193,11 +210,11 @@ export function InvoiceListMysql({ invoices, summaries, filters, people }: Props
         columns={columns}
         rows={invoices.data}
         rowKey={(row) => String(row.id)}
-        emptyTitle="No sales invoices yet"
-        emptyDescription="Create an invoice for finished bags and/or Dana, then post it to update stock and customer khata."
+        emptyTitle={t("noSalesInvoices")}
+        emptyDescription={t("noSalesInvoicesHelp")}
         emptyAction={
           <PrimaryButton href="/sales/invoices/new" size="sm">
-            New invoice
+            {t("newInvoice")}
           </PrimaryButton>
         }
       />

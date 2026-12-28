@@ -16,6 +16,10 @@ import {
 } from "@/components/ui";
 import { QuickAddPersonModal } from "@/components/masters/QuickAddPersonModal";
 import { formatPkr } from "@/lib/format";
+import { t } from "@/lib/labels";
+import { lineFieldError } from "@/lib/formErrors";
+import { simpleFieldError } from "@/lib/simpleFieldError";
+import { paymentTargetLabel } from "@/lib/systemMessages";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import type { OpenTarget, PaymentDetail, SalesPersonOption } from "./salesMysqlTypes";
 
@@ -66,7 +70,8 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
     [allocations],
   );
   const unallocated = Math.max((Number(form.data.amount) || 0) - allocated, 0);
-  const formError = (form.errors as Record<string, string | undefined>).form;
+  const errors = form.errors as Record<string, string | undefined>;
+  const formError = errors.form ? simpleFieldError(errors.form) : errors.allocations ? simpleFieldError(errors.allocations) : undefined;
 
   const reloadTargets = (personId: string, direction: string) => {
     router.get(
@@ -80,7 +85,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
     if (unallocated > 0.01) {
       toast.push({
         tone: "danger",
-        title: `Allocate the remaining ${formatPkr(unallocated)} to open documents.`,
+        title: t("addBillsCoverPayment"),
       });
       return;
     }
@@ -96,7 +101,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
           amount: Number(line.amount) || 0,
         })),
     }));
-    const options = { onError: () => toast.push({ tone: "danger" as const, title: "Could not save payment" }) };
+    const options = { onError: () => toast.push({ tone: "danger" as const, title: t("couldNotSavePayment") }) };
     if (payment) {
       form.put(`/sales/payments/${payment.id}`, options);
     } else {
@@ -107,42 +112,43 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
   return (
     <>
       <FormPage
-        title={payment ? `Edit ${payment.number}` : "New payment"}
-        description="Allocate the full amount to open invoices or purchases. Unallocated payments are not allowed."
+        title={payment ? `${t("edit")} ${payment.number}` : t("newPayment")}
+        description={t("paymentFormHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Payments", href: "/sales/payments" },
-          { label: payment ? payment.number : "New" },
+          { label: t("home"), href: "/" },
+          { label: t("payments"), href: "/sales/payments" },
+          { label: payment ? payment.number : t("new") },
         ]}
         errorSummary={formError ? <p>{formError}</p> : null}
         footer={
           locked ? (
-            <OutlineButton href={`/sales/payments/${payment?.id}`}>Back to detail</OutlineButton>
+            <OutlineButton href={`/sales/payments/${payment?.id}`}>{t("backToDetail")}</OutlineButton>
           ) : (
             <>
-              <OutlineButton href="/sales/payments">Cancel</OutlineButton>
+              <OutlineButton href="/sales/payments">{t("cancel")}</OutlineButton>
               <SecondaryButton type="button" processing={form.processing} onClick={() => submit(false)}>
-                Save draft
+                {t("saveForLater")}
               </SecondaryButton>
               <PrimaryButton type="button" processing={form.processing} onClick={() => setConfirmPost(true)}>
-                Post
+                {t("confirmPayment")}
               </PrimaryButton>
             </>
           )
         }
       >
-        <FormSection title="Header">
+        <FormSection title={t("basicDetails")}>
           <FormField
             id="pay-date"
-            label="Date"
+            label={t("date")}
             type="date"
             required
             disabled={locked}
             value={form.data.payment_date}
             onChange={(event) => form.setData("payment_date", event.target.value)}
+            error={errors.payment_date}
           />
-          <Field label="Person" htmlFor="person" required>
-            <SelectWithAdd addLabel="Add person" disabled={locked} onAdd={() => setPersonModalOpen(true)}>
+          <Field label={t("person")} htmlFor="person" required error={errors.person_id}>
+            <SelectWithAdd addLabel={t("addPerson")} disabled={locked} onAdd={() => setPersonModalOpen(true)}>
               <Select
                 id="person"
                 value={form.data.person_id}
@@ -152,7 +158,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
                   reloadTargets(event.target.value, form.data.direction);
                 }}
               >
-                <option value="">Select person</option>
+                <option value="">{t("selectPerson")}</option>
                 {people.map((person) => (
                   <option key={person.id} value={person.id}>
                     {person.name}
@@ -161,7 +167,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
               </Select>
             </SelectWithAdd>
           </Field>
-          <Field label="Direction" htmlFor="direction" required>
+          <Field label={t("direction")} htmlFor="direction" required error={errors.direction}>
             <Select
               id="direction"
               value={form.data.direction}
@@ -171,13 +177,13 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
                 reloadTargets(form.data.person_id, event.target.value);
               }}
             >
-              <option value="in">Receipt in</option>
-              <option value="out">Payment out</option>
+              <option value="in">{t("moneyReceived")}</option>
+              <option value="out">{t("moneyPaid")}</option>
             </Select>
           </Field>
           <FormField
             id="amount"
-            label="Amount"
+            label={t("amount")}
             type="text" inputMode="decimal"
             min="0"
             step="0.01"
@@ -185,33 +191,35 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
             disabled={locked}
             value={form.data.amount || ""}
             onChange={(event) => form.setData("amount", event.target.value)}
+            error={errors.amount}
           />
-          <Field label="Method" htmlFor="method" required>
+          <Field label={t("method")} htmlFor="method" required error={errors.method}>
             <Select
               id="method"
               value={form.data.method}
               disabled={locked}
               onChange={(event) => form.setData("method", event.target.value)}
             >
-              <option value="cash">Cash</option>
-              <option value="bank">Bank</option>
+              <option value="cash">{t("cash")}</option>
+              <option value="bank">{t("bank")}</option>
               <option value="jazzcash">JazzCash</option>
               <option value="easypaisa">Easypaisa</option>
-              <option value="other">Other</option>
+              <option value="other">{t("other")}</option>
             </Select>
           </Field>
           <FormField
             id="reference"
-            label="Reference"
+            label={t("reference")}
             disabled={locked}
             value={form.data.reference}
             onChange={(event) => form.setData("reference", event.target.value)}
+            error={errors.reference}
           />
         </FormSection>
 
         <FormSection
-          title="Allocations"
-          description="Required. Allocate the full payment amount to open documents."
+          title={t("billsForThisPayment")}
+          description={t("paymentFormHelp")}
           actions={
             locked ? null : (
               <OutlineButton
@@ -225,19 +233,24 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
                 }
               >
                 <Plus className="h-4 w-4" aria-hidden />
-                Add allocation
+                {t("addBill")}
               </OutlineButton>
             )
           }
         >
           <div className="sm:col-span-2 space-y-3">
             {allocations.length === 0 ? (
-              <p className="text-sm text-red-700">Add allocations that cover the full payment amount.</p>
+              <p className="text-sm text-red-700">{t("addBillsCoverPayment")}</p>
             ) : null}
             {allocations.map((line, index) => (
               <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
                 <div className="md:col-span-7">
-                  <Field label={`Document ${index + 1}`} htmlFor={`t-${line.key}`} required>
+                  <Field
+                    label={t("document")}
+                    htmlFor={`t-${line.key}`}
+                    required
+                    error={lineFieldError(errors, "allocations", index, "target_id")}
+                  >
                     <Select
                       id={`t-${line.key}`}
                       value={line.target_id}
@@ -258,10 +271,10 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
                         );
                       }}
                     >
-                      <option value="">Select document</option>
+                      <option value="">{t("selectDocument")}</option>
                       {openTargets.map((target) => (
                         <option key={`${target.targetType}-${target.id}`} value={target.id}>
-                          {target.label} · {formatPkr(target.outstanding)}
+                          {paymentTargetLabel(target.label)} · {formatPkr(target.outstanding)}
                         </option>
                       ))}
                     </Select>
@@ -270,11 +283,12 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
                 <div className="md:col-span-4">
                   <FormField
                     id={`a-${line.key}`}
-                    label="Amount"
+                    label={t("amount")}
                     type="text" inputMode="decimal"
                     min="0"
                     step="0.01"
                     disabled={locked}
+                    error={lineFieldError(errors, "allocations", index, "amount")}
                     value={line.amount || ""}
                     onChange={(event) =>
                       setAllocations((current) =>
@@ -302,20 +316,20 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
 
         <div className="grid gap-3 rounded-lg border border-brand-border bg-white p-4 sm:grid-cols-3">
           <p className="text-sm">
-            Amount <span className="block font-semibold tabular-nums">{formatPkr(Number(form.data.amount) || 0)}</span>
+            {t("amount")} <span className="block font-semibold tabular-nums">{formatPkr(Number(form.data.amount) || 0)}</span>
           </p>
           <p className="text-sm">
-            Allocated <span className="block font-semibold tabular-nums">{formatPkr(allocated)}</span>
+            {t("allocated")} <span className="block font-semibold tabular-nums">{formatPkr(allocated)}</span>
           </p>
           <p className="text-sm">
-            Unallocated{" "}
+            {t("amountLeft")}{" "}
             <span className={`block font-semibold tabular-nums ${unallocated > 0.01 ? "text-red-700" : ""}`}>
               {formatPkr(unallocated)}
             </span>
           </p>
           {unallocated > 0.01 ? (
             <p className="sm:col-span-3 text-sm text-red-700">
-              Allocate the remaining {formatPkr(unallocated)} before saving or posting.
+              {t("addBillsCoverPayment")}
             </p>
           ) : null}
         </div>
@@ -323,9 +337,9 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
 
       <ConfirmationDialog
         open={confirmPost}
-        title="Post this payment?"
-        description={`This will write one khata ${form.data.direction === "in" ? "receipt" : "payment"} of ${formatPkr(Number(form.data.amount) || 0)}.`}
-        confirmLabel="Post"
+        title={t("confirmPaymentQuestion")}
+        description={t("confirmPaymentHelp")}
+        confirmLabel={t("confirmPayment")}
         tone="primary"
         busy={form.processing}
         onCancel={() => setConfirmPost(false)}
@@ -335,8 +349,8 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
       <QuickAddPersonModal
         open={personModalOpen}
         endpoint="/sales/payments/person"
-        title="Add person"
-        description="Creates a customer or supplier for this payment. An existing person with the same name is reused."
+        title={t("addPerson")}
+        description={t("paymentPersonHelp")}
         showRole
         defaultRole={form.data.direction === "out" ? "raw_supplier" : "customer"}
         inertiaOnly={["people", "openTargets", "flash"]}
@@ -349,7 +363,7 @@ export function PaymentFormMysql({ payment, people, openTargets, prefill }: Prop
             { person: String(id), direction: form.data.direction, invoice: prefill?.invoiceId ?? "" },
             { preserveState: true, preserveScroll: true, only: ["people", "openTargets", "flash"] },
           );
-          toast.push({ tone: "success", title: "Person added" });
+          toast.push({ tone: "success", title: t("personAdded") });
         }}
       />
     </>

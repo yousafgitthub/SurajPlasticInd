@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "./Button";
 import { cx } from "@/lib/cx";
+import { t } from "@/lib/labels";
 
 type DrawerProps = {
   open: boolean;
@@ -85,7 +86,7 @@ export function Drawer({
               </p>
             ) : null}
           </div>
-          <Button variant="icon" aria-label="Close panel" onClick={onClose}>
+          <Button variant="icon" aria-label={t("closePanel")} onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </header>

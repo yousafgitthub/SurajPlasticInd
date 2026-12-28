@@ -1,4 +1,5 @@
 import type { DateRange } from "@/components/ui";
+import { formatDateTime } from "@/lib/format";
 
 const BRAND = "New Suraj Plastic Industry";
 
@@ -28,6 +29,32 @@ export type ReportExportPayload = {
   totalRow?: (string | number)[];
 };
 
+export function downloadReportExcel(payload: ReportExportPayload): void {
+  const cell = (value: string | number) => {
+    const isNumber = typeof value === "number" && Number.isFinite(value);
+    const type = isNumber ? "Number" : "String";
+    const text = isNumber ? String(value) : escapeHtml(value);
+    return `<Cell><Data ss:Type="${type}">${text}</Data></Cell>`;
+  };
+  const rowXml = (row: (string | number)[]) => `<Row>${row.map(cell).join("")}</Row>`;
+  const xml = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Worksheet ss:Name="Sheet1"><Table>
+${rowXml(payload.headers)}
+${payload.rows.map(rowXml).join("\n")}
+${payload.totalRow?.length ? rowXml(payload.totalRow) : ""}
+</Table></Worksheet></Workbook>`;
+  const blob = new Blob([xml], { type: "application/vnd.ms-excel" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  const base = payload.fileName.replace(/\.(csv|xls|xlsx)$/i, "");
+  link.download = `${base}.xls`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export function downloadReportCsv(payload: ReportExportPayload): void {
   const lines = [payload.headers.map(escapeCsv).join(",")];
   for (const row of payload.rows) {
@@ -46,18 +73,32 @@ export function downloadReportCsv(payload: ReportExportPayload): void {
 }
 
 export function downloadReportPdf(payload: ReportExportPayload): void {
-  const generated = new Date().toLocaleString("en-GB", { timeZone: "Asia/Karachi" });
+  const generated = formatDateTime(new Date().toISOString());
   const rangeText =
     payload.range?.from || payload.range?.to
       ? `Period: ${payload.range.from || "…"} to ${payload.range.to || "…"}`
       : "";
 
-  const headCells = payload.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
+  const isNumericCell = (value: string | number) =>
+    typeof value === "number" || /^(PKR\s+)?-?[\d,]+(\.\d+)?(\s+KG)?$/.test(String(value).trim());
+  const headCells = payload.headers
+    .map((header, index) => {
+      const numeric = payload.rows.some((row) => isNumericCell(row[index] ?? ""));
+      return `<th${numeric ? ' class="num"' : ""}>${escapeHtml(header)}</th>`;
+    })
+    .join("");
   const bodyRows = payload.rows
-    .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((cell) => `<td${isNumericCell(cell) ? ' class="num"' : ""}>${escapeHtml(cell)}</td>`)
+          .join("")}</tr>`,
+    )
     .join("");
   const totalRow = payload.totalRow?.length
-    ? `<tr class="total">${payload.totalRow.map((cell) => `<td><strong>${escapeHtml(cell)}</strong></td>`).join("")}</tr>`
+    ? `<tr class="total">${payload.totalRow
+        .map((cell) => `<td${isNumericCell(cell) ? ' class="num"' : ""}><strong>${escapeHtml(cell)}</strong></td>`)
+        .join("")}</tr>`
     : "";
 
   const html = `<!DOCTYPE html>

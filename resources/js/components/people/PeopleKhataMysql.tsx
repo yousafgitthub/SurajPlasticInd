@@ -1,105 +1,38 @@
 import { useState } from "react";
 import { Link, router, useForm } from "@inertiajs/react";
-import { AlertCircle, Banknote, Plus, Printer, ShoppingCart, TrendingUp } from "lucide-react";
+import { Plus, Printer } from "lucide-react";
 import { ListingPage } from "@/components/patterns/ListingPage";
+import { DetailPage } from "@/components/patterns/DetailPage";
 import {
-  Badge,
   DataTable,
-  DetailPanel,
+  EmptyState,
+  FilterBar,
+  FilterSelect,
   FormField,
   Modal,
   OutlineButton,
   Pagination,
   PrimaryButton,
   SearchInput,
+  StatusBadge,
   SummaryCard,
   Table,
-  type BadgeVariant,
+  Tabs,
   type Column,
 } from "@/components/ui";
 import { formatDisplayDate, formatPkr } from "@/lib/format";
+import { khataNetClass, khataNetLabel } from "@/lib/khataBalance";
+import { t } from "@/lib/labels";
+import { khataTypeLabel, translateKhataDescription } from "@/lib/systemMessages";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { todayIsoDate } from "@/rawPlastic/utils";
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
 
 const MONEY_EPS = 0.01;
 
-type KhataStatus = "empty" | "unpaid" | "partial" | "paid";
 type TxFilter = "all" | "purchases" | "sales" | "payments";
-
-function khataStatus(total: number, remaining: number, paid = Math.max(total - remaining, 0)): KhataStatus {
-  if (total <= MONEY_EPS && Math.abs(remaining) <= MONEY_EPS) {
-    return "empty";
-  }
-  if (remaining <= MONEY_EPS) {
-    return "paid";
-  }
-  if (paid > MONEY_EPS) {
-    return "partial";
-  }
-  return "unpaid";
-}
-
-function KhataStatusBadge({ status }: { status: KhataStatus }) {
-  if (status === "empty") {
-    return null;
-  }
-  if (status === "paid") {
-    return <Badge variant="success">Paid</Badge>;
-  }
-  if (status === "partial") {
-    return <Badge variant="warning">Partial</Badge>;
-  }
-  return <Badge variant="danger">Unpaid</Badge>;
-}
-
-function remainingClass(status: KhataStatus) {
-  if (status === "paid") {
-    return "khata-amount-settled";
-  }
-  if (status === "empty") {
-    return "khata-amount-muted";
-  }
-  return "khata-amount-remaining";
-}
-
-function typeBadgeVariant(transactionType: string): BadgeVariant {
-  switch (transactionType) {
-    case "sale":
-    case "bag_sale":
-    case "dana_sale":
-      return "info";
-    case "customer_payment":
-      return "success";
-    case "dana_purchase":
-    case "waste_purchase":
-    case "purchase":
-      return "warning";
-    case "supplier_payment":
-    case "payroll_payment":
-      return "success";
-    case "payroll":
-      return "neutral";
-    default:
-      return "neutral";
-  }
-}
-
-function paymentStatusLabel(status: string | null): string | null {
-  if (!status) {
-    return null;
-  }
-  if (status === "paid") {
-    return "Paid";
-  }
-  if (status === "partial") {
-    return "Partial";
-  }
-  if (status === "unpaid") {
-    return "Unpaid";
-  }
-  return status;
-}
+type SideFilter = "all" | "customers" | "suppliers";
+type SortFilter = "name" | "balance";
 
 type PersonRow = {
   id: number;
@@ -108,6 +41,7 @@ type PersonRow = {
   receivableRemaining: number;
   payableRemaining: number;
   total: number;
+  lastPaymentDate?: string | null;
 };
 
 type TransactionRow = {
@@ -154,74 +88,108 @@ type Props = {
     transactions: TransactionRow[];
     payments: Array<{ date: string; description: string; amount: number; href: string | null }>;
   } | null;
-  filters: { person?: string; q?: string; type?: string };
+  summaries?: { youWillReceive: number; youWillPay: number };
+  filters: { person?: string; q?: string; type?: string; side?: string; sort?: string };
 };
 
-const FILTER_OPTIONS: Array<{ id: TxFilter; label: string }> = [
-  { id: "all", label: "All Transactions" },
-  { id: "purchases", label: "Purchases" },
-  { id: "sales", label: "Sales" },
-  { id: "payments", label: "Payments" },
+const FILTER_OPTIONS: Array<{ id: TxFilter; labelKey: "all" | "purchases" | "sales" | "payments" }> = [
+  { id: "all", labelKey: "all" },
+  { id: "purchases", labelKey: "purchases" },
+  { id: "sales", labelKey: "sales" },
+  { id: "payments", labelKey: "payments" },
 ];
 
-export function PeopleKhataMysql({ people, ledger, filters }: Props) {
+function listQuery(filters: Props["filters"], patch: Record<string, string> = {}) {
+  return {
+    q: filters.q ?? "",
+    side: filters.side ?? "all",
+    sort: filters.sort ?? "name",
+    type: filters.type ?? "all",
+    ...patch,
+  };
+}
+
+export function PeopleKhataMysql({ people, ledger, summaries, filters }: Props) {
   const busy = useMutationBusy();
   const [showPayment, setShowPayment] = useState(false);
   const activeType = (filters.type as TxFilter) || "all";
+  const activeSide = (filters.side as SideFilter) || "all";
+  const activeSort = (filters.sort as SortFilter) || "name";
 
   const applyFilters = (patch: Record<string, string>) => {
-    router.get("/people/khata", { ...filters, ...patch, page: "1" }, { preserveState: true, replace: true });
+    router.get("/people/khata", { ...listQuery(filters), person: filters.person ?? "", ...patch, page: "1" }, { preserveState: true, replace: true });
   };
+
+  const openLedger = (id: number) => {
+    router.get("/people/khata", { ...listQuery(filters), person: String(id) }, { preserveState: true });
+  };
+
+  if (ledger?.person) {
+    return (
+      <PersonLedger
+        ledger={ledger}
+        filters={filters}
+        activeType={activeType}
+        busy={busy}
+        showPayment={showPayment}
+        onShowPayment={setShowPayment}
+        onFilter={(type) => applyFilters({ type, person: String(ledger.person.id) })}
+      />
+    );
+  }
 
   const columns: Column<PersonRow>[] = [
     {
       id: "name",
-      header: "Name",
-      cell: (row) => {
-        const status = khataStatus(row.total, row.remaining);
-        return (
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-brand-navy">{row.name}</span>
-            <KhataStatusBadge status={status} />
-          </span>
-        );
-      },
+      header: t("name"),
+      cell: (row) => <span className="font-semibold text-brand-navy">{row.name}</span>,
     },
     {
       id: "receivable",
-      header: "Customer receivable",
+      header: t("youWillReceive"),
       align: "right",
       cell: (row) => (
-        <span className={row.receivableRemaining > MONEY_EPS ? remainingClass("unpaid") : "khata-amount-muted"}>
+        <span className={row.receivableRemaining > MONEY_EPS ? "khata-net-receive" : "khata-amount-muted"}>
           {formatPkr(Math.max(row.receivableRemaining, 0))}
         </span>
       ),
     },
     {
       id: "payable",
-      header: "Supplier payable",
+      header: t("youWillPay"),
       align: "right",
       cell: (row) => (
-        <span className={row.payableRemaining > MONEY_EPS ? remainingClass("unpaid") : "khata-amount-muted"}>
+        <span className={row.payableRemaining > MONEY_EPS ? "khata-net-pay" : "khata-amount-muted"}>
           {formatPkr(Math.max(row.payableRemaining, 0))}
         </span>
       ),
     },
     {
-      id: "total",
-      header: "Open total",
+      id: "net",
+      header: t("netBalance"),
       align: "right",
-      cell: (row) => <span className="khata-amount-total">{formatPkr(row.remaining)}</span>,
+      cell: (row) => (
+        <span className={khataNetClass(row.receivableRemaining, row.payableRemaining)}>
+          {khataNetLabel(row.receivableRemaining, row.payableRemaining)}
+        </span>
+      ),
     },
     {
-      id: "actions",
-      header: "Actions",
+      id: "lastPayment",
+      header: t("lastPayment"),
+      cell: (row) => row.lastPaymentDate
+        ? formatDisplayDate(row.lastPaymentDate)
+        : <span className="khata-amount-muted">—</span>,
+    },
+    {
+      id: "print",
+      header: t("print"),
       cell: (row) => (
         <OutlineButton
           type="button"
           size="sm"
-          title={`Print statement for ${row.name}`}
-          aria-label={`Print statement for ${row.name}`}
+          title={`${t("printStatement")} ${row.name}`}
+          aria-label={`${t("printStatement")} ${row.name}`}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -229,35 +197,61 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
           }}
         >
           <Printer className="h-4 w-4" aria-hidden />
-          <span className="sr-only">Print statement</span>
-          <span className="hidden sm:inline">Print</span>
+          {t("print")}
         </OutlineButton>
       ),
     },
   ];
 
-  const customer = ledger?.customerAccount ?? { totalSales: 0, totalReceived: 0, receivable: 0 };
-  const supplier = ledger?.supplierAccount ?? { totalPurchases: 0, totalPaid: 0, payable: 0 };
-  const customerTx = (ledger?.transactions ?? []).filter((row) => row.account === "customer");
-  const supplierTx = (ledger?.transactions ?? []).filter((row) => row.account === "supplier");
-  const showCustomer =
-    activeType === "all" || activeType === "sales" || activeType === "payments" || customerTx.length > 0;
-  const showSupplier =
-    activeType === "all" || activeType === "purchases" || activeType === "payments" || supplierTx.length > 0;
-
   return (
     <ListingPage
       className="khata-page"
-      title="Khata"
-      description="Customer and supplier accounts stay separate. Open people show receivable and payable without netting."
-      breadcrumbs={[{ label: "Home", href: "/" }, { label: "Khata" }]}
+      title={t("khata")}
+      description={t("khataHelp")}
+      breadcrumbs={[{ label: t("home"), href: "/" }, { label: t("khata") }]}
+      exportPayload={{
+        fileName: "khata",
+        title: t("khata"),
+        headers: [t("name"), t("youWillReceive"), t("youWillPay"), t("netBalance"), t("lastPayment")],
+        rows: people.data.map((row) => [
+          row.name,
+          Math.max(row.receivableRemaining, 0),
+          Math.max(row.payableRemaining, 0),
+          row.receivableRemaining - row.payableRemaining,
+          row.lastPaymentDate ?? "",
+        ]),
+      }}
+      summaries={
+        <>
+          <SummaryCard
+            label={t("youWillReceive")}
+            tone="emerald"
+            value={<span className="khata-net-receive">{formatPkr(summaries?.youWillReceive ?? 0)}</span>}
+          />
+          <SummaryCard
+            label={t("youWillPay")}
+            tone="danger"
+            value={<span className="khata-net-pay">{formatPkr(summaries?.youWillPay ?? 0)}</span>}
+          />
+        </>
+      }
       filters={
-        <SearchInput
-          value={filters.q ?? ""}
-          onChange={(value) => applyFilters({ q: value, person: filters.person ?? "", type: activeType })}
-          onSubmit={(value) => applyFilters({ q: value, person: filters.person ?? "", type: activeType })}
-          placeholder="Search by name"
-        />
+        <FilterBar>
+          <SearchInput
+            value={filters.q ?? ""}
+            onChange={(value) => applyFilters({ q: value, person: "" })}
+            onSubmit={(value) => applyFilters({ q: value, person: "" })}
+            placeholder={t("searchByName")}
+          />
+          <FilterSelect
+            label={t("sort")}
+            value={activeSort}
+            onChange={(event) => applyFilters({ sort: event.target.value, person: "" })}
+          >
+            <option value="name">{t("name")}</option>
+            <option value="balance">{t("highestBalance")}</option>
+          </FilterSelect>
+        </FilterBar>
       }
       footer={
         <Pagination
@@ -265,271 +259,227 @@ export function PeopleKhataMysql({ people, ledger, filters }: Props) {
           pageSize={people.per_page}
           total={people.total}
           onPageChange={(page) =>
-            router.get("/people/khata", { ...filters, type: activeType, page: String(page) }, { preserveState: true })
+            router.get("/people/khata", { ...listQuery(filters), page: String(page) }, { preserveState: true })
           }
         />
       }
     >
-      <DataTable
-        className="khata-table"
-        columns={columns}
-        rows={people.data}
-        rowKey={(row) => String(row.id)}
-        emptyTitle="No outstanding balances"
-        rowClassName={(row) => (filters.person === String(row.id) ? "is-selected" : undefined)}
-        onRowClick={(row) =>
-          router.get(
-            "/people/khata",
-            { q: filters.q ?? "", person: String(row.id), type: activeType },
-            { preserveState: true },
-          )
-        }
+      <Tabs
+        className="mb-4"
+        items={[
+          { id: "all", label: t("all") },
+          { id: "customers", label: t("customers") },
+          { id: "suppliers", label: t("suppliers") },
+        ]}
+        value={activeSide}
+        onChange={(side) => applyFilters({ side, person: "" })}
       />
 
-      {ledger?.person ? (
-        <DetailPanel
-          title={ledger.person.name}
-          className="mt-6"
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <PrimaryButton type="button" onClick={() => setShowPayment(true)}>
-                <Plus className="h-4 w-4" aria-hidden />
-                Add Payment
-              </PrimaryButton>
-            </div>
-          }
-        >
-          <div className="khata-account-stack">
-            <section className="khata-account-panel khata-account-customer">
-              <header className="khata-account-heading">
-                <h3>Customer account</h3>
-                <p>Sales raise receivable. Money received lowers it.</p>
-              </header>
-              <div className="khata-account-cards">
-                <SummaryCard
-                  className="khata-metric-card"
-                  label="Total sales"
-                  accent="slate"
-                  icon={ShoppingCart}
-                  value={<span className="khata-amount-total">{formatPkr(customer.totalSales ?? 0)}</span>}
-                />
-                <SummaryCard
-                  className="khata-metric-card"
-                  label="Total received"
-                  accent="teal"
-                  icon={Banknote}
-                  value={<span className="khata-amount-paid">{formatPkr(customer.totalReceived ?? 0)}</span>}
-                />
-                <SummaryCard
-                  className="khata-metric-card"
-                  label="Customer receivable"
-                  accent="green"
-                  icon={TrendingUp}
-                  value={
-                    <span className={remainingClass((customer.receivable ?? 0) > MONEY_EPS ? "unpaid" : "paid")}>
-                      {formatPkr(Math.max(customer.receivable ?? 0, 0))}
-                    </span>
-                  }
-                />
-              </div>
-            </section>
+      <div className="khata-table-desktop">
+        <DataTable
+          className="khata-table"
+          columns={columns}
+          rows={people.data}
+          rowKey={(row) => String(row.id)}
+          emptyTitle={t("noOutstandingBalances")}
+          emptyDescription={t("khataEmptyHelp")}
+          onRowClick={(row) => openLedger(row.id)}
+        />
+      </div>
 
-            <section className="khata-account-panel khata-account-supplier">
-              <header className="khata-account-heading">
-                <h3>Supplier account</h3>
-                <p>Purchases raise payable. Money paid lowers it.</p>
-              </header>
-              <div className="khata-account-cards">
-                <SummaryCard
-                  className="khata-metric-card"
-                  label="Total purchases"
-                  accent="slate"
-                  icon={ShoppingCart}
-                  value={<span className="khata-amount-total">{formatPkr(supplier.totalPurchases ?? 0)}</span>}
-                />
-                <SummaryCard
-                  className="khata-metric-card"
-                  label="Total paid"
-                  accent="teal"
-                  icon={Banknote}
-                  value={<span className="khata-amount-paid">{formatPkr(supplier.totalPaid ?? 0)}</span>}
-                />
-                <SummaryCard
-                  className="khata-metric-card"
-                  label="Supplier payable"
-                  accent="orange"
-                  icon={AlertCircle}
-                  value={
-                    <span className={remainingClass((supplier.payable ?? 0) > MONEY_EPS ? "unpaid" : "paid")}>
-                      {formatPkr(Math.max(supplier.payable ?? 0, 0))}
-                    </span>
-                  }
-                />
-              </div>
-            </section>
-          </div>
-
-          <div className="khata-filter-bar" role="tablist" aria-label="Transaction filters">
-            {FILTER_OPTIONS.map((option) => (
+      <div className="khata-card-list">
+        {people.data.length === 0 ? (
+          <EmptyState
+            compact
+            title={t("noOutstandingBalances")}
+            description={t("khataEmptyHelp")}
+          />
+        ) : (
+          people.data.map((row) => (
+            <article key={row.id} className="khata-person-card">
+              <button type="button" className="khata-person-card-main" onClick={() => openLedger(row.id)}>
+                <span className="khata-person-card-name">{row.name}</span>
+                {row.lastPaymentDate ? (
+                  <span className="text-xs text-brand-muted">{t("lastPayment")} {formatDisplayDate(row.lastPaymentDate)}</span>
+                ) : null}
+                <span className={khataNetClass(row.receivableRemaining, row.payableRemaining)}>
+                  {khataNetLabel(row.receivableRemaining, row.payableRemaining)}
+                </span>
+              </button>
               <OutlineButton
-                key={option.id}
                 type="button"
                 size="sm"
-                className={activeType === option.id ? "khata-filter-chip is-active" : "khata-filter-chip"}
-                onClick={() => applyFilters({ type: option.id, person: String(ledger.person.id) })}
+                aria-label={`${t("printStatement")} ${row.name}`}
+                onClick={() => router.get(`/people/khata/${row.id}/statement`)}
               >
-                {option.label}
+                <Printer className="h-4 w-4" aria-hidden />
+                {t("print")}
               </OutlineButton>
-            ))}
-          </div>
+            </article>
+          ))
+        )}
+      </div>
+    </ListingPage>
+  );
+}
 
-          {showCustomer ? (
-            <TransactionSection
-              title="Customer transactions"
-              emptyLabel={
-                (customer.totalSales ?? 0) <= MONEY_EPS && (customer.totalReceived ?? 0) <= MONEY_EPS
-                  ? "No customer sales or receipts for this person."
-                  : "No customer transactions match this filter."
-              }
-              rows={customerTx}
-              balanceCaption="Customer receivable"
-            />
-          ) : null}
+function PersonLedger({
+  ledger,
+  filters,
+  activeType,
+  busy,
+  showPayment,
+  onShowPayment,
+  onFilter,
+}: {
+  ledger: NonNullable<Props["ledger"]>;
+  filters: Props["filters"];
+  activeType: TxFilter;
+  busy: boolean;
+  showPayment: boolean;
+  onShowPayment: (open: boolean) => void;
+  onFilter: (type: TxFilter) => void;
+}) {
+  const receive = Math.max(ledger.receivableRemaining, 0);
+  const pay = Math.max(ledger.payableRemaining, 0);
+  const customerTx = ledger.transactions.filter((row) => row.account === "customer");
+  const supplierTx = ledger.transactions.filter((row) => row.account === "supplier");
 
-          {showSupplier ? (
-            <TransactionSection
-              title="Supplier transactions"
-              emptyLabel={
-                (supplier.totalPurchases ?? 0) <= MONEY_EPS && (supplier.totalPaid ?? 0) <= MONEY_EPS
-                  ? "No supplier purchases or payments for this person."
-                  : "No supplier transactions match this filter."
-              }
-              rows={supplierTx}
-              balanceCaption="Supplier payable"
-            />
-          ) : null}
-        </DetailPanel>
-      ) : (
-        <p className="mt-4 text-sm text-brand-muted">Select a person to see customer and supplier ledgers.</p>
-      )}
+  return (
+    <DetailPage
+      className="khata-page max-w-none"
+      title={ledger.person.name}
+      breadcrumbs={[
+        { label: t("home"), href: "/" },
+        { label: t("khata"), href: "/people/khata" },
+        { label: ledger.person.name },
+      ]}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <OutlineButton href="/people/khata">{t("backToList")}</OutlineButton>
+          <PrimaryButton type="button" onClick={() => onShowPayment(true)}>
+            <Plus className="h-4 w-4" aria-hidden />
+            {t("addPayment")}
+          </PrimaryButton>
+          <OutlineButton href={`/people/khata/${ledger.person.id}/statement`}>
+            <Printer className="h-4 w-4" aria-hidden />
+            {t("printStatement")}
+          </OutlineButton>
+        </div>
+      }
+      meta={
+        <p className={`khata-ledger-net ${khataNetClass(receive, pay)}`}>
+          {khataNetLabel(receive, pay)}
+        </p>
+      }
+    >
+      <div className="khata-filter-bar" role="tablist" aria-label={t("transactionFilters")}>
+        {FILTER_OPTIONS.map((option) => (
+          <OutlineButton
+            key={option.id}
+            type="button"
+            size="sm"
+            className={activeType === option.id ? "khata-filter-chip is-active" : "khata-filter-chip"}
+            onClick={() => onFilter(option.id)}
+          >
+            {t(option.labelKey)}
+          </OutlineButton>
+        ))}
+      </div>
 
-      {ledger?.person && showPayment ? (
+      {customerTx.length > 0 ? (
+        <TransactionSection title={t("customerAccount")} rows={customerTx} account="customer" />
+      ) : null}
+
+      {supplierTx.length > 0 ? (
+        <TransactionSection title={t("supplierAccount")} rows={supplierTx} account="supplier" />
+      ) : null}
+
+      {customerTx.length === 0 && supplierTx.length === 0 ? (
+        <p className="khata-empty-state">{t("noTransactionsMatch")}</p>
+      ) : null}
+
+      {showPayment ? (
         <AddPaymentModal
           personId={ledger.person.id}
           personName={ledger.person.name}
           query={filters.q ?? ""}
           type={activeType}
           busy={busy}
-          onClose={() => setShowPayment(false)}
+          onClose={() => onShowPayment(false)}
         />
       ) : null}
-    </ListingPage>
+    </DetailPage>
   );
 }
 
 function TransactionSection({
   title,
-  emptyLabel,
   rows,
-  balanceCaption,
+  account,
 }: {
   title: string;
-  emptyLabel: string;
   rows: TransactionRow[];
-  balanceCaption: string;
+  account: "customer" | "supplier";
 }) {
+  const boughtOrSold = account === "customer" ? t("youSold") : t("youBought");
+  const paidOrReceived = account === "customer" ? t("youReceived") : t("youPaid");
+  const stillOwe = account === "customer" ? t("theyStillOwe") : t("youStillOwe");
+
   return (
     <div className="khata-tx-section">
       <h3 className="khata-tx-title">{title}</h3>
-      {rows.length === 0 ? (
-        <p className="khata-empty-state">{emptyLabel}</p>
-      ) : (
-        <div className="khata-tx-scroll">
-          <Table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Voucher</th>
-                <th>Type</th>
-                <th>Description</th>
-                <th className="text-right">Debit</th>
-                <th className="text-right">Credit</th>
-                <th className="text-right">{balanceCaption}</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const statusLabel = paymentStatusLabel(row.paymentStatus);
-                return (
-                  <tr key={row.id}>
-                    <td className="whitespace-nowrap">{formatDisplayDate(row.date)}</td>
-                    <td>
-                      {row.href && row.voucherNumber ? (
-                        <Link href={row.href} className="khata-history-link font-semibold">
-                          {row.voucherNumber}
-                        </Link>
-                      ) : (
-                        <span className="khata-amount-muted">{row.voucherNumber || "—"}</span>
-                      )}
-                    </td>
-                    <td>
-                      <Badge variant={typeBadgeVariant(row.transactionType)}>{row.typeLabel}</Badge>
-                    </td>
-                    <td>
-                      <span className="khata-tx-desc">{row.description}</span>
-                    </td>
-                    <td className="text-right tabular-nums">
-                      {row.debit > MONEY_EPS ? (
-                        <span className={row.account === "customer" ? "khata-amount-remaining" : "khata-amount-paid"}>
-                          {formatPkr(row.debit)}
-                        </span>
-                      ) : (
-                        <span className="khata-amount-muted">—</span>
-                      )}
-                    </td>
-                    <td className="text-right tabular-nums">
-                      {row.credit > MONEY_EPS ? (
-                        <span className={row.account === "customer" ? "khata-amount-paid" : "khata-amount-remaining"}>
-                          {formatPkr(row.credit)}
-                        </span>
-                      ) : (
-                        <span className="khata-amount-muted">—</span>
-                      )}
-                    </td>
-                    <td className="text-right tabular-nums">
-                      <span
-                        className={
-                          Math.abs(row.runningBalance) <= MONEY_EPS
-                            ? "khata-amount-settled"
-                            : row.runningBalance > 0
-                              ? "khata-amount-remaining"
-                              : "khata-amount-paid"
-                        }
-                      >
-                        {formatPkr(row.runningBalance)}
-                      </span>
-                    </td>
-                    <td>
-                      {statusLabel ? (
-                        <Badge
-                          variant={
-                            statusLabel === "Paid" ? "success" : statusLabel === "Partial" ? "warning" : "danger"
-                          }
-                        >
-                          {statusLabel}
-                        </Badge>
-                      ) : (
-                        <span className="khata-amount-muted">—</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
-        </div>
-      )}
+      <div className="khata-tx-scroll">
+        <Table>
+          <thead>
+            <tr>
+              <th>{t("date")}</th>
+              <th>{t("billNo")}</th>
+              <th>{t("details")}</th>
+              <th className="text-right">{boughtOrSold}</th>
+              <th className="text-right">{paidOrReceived}</th>
+              <th className="text-right">{stillOwe}</th>
+              <th>{t("status")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const increase = account === "customer" ? row.debit : row.credit;
+              const decrease = account === "customer" ? row.credit : row.debit;
+              return (
+                <tr key={row.id}>
+                  <td className="whitespace-nowrap">{formatDisplayDate(row.date)}</td>
+                  <td>
+                    {row.href && row.voucherNumber ? (
+                      <Link href={row.href} className="khata-history-link font-semibold">
+                        {row.voucherNumber}
+                      </Link>
+                    ) : (
+                      <span className="khata-amount-muted">{row.voucherNumber || "—"}</span>
+                    )}
+                  </td>
+                  <td>
+                    <span className="khata-tx-desc">
+                      {khataTypeLabel(row.typeLabel)}
+                      {row.description ? ` · ${translateKhataDescription(row.description)}` : ""}
+                    </span>
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {increase > MONEY_EPS ? formatPkr(increase) : <span className="khata-amount-muted">—</span>}
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {decrease > MONEY_EPS ? formatPkr(decrease) : <span className="khata-amount-muted">—</span>}
+                  </td>
+                  <td className="text-right tabular-nums">{formatPkr(row.runningBalance)}</td>
+                  <td>
+                    {row.paymentStatus ? <StatusBadge status={row.paymentStatus} /> : <span className="khata-amount-muted">—</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      </div>
     </div>
   );
 }
@@ -571,26 +521,26 @@ function AddPaymentModal({
   return (
     <Modal
       open
-      title="Add payment"
-      description={`Record a payment for ${personName}. Direction follows open receivable or payable.`}
+      title={t("addPayment")}
+      description={`${t("addPayment")} — ${personName}`}
       onClose={onClose}
       size="sm"
       footer={
         <>
-          <OutlineButton type="button" onClick={onClose}>
-            Cancel
+          <OutlineButton type="button" onClick={onClose} disabled={form.processing || busy}>
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="button" processing={form.processing || busy} onClick={save}>
-            Save payment
+            {t("save")}
           </PrimaryButton>
         </>
       }
     >
       <div className="space-y-3">
-        <FormField id="khata-person" label="Person" value={personName} disabled />
+        <FormField id="khata-person" label={t("person")} value={personName} disabled />
         <FormField
           id="khata-date"
-          label="Date"
+          label={t("date")}
           type="date"
           required
           value={form.data.payment_date}
@@ -599,7 +549,7 @@ function AddPaymentModal({
         />
         <FormField
           id="khata-amount"
-          label="Amount"
+          label={t("amount")}
           type="text"
           inputMode="decimal"
           required

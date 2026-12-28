@@ -5,6 +5,9 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { Input } from "@/components/ui/controls";
 import { cx } from "@/lib/cx";
+import { simpleFieldError } from "@/lib/simpleFieldError";
+import { t } from "@/lib/labels";
+import { translateSystemMessage } from "@/lib/systemMessages";
 
 export default function Login({ canResetPassword, status }: { canResetPassword: boolean; status?: string }) {
   const form = useForm({
@@ -21,17 +24,17 @@ export default function Login({ canResetPassword, status }: { canResetPassword: 
   };
 
   return (
-    <AuthShell title="Sign in" subtitle="Use your factory account to open the MIS workspace.">
-      <Head title="Sign in" />
+    <AuthShell title={t("signIn")} subtitle={t("signInHelp")}>
+      <Head title={t("signIn")} />
       {status && (
         <p className="auth-status" role="status">
-          {status}
+          {translateSystemMessage(status) ?? status}
         </p>
       )}
       <form className="auth-form" onSubmit={submit} noValidate>
         <div className="auth-field">
           <label htmlFor="email" className="auth-label">
-            Email
+            {t("email")}
           </label>
           <div className="auth-input-wrap">
             <Mail className="auth-input-icon" aria-hidden strokeWidth={1.75} />
@@ -39,7 +42,7 @@ export default function Login({ canResetPassword, status }: { canResetPassword: 
               id="email"
               type="email"
               autoComplete="username"
-              placeholder="suraj@email.com"
+              placeholder={t("emailPlaceholder")}
               value={form.data.email}
               className={cx("auth-input", form.errors.email && "border-brand-danger")}
               aria-invalid={form.errors.email ? true : undefined}
@@ -48,14 +51,14 @@ export default function Login({ canResetPassword, status }: { canResetPassword: 
           </div>
           {form.errors.email && (
             <p className="auth-error" role="alert">
-              {form.errors.email}
+              {simpleFieldError(form.errors.email)}
             </p>
           )}
         </div>
 
         <PasswordField
           id="password"
-          label="Password"
+          label={t("password")}
           value={form.data.password}
           autoComplete="current-password"
           error={form.errors.password}
@@ -71,18 +74,18 @@ export default function Login({ canResetPassword, status }: { canResetPassword: 
               checked={form.data.remember}
               onChange={(e) => form.setData("remember", e.target.checked)}
             />
-            Remember me
+            {t("rememberMe")}
           </label>
           {canResetPassword && (
             <Link href="/forgot-password" className="auth-forgot-link">
-              Forgot password?
+              {t("forgotPassword")}
             </Link>
           )}
         </div>
 
         <button type="submit" className="auth-sign-in-btn" disabled={form.processing}>
           <LogIn className="auth-sign-in-icon" aria-hidden strokeWidth={2.25} />
-          <span>{form.processing ? "Signing in…" : "Sign in"}</span>
+          <span>{form.processing ? t("signingIn") : t("signIn")}</span>
         </button>
       </form>
     </AuthShell>

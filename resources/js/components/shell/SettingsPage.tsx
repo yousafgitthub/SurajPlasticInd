@@ -1,10 +1,12 @@
 "use client";
 
 import { useForm, usePage } from "@inertiajs/react";
+import { ChangePasswordForm } from "@/components/auth/ChangePasswordForm";
 import { FormPage } from "@/components/patterns/FormPage";
 import { Field, FormField, FormSection, OutlineButton, PrimaryButton, Select, Textarea, useToast } from "@/components/ui";
 import type { CompanyProfile } from "@/lib/brand";
 import { BRAND_NAME, normalizeReceiptLanguage } from "@/lib/brand";
+import { t } from "@/lib/labels";
 
 export function SettingsPage({ company }: { company: CompanyProfile }) {
   const toast = useToast();
@@ -20,20 +22,17 @@ export function SettingsPage({ company }: { company: CompanyProfile }) {
   });
 
   return (
+    <>
     <FormPage
-      title="Settings"
-      description={
-        isAdmin
-          ? "Company details appear on sales receipts and the public website. Blank phone, email, WhatsApp, address, and hours are hidden on the website."
-          : "Company details used on receipts and the public website. Only an administrator can change these values."
-      }
+      title={t("settings")}
+      description={isAdmin ? t("settingsHelpAdmin") : t("settingsHelpStaff")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Settings" },
+        { label: t("home"), href: "/" },
+        { label: t("settings") },
       ]}
       errorSummary={
         Object.keys(form.errors).length ? (
-          <ul className="list-disc space-y-1 pl-5">
+          <ul className="list-disc space-y-1 ps-5">
             {Object.values(form.errors).map((error) => (
               <li key={error}>{error}</li>
             ))}
@@ -46,7 +45,7 @@ export function SettingsPage({ company }: { company: CompanyProfile }) {
         }
         form.put("/settings", {
           preserveScroll: true,
-          onSuccess: () => toast.push({ tone: "success", title: "Settings saved" }),
+          onSuccess: () => toast.push({ tone: "success", title: t("settingsSaved") }),
         });
       }}
       footer={
@@ -67,26 +66,26 @@ export function SettingsPage({ company }: { company: CompanyProfile }) {
                 form.clearErrors();
               }}
             >
-              Reset
+              {t("reset")}
             </OutlineButton>
             <PrimaryButton type="submit" processing={form.processing}>
-              Save settings
+              {t("saveSettings")}
             </PrimaryButton>
           </>
         ) : null
       }
     >
-      <FormSection title="Factory profile" description="These values print on the sales receipt header.">
+      <FormSection title={t("factoryProfile")} description={t("factoryProfileHelp")}>
         <FormField
           id="company_name"
-          label="Factory name"
+          label={t("factoryName")}
           required
           value={form.data.company_name}
           error={form.errors.company_name}
           readOnly={!isAdmin}
           onChange={(event) => form.setData("company_name", event.target.value)}
         />
-        <Field htmlFor="company_address" label="Company address" error={form.errors.company_address}>
+        <Field htmlFor="company_address" label={t("companyAddress")} error={form.errors.company_address}>
           <Textarea
             id="company_address"
             rows={3}
@@ -98,7 +97,7 @@ export function SettingsPage({ company }: { company: CompanyProfile }) {
         </Field>
         <FormField
           id="company_phone"
-          label="Company phone number"
+          label={t("companyPhone")}
           value={form.data.company_phone}
           error={form.errors.company_phone}
           readOnly={!isAdmin}
@@ -106,37 +105,37 @@ export function SettingsPage({ company }: { company: CompanyProfile }) {
         />
         <FormField
           id="company_email"
-          label="Public email"
+          label={t("email")}
           value={form.data.company_email}
           error={form.errors.company_email}
-          hint="Shown on the public website when filled."
+          hint={t("shownOnWebsiteWhenFilled")}
           readOnly={!isAdmin}
           onChange={(event) => form.setData("company_email", event.target.value)}
         />
         <FormField
           id="company_whatsapp"
-          label="WhatsApp number"
+          label={t("whatsapp")}
           value={form.data.company_whatsapp}
           error={form.errors.company_whatsapp}
-          hint="Shown on the public website when filled."
+          hint={t("shownOnWebsiteWhenFilled")}
           readOnly={!isAdmin}
           onChange={(event) => form.setData("company_whatsapp", event.target.value)}
         />
         <FormField
           id="company_hours"
-          label="Business hours"
+          label={t("businessHours")}
           value={form.data.company_hours}
           error={form.errors.company_hours}
-          hint="Shown on the public website when filled."
+          hint={t("shownOnWebsiteWhenFilled")}
           readOnly={!isAdmin}
           onChange={(event) => form.setData("company_hours", event.target.value)}
         />
-        <FormField id="timezone" label="Timezone" value="Asia/Karachi" readOnly />
-        <FormField id="unit" label="Default unit" value="KG" readOnly hint="Quantity unit for stock and production." />
-        <FormField id="currency" label="Currency" value="PKR" readOnly />
+        <FormField id="timezone" label={t("timezone")} value="Asia/Karachi" readOnly />
+        <FormField id="unit" label={t("defaultUnit")} value={t("kg")} readOnly hint={t("quantityUnitHelp")} />
+        <FormField id="currency" label={t("currency")} value="PKR" readOnly />
       </FormSection>
-      <FormSection title="Receipt" description="New print previews use this language. Existing invoices are not changed.">
-        <Field htmlFor="receipt_language" label="Default receipt language" error={form.errors.receipt_language} required>
+      <FormSection title={t("receipt")} description={t("receiptLanguageHelp")}>
+        <Field htmlFor="receipt_language" label={t("defaultReceiptLanguage")} error={form.errors.receipt_language} required>
           <Select
             id="receipt_language"
             value={form.data.receipt_language}
@@ -144,11 +143,13 @@ export function SettingsPage({ company }: { company: CompanyProfile }) {
             aria-invalid={form.errors.receipt_language ? true : undefined}
             onChange={(event) => form.setData("receipt_language", normalizeReceiptLanguage(event.target.value))}
           >
-            <option value="en">English</option>
-            <option value="ur">اردو (Urdu)</option>
+            <option value="en">{t("english")}</option>
+            <option value="ur">اردو</option>
           </Select>
         </Field>
       </FormSection>
     </FormPage>
+    <ChangePasswordForm />
+    </>
   );
 }

@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\UserSessionInvalidator;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -35,17 +35,15 @@ class NewPasswordController extends Controller
 
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
-            function (User $user, string $password) use ($request) {
+            function (User $user, string $password) {
                 $user->forceFill([
-                    'password' => Hash::make($password),
+                    'password' => $password,
                     'remember_token' => Str::random(60),
                 ])->save();
 
                 event(new PasswordReset($user));
 
-                if (! $user->isActive()) {
-                    return;
-                }
+                UserSessionInvalidator::invalidate((int) $user->id);
             },
         );
 
@@ -53,11 +51,11 @@ class NewPasswordController extends Controller
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->with('status', __('Your password has been reset. Please sign in.'));
+            return redirect()->route('login')->with('status', 'Your password has been reset. Please sign in.');
         }
 
         throw ValidationException::withMessages([
-            'email' => [__($status)],
+            'email' => ['This reset link is invalid or has expired. Request a new one.'],
         ]);
     }
 }

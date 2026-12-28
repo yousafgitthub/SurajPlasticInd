@@ -1,6 +1,8 @@
 import { Head, useForm } from "@inertiajs/react";
 import { FormPage } from "@/components/patterns/FormPage";
 import { Badge, Input, OutlineButton, PrimaryButton, Table, useToast } from "@/components/ui";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type PackagingRow = {
   id: number;
@@ -38,20 +40,20 @@ export default function PackagingEdit({ packaging }: { packaging: PackagingPaylo
 
   return (
     <>
-      <Head title="Packaging / Bag Configuration" />
+      <Head title={t("packagingSettings")} />
       <FormPage
-        title="Packaging / Bag Configuration"
-        description="Set KG per bag for finished bag products and Dana categories. Bags mode on purchase and sales uses these values. Leave blank to disable Bags mode. Stock and documents stay in KG."
+        title={t("packagingSettings")}
+        description={t("packagingHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Administration", href: "/administration" },
-          { label: "Packaging" },
+          { label: t("home"), href: "/" },
+          { label: t("administration"), href: "/administration" },
+          { label: t("packagingSettings") },
         ]}
         errorSummary={
           Object.keys(form.errors).length ? (
             <ul className="list-disc space-y-1 pl-5">
               {Object.values(form.errors).map((error) => (
-                <li key={error}>{error}</li>
+                <li key={error}>{simpleFieldError(error) ?? error}</li>
               ))}
             </ul>
           ) : null
@@ -59,7 +61,7 @@ export default function PackagingEdit({ packaging }: { packaging: PackagingPaylo
         onSubmit={() => {
           form.put("/admin/packaging", {
             preserveScroll: true,
-            onSuccess: () => toast.push({ tone: "success", title: "Packaging saved" }),
+            onSuccess: () => toast.push({ tone: "success", title: t("packagingSaved") }),
           });
         }}
         footer={
@@ -74,26 +76,26 @@ export default function PackagingEdit({ packaging }: { packaging: PackagingPaylo
                 form.clearErrors();
               }}
             >
-              Reset
+              {t("reset")}
             </OutlineButton>
             <PrimaryButton type="submit" processing={form.processing}>
-              Save packaging
+              {t("save")}
             </PrimaryButton>
           </>
         }
       >
         <div className="space-y-8 sm:col-span-2">
           <div>
-            <h3 className="mb-2 text-sm font-semibold text-brand-navy">Finished bag products</h3>
+            <h3 className="mb-2 text-sm font-semibold text-brand-navy">{t("finishedBags")}</h3>
             {packaging.bagProducts.length === 0 ? (
-              <p className="text-sm text-brand-muted">No bag products yet.</p>
+              <p className="text-sm text-brand-muted">{t("noBagProducts")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Product</th>
-                    <th>Status</th>
-                    <th className="text-right">KG per bag</th>
+                    <th>{t("product")}</th>
+                    <th>{t("status")}</th>
+                    <th className="text-right">{t("kg")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -102,13 +104,13 @@ export default function PackagingEdit({ packaging }: { packaging: PackagingPaylo
                       <td className="font-medium text-brand-navy">{product.name}</td>
                       <td>
                         <Badge variant={product.isActive ? "success" : "neutral"}>
-                          {product.isActive ? "Active" : "Inactive"}
+                          {product.isActive ? t("active") : t("inactive")}
                         </Badge>
                       </td>
                       <td className="text-right">
                         <Input
                           id={`bag-kg-${product.id}`}
-                          aria-label={`KG per bag for ${product.name}`}
+                          aria-label={`${t("kgPerBag")}: ${product.name}`}
                           type="text"
                           inputMode="decimal"
                           className="ml-auto max-w-[8rem] text-right"
@@ -138,16 +140,16 @@ export default function PackagingEdit({ packaging }: { packaging: PackagingPaylo
           </div>
 
           <div>
-            <h3 className="mb-2 text-sm font-semibold text-brand-navy">Dana categories</h3>
+            <h3 className="mb-2 text-sm font-semibold text-brand-navy">{t("danaType")}</h3>
             {packaging.danaCategories.length === 0 ? (
-              <p className="text-sm text-brand-muted">No Dana categories yet.</p>
+              <p className="text-sm text-brand-muted">{t("noDanaCategoriesYet")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Category</th>
-                    <th>Status</th>
-                    <th className="text-right">KG per bag</th>
+                    <th>{t("category")}</th>
+                    <th>{t("status")}</th>
+                    <th className="text-right">{t("kg")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -156,13 +158,13 @@ export default function PackagingEdit({ packaging }: { packaging: PackagingPaylo
                       <td className="font-medium text-brand-navy">{category.name}</td>
                       <td>
                         <Badge variant={category.isActive ? "success" : "neutral"}>
-                          {category.isActive ? "Active" : "Inactive"}
+                          {category.isActive ? t("active") : t("inactive")}
                         </Badge>
                       </td>
                       <td className="text-right">
                         <Input
                           id={`dana-kg-${category.id}`}
-                          aria-label={`KG per bag for ${category.name}`}
+                          aria-label={`${t("kgPerBag")}: ${category.name}`}
                           type="text"
                           inputMode="decimal"
                           className="ml-auto max-w-[8rem] text-right"

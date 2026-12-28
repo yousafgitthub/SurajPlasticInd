@@ -1,5 +1,5 @@
 import type { SalesInvoiceReceipt } from "./salesMysqlTypes";
-import { RECEIPT_LABELS, type ReceiptLocale } from "./receiptLocale";
+import { RECEIPT_LABELS, receiptProductTypeLabel, type ReceiptLocale } from "./receiptLocale";
 import {
   brandLogoSrc,
   BRAND_LOGO_HEIGHT,
@@ -90,7 +90,7 @@ export function SalesThermalReceipt({
           {receipt.lines.map((line, index) => (
             <tr key={`${line.productName}-${index}`}>
               <td className="thermal-receipt__col-item">
-                {line.productTypeLabel ? `${line.productTypeLabel}: ` : ""}
+                {receiptProductTypeLabel(line.productTypeLabel, line.lineType, locale) ? `${receiptProductTypeLabel(line.productTypeLabel, line.lineType, locale)}: ` : ""}
                 {line.productName}
               </td>
               <td className="thermal-receipt__col-rate">

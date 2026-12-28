@@ -3,6 +3,8 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { EmptyState } from "./EmptyState";
+import { ErrorState } from "./ErrorState";
+import { t } from "@/lib/labels";
 import { LoadingState } from "./LoadingState";
 
 export type SortDir = "asc" | "desc";
@@ -22,6 +24,8 @@ type DataTableProps<T> = {
   rows: T[];
   rowKey: (row: T) => string;
   loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
   emptyTitle?: string;
   emptyDescription?: string;
   emptyAction?: React.ReactNode;
@@ -38,8 +42,10 @@ export function DataTable<T>({
   rows,
   rowKey,
   loading,
-  emptyTitle = "No records",
-  emptyDescription,
+  error,
+  onRetry,
+  emptyTitle = t("noRecords"),
+  emptyDescription = t("emptyListHelp"),
   emptyAction,
   sortBy,
   sortDir = "asc",
@@ -51,7 +57,15 @@ export function DataTable<T>({
   if (loading) {
     return (
       <div className={cx("table-wrap p-4", className)}>
-        <LoadingState rows={5} label="Loading table" />
+        <LoadingState rows={5} label={t("loadingTable")} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className={cx("table-wrap", className)}>
+        <ErrorState title={t("listCouldNotLoad")} description={error} onRetry={onRetry} />
       </div>
     );
   }
@@ -78,7 +92,7 @@ export function DataTable<T>({
                   scope="col"
                   aria-sort={ariaSort}
                   className={cx(
-                    column.align === "right" && "text-right",
+                    column.align === "right" && "text-right is-numeric",
                     column.align === "center" && "text-center",
                     column.className,
                   )}
@@ -86,7 +100,7 @@ export function DataTable<T>({
                   {column.sortable && onSortChange ? (
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 rounded-sm font-semibold text-brand-muted hover:text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-emerald"
+                      className="inline-flex min-h-11 items-center gap-1 rounded-sm font-semibold text-brand-muted hover:text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-emerald"
                       onClick={() => {
                         if (active) onSortChange(column.id, sortDir === "asc" ? "desc" : "asc");
                         else onSortChange(column.id, "asc");
@@ -133,8 +147,9 @@ export function DataTable<T>({
                 <td
                   key={column.id}
                   className={cx(
-                    column.align === "right" && "text-right",
+                    column.align === "right" && "text-right is-numeric",
                     column.align === "center" && "text-center",
+                    column.id === "number" || column.id === "date" ? "is-nowrap" : undefined,
                     column.className,
                   )}
                 >

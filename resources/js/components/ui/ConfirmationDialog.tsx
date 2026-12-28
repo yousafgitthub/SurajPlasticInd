@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { DangerButton, OutlineButton, PrimaryButton } from "./Button";
+import { t } from "@/lib/labels";
 import { Modal } from "./Modal";
 
 type ConfirmationDialogProps = {
@@ -20,14 +21,16 @@ export function ConfirmationDialog({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   tone = "danger",
   busy,
   onConfirm,
   onCancel,
 }: ConfirmationDialogProps) {
   const Confirm = tone === "danger" ? DangerButton : PrimaryButton;
+  const confirmText = confirmLabel ?? t("confirm");
+  const cancelText = cancelLabel ?? t("cancel");
   const clicked = useRef(false);
   const wasBusy = useRef(false);
 
@@ -53,7 +56,7 @@ export function ConfirmationDialog({
       footer={
         <>
           <OutlineButton onClick={onCancel} disabled={busy}>
-            {cancelLabel}
+            {cancelText}
           </OutlineButton>
           <Confirm
             processing={busy}
@@ -63,12 +66,12 @@ export function ConfirmationDialog({
               onConfirm();
             }}
           >
-            {confirmLabel}
+            {confirmText}
           </Confirm>
         </>
       }
     >
-      <p className="text-sm text-brand-muted">This action needs a clear choice before it continues.</p>
+      <p className="text-sm text-brand-muted">{t("confirmNeedsChoice")}</p>
     </Modal>
   );
 }

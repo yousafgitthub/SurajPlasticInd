@@ -13,8 +13,10 @@ import {
   useToast,
 } from "@/components/ui";
 import { approxBagsFromKg } from "@/lib/bagQuantity";
-import { formatKg, formatPkr } from "@/lib/format";
+import { formatDisplayDate, formatKg, formatPkr } from "@/lib/format"; 
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { t } from "@/lib/labels";
+import { khataEntryTypeLabel, salesProductTypeLabel, stockMoveTypeLabel, translateKhataDescription, translateStockNote, uiErrorMessage } from "@/lib/systemMessages";
 import type { InvoiceDetail } from "./salesMysqlTypes";
 import { InvoiceReceiptPrintDialog } from "./InvoiceReceiptPrintDialog";
 import { receiptFromInvoiceDetail } from "./salesThermalReceiptPrint";
@@ -39,10 +41,10 @@ export function InvoiceDetailMysql({
     <>
       <DetailPage
         title={invoice.number}
-        description="Finished stock sold and customer khata for this invoice."
+        description={t("invoiceDetailHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Invoices", href: "/sales/invoices" },
+          { label: t("home"), href: "/" },
+          { label: t("invoices"), href: "/sales/invoices" },
           { label: invoice.number },
         ]}
         meta={
@@ -55,83 +57,83 @@ export function InvoiceDetailMysql({
           <>
             <OutlineButton
               type="button"
-              title="Print receipt"
-              aria-label={`Print receipt for ${invoice.number}`}
+              title={t("printReceipt")}
+              aria-label={`${t("printReceipt")} ${invoice.number}`}
               onClick={() => setPrintOpen(true)}
             >
               <Printer className="h-4 w-4" aria-hidden />
-              Print receipt
+              {t("printReceipt")}
             </OutlineButton>
-            {invoice.status === "draft" ? <PrimaryButton href={`/sales/invoices/${invoice.id}/edit`}>Edit draft</PrimaryButton> : null}
+            {invoice.status === "draft" ? <PrimaryButton href={`/sales/invoices/${invoice.id}/edit`}>{t("editDraft")}</PrimaryButton> : null}
             {invoice.status === "draft" ? (
               <PrimaryButton type="button" processing={busy} onClick={() => setConfirmPost(true)}>
-                Post
+                {t("confirmInvoice")}
               </PrimaryButton>
             ) : null}
             {invoice.status !== "cancelled" ? (
               <OutlineButton type="button" onClick={() => setConfirmCancel(true)}>
-                Cancel invoice
+                {t("cancelInvoice")}
               </OutlineButton>
             ) : null}
             {invoice.status === "posted" && invoice.outstandingAmount > 0 ? (
               <PrimaryButton href={`/sales/payments/new?person=${invoice.personId}&invoice=${invoice.id}&direction=in`}>
-                Receive payment
+                {t("receivePayment")}
               </PrimaryButton>
             ) : null}
           </>
         }
       >
         <div className="space-y-4">
-          <DetailPanel title="Header">
+          <DetailPanel title={t("basicDetails")}>
             <DetailGrid
               items={[
-                { label: "Invoice number", value: invoice.number },
-                { label: "Date", value: invoice.date },
-                { label: "Customer", value: invoice.personName ?? "—" },
+                { label: t("invoice"), value: invoice.number },
+                { label: t("date"), value: formatDisplayDate(invoice.date) },
+                { label: t("customer"), value: invoice.personName ?? "—" },
                 {
-                  label: "Original order",
+                  label: t("originalOrder"),
                   value: invoice.orderId && invoice.orderNumber ? (
                     <Link href={`/sales/orders/${invoice.orderId}`} className="font-semibold text-brand-emerald hover:underline">
                       {invoice.orderNumber}
                     </Link>
                   ) : (
-                    "Direct sale"
+                    t("directSale")
                   ),
                 },
                 {
-                  label: "Payment status",
+                  label: t("paymentStatus"),
                   value: <StatusBadge status={invoice.paymentStatus} label={invoice.paymentLabel ?? invoice.paymentStatus} />,
                 },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Totals">
+          <DetailPanel title={t("totals")}>
             <DetailGrid
               items={[
-                { label: "Quantity", value: `${formatKg(invoice.totalKg)} KG` },
-                { label: "Subtotal", value: formatPkr(invoice.subtotal) },
-                { label: "Discount", value: formatPkr(invoice.discount) },
-                { label: "Grand total", value: formatPkr(invoice.totalAmount) },
-                { label: "Paid amount", value: formatPkr(invoice.receivedAmount) },
-                { label: "Remaining balance", value: formatPkr(invoice.outstandingAmount) },
+                { label: t("totalKg"), value: `${formatKg(invoice.totalKg)} ${t("kg")}` },
+                { label: t("subtotal"), value: formatPkr(invoice.subtotal) },
+                { label: t("discount"), value: formatPkr(invoice.discount) },
+                { label: t("total"), value: formatPkr(invoice.totalAmount) },
+                { label: t("paidAmount"), value: formatPkr(invoice.receivedAmount) },
+                { label: t("stillToReceive"), value: formatPkr(invoice.outstandingAmount) },
               ]}
             />
           </DetailPanel>
-          <DetailPanel title="Lines">
+          <DetailPanel title={t("items")}>
             <Table>
               <thead>
                 <tr>
-                  <th>Type</th>
-                  <th>Product</th>
-                  <th className="text-right">KG</th>
-                  <th className="text-right">Rate</th>
-                  <th className="text-right">Amount</th>
+                  <th>{t("type")}</th>
+                  <th>{t("product")}</th>
+                  <th className="text-right">{t("kg")}</th>
+                  <th className="text-right">{t("rate")}</th>
+                  <th className="text-right">{t("amount")}</th>
                 </tr>
               </thead>
               <tbody>
                 {invoice.lines.map((line) => (
                   <tr key={line.id ?? `${line.lineType}-${line.productId}-${line.danaCategoryId}-${line.qtyKg}`}>
-                    <td>{line.productTypeLabel ?? (line.lineType === "dana" ? "Dana" : "Finished Bags")}</td>
+                    <td>{salesProductTypeLabel(line.productTypeLabel, line.lineType)}</td>
                     <td>
                       {line.productName}
                       {line.lineType === "dana" && line.color ? (
@@ -139,7 +141,7 @@ export function InvoiceDetailMysql({
                       ) : null}
                     </td>
                     <td className="text-right tabular-nums">
-                      {formatKg(line.qtyKg)} KG
+                      {formatKg(line.qtyKg)} {t("kg")}
                       {(() => {
                         const bags = approxBagsFromKg(line.qtyKg, line.kgPerBag);
                         return bags ? (
@@ -154,23 +156,23 @@ export function InvoiceDetailMysql({
               </tbody>
             </Table>
           </DetailPanel>
-          <DetailPanel title="Stock movements">
+          <DetailPanel title={t("stockMovements")}>
             {movements.length === 0 ? (
-              <p className="text-sm text-brand-muted">No stock movements until the invoice is posted.</p>
+              <p className="text-sm text-brand-muted">{t("noMovementsUntilPosted")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>Note</th>
-                    <th className="text-right">KG</th>
+                    <th>{t("type")}</th>
+                    <th>{t("note")}</th>
+                    <th className="text-right">{t("kg")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {movements.map((move) => (
                     <tr key={move.id}>
-                      <td>{move.type}</td>
-                      <td>{move.note}</td>
+                      <td>{stockMoveTypeLabel(move.type)}</td>
+                      <td>{translateStockNote(move.note)}</td>
                       <td className="text-right tabular-nums">{formatKg(move.qtyKg)}</td>
                     </tr>
                   ))}
@@ -178,23 +180,23 @@ export function InvoiceDetailMysql({
               </Table>
             )}
           </DetailPanel>
-          <DetailPanel title="Khata">
+          <DetailPanel title={t("khata")}>
             {khata.length === 0 ? (
-              <p className="text-sm text-brand-muted">No khata rows until the invoice is posted.</p>
+              <p className="text-sm text-brand-muted">{t("noKhataUntilPosted")}</p>
             ) : (
               <Table>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>Note</th>
-                    <th className="text-right">Amount</th>
+                    <th>{t("type")}</th>
+                    <th>{t("note")}</th>
+                    <th className="text-right">{t("amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {khata.map((entry, index) => (
                     <tr key={`${entry.entry_type}-${index}`}>
-                      <td>{entry.entry_type}</td>
-                      <td>{entry.note}</td>
+                      <td>{khataEntryTypeLabel(entry.entry_type)}</td>
+                      <td>{translateKhataDescription(entry.note)}</td>
                       <td className="text-right tabular-nums">{formatPkr(Number(entry.amount))}</td>
                     </tr>
                   ))}
@@ -206,32 +208,32 @@ export function InvoiceDetailMysql({
       </DetailPage>
       <ConfirmationDialog
         open={confirmPost}
-        title="Post this invoice?"
-        description={`This will sell ${formatKg(invoice.totalKg)} KG, deduct finished stock, and record ${formatPkr(invoice.totalAmount)} on the customer khata.`}
-        confirmLabel="Post invoice"
+        title={t("confirmInvoiceQuestion")}
+        description={t("invoiceFormHelp")}
+        confirmLabel={t("confirmInvoice")}
         tone="primary"
         busy={busy}
         onCancel={() => setConfirmPost(false)}
         onConfirm={() => {
           router.post(`/sales/invoices/${invoice.id}/post`, {}, {
             onError: (errors) =>
-              toast.push({ tone: "danger", title: typeof errors.invoice === "string" ? errors.invoice : "Post failed." }),
+              toast.push({ tone: "danger", title: typeof errors.invoice === "string" ? uiErrorMessage(errors.invoice, t("couldNotSaveInvoice")) : t("couldNotSaveInvoice") }),
           });
         }}
       />
       <InvoiceReceiptPrintDialog open={printOpen} receipt={receipt} onClose={() => setPrintOpen(false)} />
       <ConfirmationDialog
         open={confirmCancel}
-        title="Cancel this invoice?"
-        description="Posted stock and invoice khata will be reversed. Related payment documents must be cancelled first."
-        confirmLabel="Cancel invoice"
+        title={t("cancelInvoiceQuestion")}
+        description={t("cancelInvoiceHelp")}
+        confirmLabel={t("cancelInvoice")}
         tone="danger"
         busy={busy}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
           router.post(`/sales/invoices/${invoice.id}/cancel`, {}, {
             onError: (errors) =>
-              toast.push({ tone: "danger", title: typeof errors.invoice === "string" ? errors.invoice : "Cancel failed." }),
+              toast.push({ tone: "danger", title: typeof errors.invoice === "string" ? uiErrorMessage(errors.invoice, t("couldNotCancel")) : t("couldNotCancel") }),
           });
         }}
       />

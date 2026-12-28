@@ -231,7 +231,7 @@ final class FactoryReportService
 
         return [
             'rows' => $rows,
-            'note' => 'Shows scrap recorded on posted production batches only. A separate reused / sold / disposed waste stock register is not built.',
+            'note' => 'Waste stock is not included in this report.',
         ];
     }
 
@@ -314,7 +314,7 @@ final class FactoryReportService
                 'roles' => $person->roles->pluck('role')->implode(', '),
                 'payable' => (float) MisMath::roundMoney($payable),
                 'receivable' => (float) MisMath::roundMoney($receivable),
-                'balance' => (float) MisMath::roundMoney($payable + $receivable),
+                'balance' => (float) MisMath::roundMoney($receivable - $payable),
                 'entries' => $entries,
             ];
         })->all();

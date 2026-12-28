@@ -321,7 +321,10 @@ class DailyClosingTest extends TestCase
         $this->assertSame(0, \Illuminate\Support\Facades\Schema::hasTable('mis_cash_transfers') ? 1 : 0);
         $report = $this->page('2026-12-06', $this->cash->id);
         $this->assertTrue(collect($report['missingNotes'])->contains(
-            fn ($note) => str_contains($note, 'no internal cash-to-bank transfer'),
+            fn ($note) => str_contains($note, 'A sale is not cash until the customer pays in cash'),
+        ));
+        $this->assertFalse(collect($report['missingNotes'])->contains(
+            fn ($note) => str_contains($note, 'not built') || str_contains($note, 'not in the product'),
         ));
     }
 

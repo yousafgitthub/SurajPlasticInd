@@ -3,6 +3,8 @@ import { useState } from "react";
 import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type ExpenseItemOption = { id: number | string; name: string; category_id: number };
 
@@ -37,7 +39,7 @@ export function QuickAddExpenseItemModal({
     event.stopPropagation();
     if (processing) return;
     if (!categoryId) {
-      setErrors({ category_id: "Select an expense category first." });
+      setErrors({ category_id: t("selectCategoryFirst") });
       return;
     }
     setProcessing(true);
@@ -71,11 +73,11 @@ export function QuickAddExpenseItemModal({
   return (
     <Modal
       open={open}
-      title="Add expense item"
+      title={t("addExpenseItem")}
       description={
         categoryName
-          ? `Creates an active item under “${categoryName}”.`
-          : "Creates an active expense item for the selected category."
+          ? `${t("quickExpenseItemHelp")} ${categoryName}`
+          : t("quickExpenseItemHelp")
       }
       onClose={() => {
         reset();
@@ -84,10 +86,10 @@ export function QuickAddExpenseItemModal({
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-expense-item-form" processing={processing}>
-            Save item
+            {t("saveExpenseItem")}
           </PrimaryButton>
         </>
       }
@@ -95,16 +97,16 @@ export function QuickAddExpenseItemModal({
       <form id="quick-add-expense-item-form" className="space-y-3" onSubmit={submit}>
         {errors.form || errors.category_id ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form || errors.category_id}
+            {simpleFieldError(errors.form || errors.category_id) ?? (errors.form || errors.category_id)}
           </p>
         ) : null}
-        <Field label="Item name" htmlFor="quick-expense-item-name" error={errors.name} required>
+        <Field label={t("itemName")} htmlFor="quick-expense-item-name" error={errors.name} required>
           <Input
             id="quick-expense-item-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
             required
-            placeholder="e.g. Floor Tiles"
+            placeholder={t("expenseItemExample")}
           />
         </Field>
       </form>

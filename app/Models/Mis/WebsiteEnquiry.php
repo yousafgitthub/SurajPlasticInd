@@ -24,5 +24,20 @@ class WebsiteEnquiry extends Model
         'message',
         'fingerprint',
         'ip_hash',
+        'is_spam',
+        'hidden_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_spam' => 'boolean',
+            'hidden_at' => 'datetime',
+        ];
+    }
+
+    public function isVisibleOnReviewList(): bool
+    {
+        return ! $this->is_spam && $this->hidden_at === null;
+    }
 }

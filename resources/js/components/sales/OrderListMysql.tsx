@@ -11,10 +11,12 @@ import {
   PrimaryButton,
   SearchInput,
   StatusBadge,
+  statusLabel,
   SummaryCard,
   type Column,
 } from "@/components/ui";
-import { formatKg, formatPkr } from "@/lib/format";
+import { formatDisplayDate, formatKg, formatPkr } from "@/lib/format";
+import { t } from "@/lib/labels";
 import type { OrderPaginator, OrderRow, SalesPersonOption } from "./salesMysqlTypes";
 
 type Props = {
@@ -32,74 +34,89 @@ export function OrderListMysql({ orders, summaries, filters, people }: Props) {
   const columns: Column<OrderRow>[] = [
     {
       id: "number",
-      header: "Order",
+      header: t("order"),
       cell: (row) => (
         <Link href={`/sales/orders/${row.id}`} className="font-semibold text-brand-emerald hover:underline">
           {row.number}
         </Link>
       ),
     },
-    { id: "date", header: "Date", cell: (row) => row.order_date },
-    { id: "person", header: "Customer", cell: (row) => row.person?.name ?? "—" },
-    { id: "kg", header: "Ordered", align: "right", cell: (row) => formatKg(row.total_kg) },
-    { id: "remaining", header: "Remaining", align: "right", cell: (row) => formatKg(row.remaining_kg ?? 0) },
-    { id: "amount", header: "Total", align: "right", cell: (row) => formatPkr(row.total_amount) },
+    { id: "date", header: t("date"), cell: (row) => formatDisplayDate(row.order_date) },
+    { id: "person", header: t("customer"), cell: (row) => row.person?.name ?? "—" },
+    { id: "kg", header: t("ordered"), align: "right", cell: (row) => formatKg(row.total_kg) },
+    { id: "remaining", header: t("remainingKg"), align: "right", cell: (row) => formatKg(row.remaining_kg ?? 0) },
+    { id: "amount", header: t("total"), align: "right", cell: (row) => formatPkr(row.total_amount) },
     {
       id: "fulfil",
-      header: "Order status",
+      header: t("orderStatus"),
       cell: (row) => (
         <StatusBadge status={row.fulfilment_status} label={row.fulfilment_label ?? row.fulfilment_status} />
       ),
     },
-    { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
+    { id: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
   ];
 
   return (
     <ListingPage
-      title="Customer orders"
-      description="Orders do not reserve or reduce finished stock. Stock moves only when a linked invoice is posted."
+      title={t("customerOrders")}
+      description={t("customerOrdersHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Sales" },
-        { label: "Orders" },
+        { label: t("home"), href: "/" },
+        { label: t("sales") },
+        { label: t("orders") },
       ]}
+      exportPayload={{
+        fileName: "customer-orders",
+        title: t("customerOrders"),
+        headers: [t("order"), t("date"), t("customer"), t("orderedKg"), t("remainingKg"), t("total"), t("orderStatus"), t("status")],
+        rows: orders.data.map((row) => [
+          row.number,
+          row.order_date,
+          row.person?.name ?? "—",
+          row.total_kg,
+          row.remaining_kg ?? 0,
+          row.total_amount,
+          statusLabel(row.fulfilment_status, row.fulfilment_label ?? row.fulfilment_status),
+          statusLabel(row.status),
+        ]),
+      }}
       actions={
         <PrimaryButton href="/sales/orders/new">
           <Plus className="h-4 w-4" aria-hidden />
-          New order
+          {t("newOrder")}
         </PrimaryButton>
       }
       summaries={
         <>
-          <SummaryCard label="Posted orders" value={String(summaries.postedCount)} />
-          <SummaryCard label="Posted KG" value={`${formatKg(summaries.postedKg)} KG`} />
-          <SummaryCard label="Posted value" value={formatPkr(summaries.postedAmount)} tone="emerald" />
+          <SummaryCard label={t("confirmedOrders")} value={String(summaries.postedCount)} />
+          <SummaryCard label={t("confirmedKg")} value={`${formatKg(summaries.postedKg)} ${t("kg")}`} />
+          <SummaryCard label={t("confirmedValue")} value={formatPkr(summaries.postedAmount)} tone="emerald" />
         </>
       }
       filters={
         <FilterBar
           actions={
             <OutlineButton size="sm" onClick={() => router.get("/sales/orders")}>
-              Reset filters
+              {t("resetFilters")}
             </OutlineButton>
           }
         >
           <SearchInput
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
-            placeholder="Search order or customer..."
-            aria-label="Search orders"
+            placeholder={t("searchOrderOrCustomer")}
+            aria-label={t("searchOrders")}
           />
           <DateRangeFilter
             value={{ from: filters.from ?? "", to: filters.to ?? "" }}
             onChange={(value) => applyFilters({ from: value.from, to: value.to })}
           />
           <FilterSelect
-            label="Customer"
+            label={t("customer")}
             value={filters.person_id ?? "all"}
             onChange={(event) => applyFilters({ person_id: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All customers</option>
+            <option value="all">{t("allCustomers")}</option>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
@@ -107,14 +124,14 @@ export function OrderListMysql({ orders, summaries, filters, people }: Props) {
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Status"
+            label={t("status")}
             value={filters.status ?? "all"}
             onChange={(event) => applyFilters({ status: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="posted">Posted</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="all">{t("allStatuses")}</option>
+            <option value="draft">{t("draft")}</option>
+            <option value="posted">{t("confirmed")}</option>
+            <option value="cancelled">{t("cancelled")}</option>
           </FilterSelect>
         </FilterBar>
       }
@@ -131,11 +148,11 @@ export function OrderListMysql({ orders, summaries, filters, people }: Props) {
         columns={columns}
         rows={orders.data}
         rowKey={(row) => String(row.id)}
-        emptyTitle="No customer orders yet"
-        emptyDescription="Create an order, then raise an invoice when bags are ready to ship."
+        emptyTitle={t("noCustomerOrders")}
+        emptyDescription={t("noCustomerOrdersHelp")}
         emptyAction={
           <PrimaryButton href="/sales/orders/new" size="sm">
-            New order
+            {t("newOrder")}
           </PrimaryButton>
         }
       />

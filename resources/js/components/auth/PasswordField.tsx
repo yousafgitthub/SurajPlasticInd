@@ -2,6 +2,8 @@ import { Eye, EyeOff, Lock } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/controls";
 import { cx } from "@/lib/cx";
+import { simpleFieldError } from "@/lib/simpleFieldError";
+import { t } from "@/lib/labels";
 
 export function PasswordField({
   id,
@@ -21,13 +23,14 @@ export function PasswordField({
   authStyle?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
+  const message = simpleFieldError(error);
 
   const labelClass = authStyle ? "auth-label" : "field-label";
   const wrapClass = authStyle ? "auth-input-wrap auth-input-wrap--password" : "relative mt-1";
-  const inputClass = cx(authStyle && "auth-input", "pr-11", error && "border-brand-danger");
+  const inputClass = cx(authStyle && "auth-input", "pe-11", message && "border-brand-danger");
   const toggleClass = authStyle
     ? "auth-password-toggle"
-    : "absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-brand-muted hover:bg-brand-workspace hover:text-brand-text";
+    : "absolute end-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-brand-muted hover:bg-brand-workspace hover:text-brand-text";
   const errorClass = authStyle ? "auth-error" : "mt-1 text-xs text-brand-danger";
   const fieldClass = authStyle ? "auth-field" : undefined;
 
@@ -44,21 +47,21 @@ export function PasswordField({
           value={value}
           autoComplete={autoComplete}
           className={inputClass}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={message ? true : undefined}
           onChange={(event) => onChange(event.target.value)}
         />
         <button
           type="button"
           className={toggleClass}
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label={visible ? t("hidePassword") : t("showPassword")}
           onClick={() => setVisible((open) => !open)}
         >
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
-      {error && (
+      {message && (
         <p className={errorClass} role="alert">
-          {error}
+          {message}
         </p>
       )}
     </div>

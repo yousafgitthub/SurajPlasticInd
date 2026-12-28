@@ -13,11 +13,13 @@ import {
   PrimaryButton,
   SearchInput,
   StatusBadge,
+  statusLabel,
   SummaryCard,
   useToast,
   type Column,
 } from "@/components/ui";
-import { formatRs } from "@/lib/format";
+import { formatDisplayDate, formatRs } from "@/lib/format";
+import { t } from "@/lib/labels"; 
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
 
@@ -61,19 +63,6 @@ type Props = {
   people?: Option[];
 };
 
-function hasActiveFilters(filters: Record<string, string | undefined>): boolean {
-  return Boolean(
-    filters.q ||
-      filters.from ||
-      filters.to ||
-      filters.category_id ||
-      filters.expense_item_id ||
-      filters.hall_ref ||
-      filters.payment_status ||
-      filters.person_id,
-  );
-}
-
 export function ExpensesMysql({
   expenses,
   summaries,
@@ -103,92 +92,117 @@ export function ExpensesMysql({
     router.get("/people/expenses", { page: "1" }, { preserveState: true, replace: true });
   };
 
+  const showItemColumn = expenses.data.some((row: ExpenseRow) => Boolean(row.expense_item?.trim()));
+  const showDescriptionColumn = expenses.data.some((row: ExpenseRow) => Boolean(row.description?.trim()));
+
   const columns: Column<ExpenseRow>[] = useMemo(
     () => [
-      { id: "date", header: "Date", cell: (row) => row.date },
-      { id: "number", header: "Reference", cell: (row) => <span className="font-semibold">{row.number}</span> },
-      { id: "category", header: "Category", cell: (row) => row.category },
-      { id: "item", header: "Item", cell: (row) => row.expense_item || "—" },
-      {
-        id: "desc",
-        header: "Description",
-        cell: (row) => (
-          <span className="line-clamp-2 max-w-[16rem] text-sm text-[var(--color-text-muted)]">
-            {row.description || "—"}
-          </span>
-        ),
-      },
-      { id: "hall", header: "Hall", cell: (row) => row.hall || "—" },
-      { id: "person", header: "Payee", cell: (row) => row.person || "—" },
-      { id: "amount", header: "Total", align: "right", cell: (row) => formatRs(row.amount) },
-      { id: "paid", header: "Paid", align: "right", cell: (row) => formatRs(row.paid_amount) },
-      { id: "remain", header: "Remaining", align: "right", cell: (row) => formatRs(row.remaining_amount) },
-      { id: "pay", header: "Payment", cell: (row) => <StatusBadge status={row.payment_status} /> },
-      { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
+      { id: "date", header: t("date"), className: "is-nowrap", cell: (row) => formatDisplayDate(row.date) },
+      { id: "number", header: t("reference"), className: "is-nowrap", cell: (row) => <span className="font-semibold">{row.number}</span> },
+      { id: "category", header: t("category"), cell: (row) => row.category },
+      ...(showItemColumn
+        ? [{ id: "item", header: t("item"), cell: (row: ExpenseRow) => row.expense_item || "—" } satisfies Column<ExpenseRow>]
+        : []),
+      ...(showDescriptionColumn
+        ? [
+            {
+              id: "desc",
+              header: t("description"),
+              cell: (row: ExpenseRow) => (
+                <span className="line-clamp-2 max-w-[16rem] text-sm text-[var(--color-text-muted)]">
+                  {row.description || "—"}
+                </span>
+              ),
+            } satisfies Column<ExpenseRow>,
+          ]
+        : []),
+      { id: "hall", header: t("hall"), cell: (row) => row.hall || "—" },
+      { id: "person", header: t("payee"), cell: (row) => row.person || "—" },
+      { id: "amount", header: t("total"), align: "right", className: "is-nowrap", cell: (row) => formatRs(row.amount) },
+      { id: "paid", header: t("paid"), align: "right", className: "is-nowrap", cell: (row) => formatRs(row.paid_amount) },
+      { id: "remain", header: t("stillToPay"), align: "right", className: "is-nowrap", cell: (row) => formatRs(row.remaining_amount) },
+      { id: "pay", header: t("payment"), cell: (row) => <StatusBadge status={row.payment_status} /> },
+      { id: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status} /> },
       {
         id: "actions",
-        header: "Actions",
+        header: t("actions"),
         cell: (row) =>
           row.status !== "cancelled" ? (
             <OutlineButton type="button" size="sm" onClick={() => setPendingCancel(row)}>
-              Cancel
+              {t("cancel")}
             </OutlineButton>
           ) : (
             <span className="text-sm text-brand-muted">—</span>
           ),
       },
     ],
-    [],
+    [showItemColumn, showDescriptionColumn],
   );
 
   return (
     <ListingPage
       className="expenses-page"
-      title="Expenses"
-      description="Manage factory expenses and payments."
-      breadcrumbs={[{ label: "Home", href: "/" }, { label: "People & Finance" }, { label: "Expenses" }]}
+      title={t("expenses")}
+      description={t("expensesHelp")}
+      breadcrumbs={[{ label: t("home"), href: "/" }, { label: t("peopleAndFinance") }, { label: t("expenses") }]}
+      exportPayload={{
+        fileName: "expenses",
+        title: t("expenses"),
+        headers: [t("expense"), t("date"), t("category"), t("item"), t("payee"), t("hall"), t("total"), t("paid"), t("stillToPay"), t("payment"), t("status")],
+        rows: expenses.data.map((row) => [
+          row.number,
+          row.date,
+          row.category,
+          row.expense_item || "—",
+          row.person || "—",
+          row.hall || "—",
+          row.amount,
+          row.paid_amount,
+          row.remaining_amount,
+          row.payment_status,
+          statusLabel(row.status),
+        ]),
+      }}
       actions={
         <PrimaryButton href="/people/expenses/new">
           <Plus className="h-4 w-4" aria-hidden />
-          Add Expense
+          {t("addExpenseCta")}
         </PrimaryButton>
       }
       summaries={
         <>
-          <SummaryCard label="Posted expenses" value={String(summaries.postedCount)} />
-          <SummaryCard label="Posted total" value={formatRs(summaries.postedAmount)} tone="danger" />
-          <SummaryCard label="Paid" value={formatRs(summaries.postedPaidAmount ?? 0)} tone="emerald" />
-          <SummaryCard label="Remaining" value={formatRs(summaries.postedOutstandingAmount ?? 0)} tone="warning" />
+          <SummaryCard label={t("confirmedExpenses")} value={String(summaries.postedCount)} />
+          <SummaryCard label={t("confirmedTotal")} value={formatRs(summaries.postedAmount)} tone="danger" />
+          <SummaryCard label={t("paid")} value={formatRs(summaries.postedPaidAmount ?? 0)} tone="emerald" />
+          <SummaryCard label={t("stillToPay")} value={formatRs(summaries.postedOutstandingAmount ?? 0)} tone="warning" />
         </>
       }
       filters={
         <FilterBar
           actions={
-            hasActiveFilters(filters) ? (
-              <OutlineButton type="button" size="sm" onClick={clearFilters}>
-                Clear filters
-              </OutlineButton>
-            ) : null
+            <OutlineButton type="button" size="sm" onClick={clearFilters}>
+              {t("resetFilters")}
+            </OutlineButton>
           }
         >
           <SearchInput
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
             onSubmit={(value) => applyFilters({ q: value })}
-            placeholder="Search reference or description"
+            placeholder={t("searchReference")}
           />
           <DateRangeFilter
             value={{ from: filters.from ?? "", to: filters.to ?? "" }}
             onChange={(range) => applyFilters({ from: range.from, to: range.to })}
           />
           <FilterSelect
-            label="Category"
+            label={t("category")}
             value={filters.category_id ?? ""}
             onChange={(event) =>
               applyFilters({ category_id: event.target.value, expense_item_id: "" })
             }
           >
-            <option value="">All categories</option>
+            <option value="">{t("allCategories")}</option>
             {categories.map((category) => (
               <option key={String(category.id)} value={String(category.id)}>
                 {category.name}
@@ -196,11 +210,11 @@ export function ExpensesMysql({
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Expense item"
+            label={t("expenseItem")}
             value={filters.expense_item_id ?? ""}
             onChange={(event) => applyFilters({ expense_item_id: event.target.value })}
           >
-            <option value="">All items</option>
+            <option value="">{t("allItems")}</option>
             {filterItemOptions.map((item) => (
               <option key={String(item.id)} value={String(item.id)}>
                 {item.name}
@@ -208,11 +222,11 @@ export function ExpensesMysql({
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Hall"
+            label={t("hall")}
             value={filters.hall_ref ?? ""}
             onChange={(event) => applyFilters({ hall_ref: event.target.value })}
           >
-            <option value="">All halls</option>
+            <option value="">{t("allHalls")}</option>
             {halls.map((hall) => (
               <option key={String(hall.id)} value={String(hall.id)}>
                 {hall.name}
@@ -220,21 +234,21 @@ export function ExpensesMysql({
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Payment status"
+            label={t("paymentStatus")}
             value={filters.payment_status ?? ""}
             onChange={(event) => applyFilters({ payment_status: event.target.value })}
           >
-            <option value="">All</option>
-            <option value="paid">Paid</option>
-            <option value="partial">Partial</option>
-            <option value="unpaid">Unpaid</option>
+            <option value="">{t("all")}</option>
+            <option value="paid">{t("paid")}</option>
+            <option value="partial">{t("partPaid")}</option>
+            <option value="unpaid">{t("unpaid")}</option>
           </FilterSelect>
           <FilterSelect
-            label="Payee"
+            label={t("payee")}
             value={filters.person_id ?? ""}
             onChange={(event) => applyFilters({ person_id: event.target.value })}
           >
-            <option value="">All people</option>
+            <option value="">{t("allPeople")}</option>
             {people.map((person) => (
               <option key={String(person.id)} value={String(person.id)}>
                 {person.name}
@@ -258,15 +272,20 @@ export function ExpensesMysql({
         columns={columns}
         rows={expenses.data}
         rowKey={(row) => row.id}
-        emptyTitle="No expenses found"
-        emptyDescription="Add an expense to record electricity, gas, repair, kitchen, or other factory costs."
+        emptyTitle={t("noExpenses")}
+        emptyDescription={t("expensesEmptyHelp")}
       />
 
       <ConfirmationDialog
         open={pendingCancel !== null}
-        title="Cancel this expense?"
-        description="Posted expenses are reversed from the finance log. The row stays for history."
-        confirmLabel="Cancel expense"
+        title={t("cancelThisExpense")}
+        description={
+          pendingCancel
+            ? `${pendingCancel.number} · ${formatRs(pendingCancel.amount)}. ${t("expenseCancelHelp")}`
+            : t("expenseCancelHelp")
+        }
+        cancelLabel={t("keepExpense")}
+        confirmLabel={t("cancelExpense")}
         tone="danger"
         busy={busy}
         onCancel={() => setPendingCancel(null)}
@@ -284,8 +303,8 @@ export function ExpensesMysql({
             {},
             {
               preserveScroll: true,
-              onSuccess: () => toast.push({ tone: "success", title: "Expense cancelled" }),
-              onError: () => toast.push({ tone: "danger", title: "Could not cancel expense" }),
+              onSuccess: () => toast.push({ tone: "success", title: t("expenseCancelled") }),
+              onError: () => toast.push({ tone: "danger", title: t("couldNotCancelExpense") }),
               onFinish: () => setPendingCancel(null),
             },
           );

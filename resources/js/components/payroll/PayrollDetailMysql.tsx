@@ -11,8 +11,16 @@ import {
   Table,
   useToast,
 } from "@/components/ui";
-import { formatRs } from "@/lib/format";
+import { formatDisplayDate, formatRs } from "@/lib/format"; 
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { t } from "@/lib/labels";
+import { khataEntryTypeLabel, uiErrorMessage } from "@/lib/systemMessages";
+
+function methodLabel(method: string) {
+  if (method === "cash") return t("cash");
+  if (method === "bank") return t("bank");
+  return method;
+}
 
 type PayrollDetail = {
   id: number;
@@ -42,16 +50,16 @@ export function PayrollDetailMysql({
     <>
       <DetailPage
         title={payroll.number}
-        description="Worker payment recorded on this person's khata."
+        description={t("payrollDetailHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Payroll", href: "/people/payroll" },
+          { label: t("home"), href: "/" },
+          { label: t("payroll"), href: "/people/payroll" },
           { label: payroll.number },
         ]}
         meta={<StatusBadge status={payroll.status as "draft" | "posted" | "cancelled"} />}
         actions={
           <>
-            {payroll.status === "draft" ? <PrimaryButton href={`/people/payroll/${payroll.id}/edit`}>Edit draft</PrimaryButton> : null}
+            {payroll.status === "draft" ? <PrimaryButton href={`/people/payroll/${payroll.id}/edit`}>{t("editDraft")}</PrimaryButton> : null}
             {payroll.status === "draft" ? (
               <PrimaryButton
                 type="button"
@@ -59,28 +67,28 @@ export function PayrollDetailMysql({
                 onClick={() =>
                   router.post(`/people/payroll/${payroll.id}/post`, {}, {
                     onError: (errors) =>
-                      toast.push({ tone: "danger", title: typeof errors.payroll === "string" ? errors.payroll : "Post failed." }),
+                      toast.push({ tone: "danger", title: typeof errors.payroll === "string" ? uiErrorMessage(errors.payroll, t("couldNotSavePayroll")) : t("couldNotSavePayroll") }),
                   })
                 }
               >
-                Post
+                {t("confirmPayroll")}
               </PrimaryButton>
             ) : null}
             {payroll.status !== "cancelled" ? (
               <OutlineButton type="button" onClick={() => setConfirmCancel(true)}>
-                Cancel payroll
+                {t("cancelPayroll")}
               </OutlineButton>
             ) : null}
           </>
         }
       >
         <div className="space-y-4">
-          <DetailPanel title="Payroll">
+          <DetailPanel title={t("payroll")}>
             <DetailGrid
               items={[
-                { label: "Date", value: payroll.date },
+                { label: t("date"), value: formatDisplayDate(payroll.date) },
                 {
-                  label: "Worker",
+                  label: t("worker"),
                   value: payroll.personId ? (
                     <Link href={`/people/khata?person=${payroll.personId}`} className="text-brand-emerald hover:underline">
                       {payroll.personName ?? "—"}
@@ -89,26 +97,26 @@ export function PayrollDetailMysql({
                     "—"
                   ),
                 },
-                { label: "Amount", value: formatRs(payroll.amount) },
-                { label: "Paid", value: formatRs(payroll.paidAmount) },
-                { label: "Remaining", value: formatRs(payroll.outstandingAmount) },
-                { label: "Method", value: payroll.paymentMethod },
+                { label: t("amount"), value: formatRs(payroll.amount) },
+                { label: t("paid"), value: formatRs(payroll.paidAmount) },
+                { label: t("stillToPay"), value: formatRs(payroll.outstandingAmount) },
+                { label: t("method"), value: methodLabel(payroll.paymentMethod) },
               ]}
             />
           </DetailPanel>
           {khata.length > 0 ? (
-            <DetailPanel title="Khata entries">
+            <DetailPanel title={t("khataEntries")}>
               <Table>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th className="text-right">Amount</th>
+                    <th>{t("type")}</th>
+                    <th className="text-right">{t("amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {khata.map((entry, index) => (
                     <tr key={`${entry.entry_type}-${index}`}>
-                      <td className="capitalize">{entry.entry_type}</td>
+                      <td>{khataEntryTypeLabel(entry.entry_type)}</td>
                       <td className="text-right">{formatRs(Number(entry.amount))}</td>
                     </tr>
                   ))}
@@ -116,15 +124,15 @@ export function PayrollDetailMysql({
               </Table>
             </DetailPanel>
           ) : (
-            <p className="text-sm text-brand-muted">Khata rows appear after this payroll is posted.</p>
+            <p className="text-sm text-brand-muted">{t("noKhataUntilPosted")}</p>
           )}
         </div>
       </DetailPage>
       <ConfirmationDialog
         open={confirmCancel}
-        title="Cancel this payroll?"
-        description="Posted khata rows for this payroll will be removed. The person record is kept."
-        confirmLabel="Cancel payroll"
+        title={t("cancelPayrollQuestion")}
+        description={t("cancelPayrollHelp")}
+        confirmLabel={t("cancelPayroll")}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={() => {
           setConfirmCancel(false);

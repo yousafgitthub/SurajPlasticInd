@@ -4,6 +4,8 @@ import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton, Textarea } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
 import type { ServerCategory } from "@/components/rawPlastic/receivingServerTypes";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type Props = {
   open: boolean;
@@ -64,8 +66,8 @@ export function QuickAddCategoryModal({ open, onClose, onCreated }: Props) {
   return (
     <Modal
       open={open}
-      title="Add category"
-      description="Creates an active material category for receiving and sorting. Same validation as Administration."
+      title={t("addCategory")}
+      description={t("quickCategoryHelp")}
       onClose={() => {
         reset();
         onClose();
@@ -73,10 +75,10 @@ export function QuickAddCategoryModal({ open, onClose, onCreated }: Props) {
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-category-form" processing={processing}>
-            Save category
+            {t("saveCategory")}
           </PrimaryButton>
         </>
       }
@@ -84,13 +86,13 @@ export function QuickAddCategoryModal({ open, onClose, onCreated }: Props) {
       <form id="quick-add-category-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
-        <Field label="Category name" htmlFor="quick-cat-name" error={errors.name} required>
+        <Field label={t("categoryName")} htmlFor="quick-cat-name" error={errors.name} required>
           <Input id="quick-cat-name" value={name} onChange={(event) => setName(event.target.value)} required />
         </Field>
-        <Field label="Description" htmlFor="quick-cat-desc" error={errors.description}>
+        <Field label={t("description")} htmlFor="quick-cat-desc" error={errors.description}>
           <Textarea id="quick-cat-desc" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} />
         </Field>
         <label className="flex items-center gap-2 text-sm">
@@ -99,7 +101,7 @@ export function QuickAddCategoryModal({ open, onClose, onCreated }: Props) {
             checked={isUnsortedBucket}
             onChange={(event) => setIsUnsortedBucket(event.target.checked)}
           />
-          Mixed / unsorted bucket (arrivals not yet classified)
+          {t("mixedUnsortedBucket")}
         </label>
       </form>
     </Modal>

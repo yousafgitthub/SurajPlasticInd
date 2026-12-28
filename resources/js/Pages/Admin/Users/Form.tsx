@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { PasswordField } from "@/components/auth/PasswordField";
 import { OutlineButton, PrimaryButton } from "@/components/ui/Button";
 import { Input } from "@/components/ui/controls";
+import { simpleFieldError } from "@/lib/simpleFieldError";
+import { t } from "@/lib/labels";
 
 type RoleOption = { value: string; label: string };
 
@@ -47,30 +49,30 @@ export default function UserForm({
 
   return (
     <div>
-      <Head title={isEdit ? "Edit user" : "New user"} />
+      <Head title={isEdit ? t("editUser") : t("newUser")} />
       <PageHeader
-        title={isEdit ? "Edit user" : "New user"}
-        description="Accounts use Laravel session authentication. No public registration."
-        actions={<OutlineButton href="/admin/users">Back</OutlineButton>}
+        title={isEdit ? t("editUser") : t("newUser")}
+        description={t("staffSignInHelp")}
+        actions={<OutlineButton href="/admin/users">{t("back")}</OutlineButton>}
       />
       <form className="mt-4 max-w-lg space-y-4 rounded-card border border-brand-border bg-white p-6 shadow-card" onSubmit={submit}>
         <div>
           <label className="field-label" htmlFor="name">
-            Name
+            {t("name")}
           </label>
           <Input id="name" value={form.data.name} onChange={(e) => form.setData("name", e.target.value)} />
-          {form.errors.name && <p className="mt-1 text-xs text-brand-danger">{form.errors.name}</p>}
+          {form.errors.name && <p className="mt-1 text-xs text-brand-danger">{simpleFieldError(form.errors.name)}</p>}
         </div>
         <div>
           <label className="field-label" htmlFor="email">
-            Email
+            {t("email")}
           </label>
           <Input id="email" type="email" value={form.data.email} onChange={(e) => form.setData("email", e.target.value)} />
-          {form.errors.email && <p className="mt-1 text-xs text-brand-danger">{form.errors.email}</p>}
+          {form.errors.email && <p className="mt-1 text-xs text-brand-danger">{simpleFieldError(form.errors.email)}</p>}
         </div>
         <div>
           <label className="field-label" htmlFor="role">
-            Role
+            {t("role")}
           </label>
           <select
             id="role"
@@ -80,11 +82,11 @@ export default function UserForm({
           >
             {roles.map((role) => (
               <option key={role.value} value={role.value}>
-                {role.label}
+                {role.value === "admin" ? t("administratorRole") : role.value === "staff" ? t("staffRole") : role.label}
               </option>
             ))}
           </select>
-          {form.errors.role && <p className="mt-1 text-xs text-brand-danger">{form.errors.role}</p>}
+          {form.errors.role && <p className="mt-1 text-xs text-brand-danger">{simpleFieldError(form.errors.role)}</p>}
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -92,11 +94,11 @@ export default function UserForm({
             checked={form.data.is_active}
             onChange={(e) => form.setData("is_active", e.target.checked)}
           />
-          Active account
+          {t("active")}
         </label>
         <PasswordField
           id="password"
-          label={isEdit ? "New password (optional)" : "Password"}
+          label={isEdit ? t("newPassword") : t("password")}
           value={form.data.password}
           autoComplete="new-password"
           error={form.errors.password}
@@ -105,7 +107,7 @@ export default function UserForm({
         {!isEdit && (
           <PasswordField
             id="password_confirmation"
-            label="Confirm password"
+            label={t("confirmPassword")}
             value={form.data.password_confirmation}
             autoComplete="new-password"
             error={form.errors.password_confirmation}
@@ -113,7 +115,7 @@ export default function UserForm({
           />
         )}
         <PrimaryButton type="submit" processing={form.processing}>
-          {form.processing ? "Saving…" : "Save user"}
+          {form.processing ? t("saving") : t("save")}
         </PrimaryButton>
       </form>
     </div>

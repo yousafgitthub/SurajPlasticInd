@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { cx } from "@/lib/cx";
+import { t } from "@/lib/labels";
 import { Button } from "./Button";
 
 type ToastTone = "info" | "success" | "warning" | "danger";
@@ -49,7 +50,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               <p className="text-sm font-semibold">{item.title}</p>
               {item.description ? <p className="mt-0.5 text-xs opacity-90">{item.description}</p> : null}
             </div>
-            <Button variant="icon" size="sm" aria-label="Dismiss notification" onClick={() => dismiss(item.id)}>
+            <Button variant="icon" size="sm" aria-label={t("dismissNotification")} onClick={() => dismiss(item.id)}>
               <X className="h-4 w-4" />
             </Button>
           </div>

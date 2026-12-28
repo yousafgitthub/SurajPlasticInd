@@ -18,6 +18,7 @@ import { formatRs } from "@/lib/format";
 import { parseNumericInput } from "@/lib/numericInput";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { todayIsoDate } from "@/rawPlastic/utils";
+import { t } from "@/lib/labels";
 
 type PayrollDetail = {
   id: number;
@@ -72,7 +73,7 @@ export function PayrollFormMysql({ payroll, people, prefillPersonId }: Props) {
       post,
     }));
     const options = {
-      onError: () => toast.push({ tone: "danger" as const, title: "Could not save payroll" }),
+      onError: () => toast.push({ tone: "danger" as const, title: t("couldNotSavePayroll") }),
     };
     if (payroll) {
       form.put(`/people/payroll/${payroll.id}`, options);
@@ -93,49 +94,50 @@ export function PayrollFormMysql({ payroll, people, prefillPersonId }: Props) {
         }}
       />
       <FormPage
-        title={payroll ? `Edit ${payroll.number}` : "New payroll"}
-        description="Amount is what this person is owed. Paid is optional. Remaining goes to their khata."
+        title={payroll ? `${t("edit")} ${payroll.number}` : t("newPayrollForm")}
+        description={t("payrollFormHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Payroll", href: "/people/payroll" },
-          { label: payroll ? payroll.number : "New" },
+          { label: t("home"), href: "/" },
+          { label: t("payroll"), href: "/people/payroll" },
+          { label: payroll ? payroll.number : t("new") },
         ]}
         errorSummary={formError ? <p>{formError}</p> : null}
         footer={
           locked ? (
-            <OutlineButton href={`/people/payroll/${payroll?.id}`}>Back to detail</OutlineButton>
+            <OutlineButton href={`/people/payroll/${payroll?.id}`}>{t("backToDetail")}</OutlineButton>
           ) : (
             <>
-              <OutlineButton href="/people/payroll">Cancel</OutlineButton>
+              <OutlineButton href="/people/payroll">{t("cancel")}</OutlineButton>
               <SecondaryButton type="button" processing={form.processing || busy} onClick={() => submit(false)}>
-                Save draft
+                {t("saveForLater")}
               </SecondaryButton>
               <PrimaryButton type="button" processing={form.processing || busy} onClick={() => setConfirmPost(true)}>
-                Post payroll
+                {t("confirmPayroll")}
               </PrimaryButton>
             </>
           )
         }
       >
-        <FormSection title="Payroll">
+        <FormSection title={t("payroll")}>
           <FormField
             id="payroll-date"
-            label="Date"
+            label={t("date")}
             type="date"
             required
             disabled={locked}
             value={form.data.payroll_date}
             onChange={(event) => form.setData("payroll_date", event.target.value)}
+            error={form.errors.payroll_date}
           />
-          <Field label="Worker / operator" htmlFor="person" required>
-            <SelectWithAdd addLabel="Add worker" disabled={locked} onAdd={() => setOperatorModal(true)}>
+          <Field label={t("workerOperatorRequired")} htmlFor="person" required error={form.errors.person_id}>
+            <SelectWithAdd addLabel={t("addWorker")} disabled={locked} onAdd={() => setOperatorModal(true)}>
               <Select
                 id="person"
                 value={form.data.person_id}
                 disabled={locked}
                 onChange={(event) => form.setData("person_id", event.target.value)}
               >
-                <option value="">Select person</option>
+                <option value="">{t("selectPerson")}</option>
                 {workerList.map((person) => (
                   <option key={person.id} value={person.id}>
                     {person.name}
@@ -147,7 +149,7 @@ export function PayrollFormMysql({ payroll, people, prefillPersonId }: Props) {
           </Field>
           <FormField
             id="amount"
-            label="Amount"
+            label={t("amount")}
             type="text"
             inputMode="decimal"
             required
@@ -158,7 +160,7 @@ export function PayrollFormMysql({ payroll, people, prefillPersonId }: Props) {
           />
           <FormField
             id="paid"
-            label="Paid amount"
+            label={t("paidAmount")}
             type="text"
             inputMode="decimal"
             disabled={locked}
@@ -166,28 +168,28 @@ export function PayrollFormMysql({ payroll, people, prefillPersonId }: Props) {
             error={form.errors.paid_amount}
             onChange={(event) => form.setData("paid_amount", event.target.value)}
           />
-          <Field label="Payment method" htmlFor="method">
+          <Field label={t("paymentMethod")} htmlFor="method" error={form.errors.payment_method}>
             <Select
               id="method"
               value={form.data.payment_method}
               disabled={locked}
               onChange={(event) => form.setData("payment_method", event.target.value)}
             >
-              <option value="cash">Cash</option>
-              <option value="bank">Bank</option>
+              <option value="cash">{t("cash")}</option>
+              <option value="bank">{t("bank")}</option>
               <option value="jazzcash">JazzCash</option>
               <option value="easypaisa">Easypaisa</option>
-              <option value="other">Other</option>
+              <option value="other">{t("other")}</option>
             </Select>
           </Field>
-          <FormField id="remaining" label="Remaining" readOnly value={formatRs(remaining)} />
+          <FormField id="remaining" label={t("stillToPay")} readOnly value={formatRs(remaining)} />
         </FormSection>
       </FormPage>
       <ConfirmationDialog
         open={confirmPost}
-        title="Post this payroll?"
-        description="Posting writes the amount and any payment to this person's khata. It will not create a second payment document."
-        confirmLabel="Post payroll"
+        title={t("confirmPayrollQuestion")}
+        description={t("confirmPayrollHelp")}
+        confirmLabel={t("confirmPayroll")}
         tone="primary"
         onCancel={() => setConfirmPost(false)}
         onConfirm={() => {

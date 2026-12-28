@@ -22,6 +22,7 @@ import { formatRs } from "@/lib/format";
 import { parseNumericInput } from "@/lib/numericInput";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { todayIsoDate } from "@/rawPlastic/utils";
+import { t } from "@/lib/labels";
 
 type Option = { id: number | string; name: string };
 type ExpenseItemOption = { id: number | string; name: string; category_id: number };
@@ -100,7 +101,7 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
   );
   const peopleOptions = useMemo(
     () => [
-      { value: "", label: "No person" },
+      { value: "", label: t("noPerson") },
       ...peopleList.map((item) => ({ value: String(item.id), label: item.name })),
     ],
     [peopleList],
@@ -115,7 +116,7 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
     const total = parseNumericInput(form.data.amount) || 0;
     const paid = form.data.paid_amount === "" ? total : parseNumericInput(form.data.paid_amount);
     if (paid - total > 0.01) {
-      toast.push({ tone: "danger", title: "Paid amount cannot be more than the expense total." });
+      toast.push({ tone: "danger", title: t("paidMoreThanTotal") });
       return;
     }
     form.transform((data) => ({
@@ -127,43 +128,43 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
       post,
     }));
     form.post("/people/expenses", {
-      onSuccess: () => toast.push({ tone: "success", title: post ? "Expense posted" : "Draft saved" }),
-      onError: () => toast.push({ tone: "danger", title: "Could not save expense" }),
+      onSuccess: () => toast.push({ tone: "success", title: post ? t("expensePosted") : t("draftSaved") }),
+      onError: () => toast.push({ tone: "danger", title: t("couldNotSaveExpense") }),
     });
   };
 
   return (
     <>
       <FormPage
-        title="Add expense"
-        description="Unpaid balances are not added to Khata. Fully paid expenses count toward daily closing cash."
+        title={t("addExpense")}
+        description={t("unpaidExpenseKhataHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "People & Finance" },
-          { label: "Expenses", href: "/people/expenses" },
-          { label: "New" },
+          { label: t("home"), href: "/" },
+          { label: t("peopleAndFinance") },
+          { label: t("expenses"), href: "/people/expenses" },
+          { label: t("new") },
         ]}
         errorSummary={formError ? <p>{formError}</p> : null}
         footer={
           <>
-            <OutlineButton href="/people/expenses">Cancel</OutlineButton>
+            <OutlineButton href="/people/expenses">{t("cancel")}</OutlineButton>
             <SecondaryButton type="button" processing={busy || form.processing} onClick={() => submit(false)}>
-              Save draft
+              {t("saveForLater")}
             </SecondaryButton>
             <PrimaryButton
               type="button"
               processing={busy || form.processing}
               onClick={() => setConfirmPost(true)}
             >
-              Save expense
+              {t("saveExpense")}
             </PrimaryButton>
           </>
         }
       >
-        <FormSection title="Expense information">
+        <FormSection title={t("expenseInformation")}>
           <FormField
             id="ex-date"
-            label="Date"
+            label={t("date")}
             type="date"
             required
             value={form.data.expense_date}
@@ -171,86 +172,86 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
             onChange={(event) => form.setData("expense_date", event.target.value)}
           />
           <div className="sm:col-span-2">
-            <Field label="Category" htmlFor="ex-cat" required error={form.errors.category_id}>
+            <Field label={t("category")} htmlFor="ex-cat" required error={form.errors.category_id}>
               <SearchableSelect
                 id="ex-cat"
                 value={form.data.category_id}
                 onChange={onCategoryChange}
                 options={categoryOptions}
-                placeholder="Select category"
-                emptyTitle="No categories"
-                addOption={{ label: "Add expense category", onClick: () => setCategoryModalOpen(true) }}
+                placeholder={t("selectCategory")}
+                emptyTitle={t("noCategories")}
+                addOption={{ label: t("addExpenseCategory"), onClick: () => setCategoryModalOpen(true) }}
               />
             </Field>
           </div>
           <div className="sm:col-span-2">
-            <Field label="Expense Item" htmlFor="ex-item" error={form.errors.expense_item_id}>
+            <Field label={t("expenseItem")} htmlFor="ex-item" error={form.errors.expense_item_id}>
               <SearchableSelect
                 id="ex-item"
                 value={form.data.expense_item_id}
                 onChange={(value) => form.setData("expense_item_id", value)}
                 options={itemOptionsForCategory}
                 placeholder={
-                  form.data.category_id ? "Select expense item (optional)" : "Select a category first"
+                  form.data.category_id ? t("selectExpenseItemOptional") : t("selectCategoryFirst")
                 }
                 emptyTitle={
                   form.data.category_id
-                    ? `No items for ${selectedCategoryName ?? "this category"}`
-                    : "Select a category first"
+                    ? t("noItemsForCategory")
+                    : t("selectCategoryFirst")
                 }
                 disabled={!form.data.category_id}
                 addOption={
                   form.data.category_id
-                    ? { label: "Add expense item", onClick: () => setItemModalOpen(true) }
+                    ? { label: t("addExpenseItem"), onClick: () => setItemModalOpen(true) }
                     : undefined
                 }
               />
             </Field>
           </div>
           <div className="sm:col-span-2">
-            <Field label="Description" htmlFor="ex-desc" error={form.errors.description}>
+            <Field label={t("description")} htmlFor="ex-desc" error={form.errors.description}>
               <Textarea
                 id="ex-desc"
                 value={form.data.description}
                 onChange={(event) => form.setData("description", event.target.value)}
-                placeholder="What was this expense for?"
+                placeholder={t("expenseDescriptionPlaceholder")}
               />
             </Field>
           </div>
-          <Field label="Hall" htmlFor="ex-hall" required error={form.errors.hall_ref}>
+          <Field label={t("hall")} htmlFor="ex-hall" required error={form.errors.hall_ref}>
             <SearchableSelect
               id="ex-hall"
               value={form.data.hall_ref}
               onChange={(value) => form.setData("hall_ref", value)}
               options={hallOptions}
-              placeholder="Select hall"
-              addOption={{ label: "Add production hall", onClick: () => setHallModalOpen(true) }}
+              placeholder={t("selectHall")}
+              addOption={{ label: t("addProductionHall"), onClick: () => setHallModalOpen(true) }}
             />
           </Field>
-          <Field label="Payee / person" htmlFor="ex-person" error={form.errors.person_id}>
+          <Field label={t("payee")} htmlFor="ex-person" error={form.errors.person_id}>
             <SearchableSelect
               id="ex-person"
               value={form.data.person_id}
               onChange={(value) => form.setData("person_id", value)}
               options={peopleOptions}
-              placeholder="Optional payee"
-              addOption={{ label: "Add person", onClick: () => setPersonModalOpen(true) }}
+              placeholder={t("payee")}
+              addOption={{ label: t("addPerson"), onClick: () => setPersonModalOpen(true) }}
             />
           </Field>
           <FormField
             id="ex-attach"
-            label="Receipt / reference"
+            label={`${t("receipt")} / ${t("reference")}`}
             value={form.data.attachment_name}
             error={form.errors.attachment_name}
             onChange={(event) => form.setData("attachment_name", event.target.value)}
-            placeholder="Optional receipt number or filename"
+            placeholder={t("optionalReceiptRef")}
           />
         </FormSection>
 
-        <FormSection title="Amount and payment">
+        <FormSection title={t("amountAndPayment")}>
           <FormField
             id="ex-amt"
-            label="Total amount PKR"
+            label={t("amount")}
             type="text"
             inputMode="decimal"
             required
@@ -268,30 +269,30 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
           />
           <FormField
             id="ex-paid"
-            label="Paid amount PKR"
+            label={t("paidAmount")}
             type="text"
             inputMode="decimal"
             value={form.data.paid_amount}
             error={form.errors.paid_amount}
             onChange={(event) => form.setData("paid_amount", event.target.value)}
-            hint="Leave blank to record as fully paid"
+            hint={t("leaveBlankFullyPaid")}
           />
-          <Field label="Remaining" htmlFor="ex-remain">
+          <Field label={t("stillToPay")} htmlFor="ex-remain">
             <p id="ex-remain" className="flex h-10 items-center font-semibold tabular-nums">
               {formatRs(remainingAmount)}
             </p>
           </Field>
-          <Field label="Payment method" htmlFor="ex-method" error={form.errors.payment_method}>
+          <Field label={t("paymentMethod")} htmlFor="ex-method" error={form.errors.payment_method}>
             <Select
               id="ex-method"
               value={form.data.payment_method}
               onChange={(event) => form.setData("payment_method", event.target.value)}
             >
-              <option value="cash">Cash</option>
-              <option value="bank">Bank</option>
+              <option value="cash">{t("cash")}</option>
+              <option value="bank">{t("bank")}</option>
               <option value="jazzcash">JazzCash</option>
               <option value="easypaisa">Easypaisa</option>
-              <option value="other">Other</option>
+              <option value="other">{t("other")}</option>
             </Select>
           </Field>
         </FormSection>
@@ -299,9 +300,9 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
 
       <ConfirmationDialog
         open={confirmPost}
-        title="Post this expense?"
-        description="Writes one finance-log entry in MySQL. Hall stays a single allocation."
-        confirmLabel="Post expense"
+        title={t("confirmExpenseQuestion")}
+        description={t("confirmExpenseHelp")}
+        confirmLabel={t("confirmExpense")}
         tone="primary"
         busy={busy || form.processing}
         onCancel={() => setConfirmPost(false)}
@@ -319,7 +320,7 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
           setCategoryModalOpen(false);
           form.setData("category_id", String(id));
           form.setData("expense_item_id", "");
-          toast.push({ tone: "success", title: "Expense category added" });
+          toast.push({ tone: "success", title: t("expenseCategoryAdded") });
         }}
       />
       <QuickAddExpenseItemModal
@@ -331,7 +332,7 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
         onCreated={(id) => {
           setItemModalOpen(false);
           form.setData("expense_item_id", String(id));
-          toast.push({ tone: "success", title: "Expense item added" });
+          toast.push({ tone: "success", title: t("expenseItemAdded") });
         }}
       />
       <QuickAddHallModal
@@ -341,14 +342,14 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
         onCreated={(id) => {
           setHallModalOpen(false);
           form.setData("hall_ref", String(id));
-          toast.push({ tone: "success", title: "Production hall added" });
+          toast.push({ tone: "success", title: t("productionHallAdded") });
         }}
       />
       <QuickAddPersonModal
         open={personModalOpen}
         endpoint="/people/expenses/person"
-        title="Add payee"
-        description="Creates a person you can attach to this expense. This does not create a Khata balance."
+        title={t("addPayee")}
+        description={t("expensePayeeHelp")}
         showRole
         defaultRole="raw_supplier"
         inertiaOnly={["people", "flash"]}
@@ -356,7 +357,7 @@ export function ExpenseFormMysql({ categories, expenseItems = [], halls, people 
         onCreated={(id) => {
           setPersonModalOpen(false);
           form.setData("person_id", String(id));
-          toast.push({ tone: "success", title: "Person added" });
+          toast.push({ tone: "success", title: t("personAdded") });
         }}
       />
     </>

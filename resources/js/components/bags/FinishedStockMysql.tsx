@@ -5,6 +5,7 @@ import {
   DetailPanel,
   FilterBar,
   FilterSelect,
+  LowStockAlert,
   Pagination,
   SearchInput,
   SummaryCard,
@@ -12,7 +13,8 @@ import {
   Tabs,
   type Column,
 } from "@/components/ui";
-import { formatKg } from "@/lib/format";
+import { formatDisplayDate, formatKg } from "@/lib/format";
+import { t } from "@/lib/labels";
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
 import type {
   BagProductOption,
@@ -51,7 +53,7 @@ export function FinishedStockMysql({
   const columns: Column<FinishedLotRow>[] = [
     {
       id: "product",
-      header: "Product",
+      header: t("product"),
       cell: (row) => (
         <button
           type="button"
@@ -62,14 +64,14 @@ export function FinishedStockMysql({
         </button>
       ),
     },
-    { id: "availableKg", header: "Available KG", align: "right", cell: (row) => formatKg(row.availableKg) },
-    { id: "producedKg", header: "Produced KG", align: "right", cell: (row) => formatKg(row.producedKg) },
-    { id: "soldKg", header: "Sold KG", align: "right", cell: (row) => formatKg(row.soldKg) },
-    { id: "adjustedKg", header: "Adjusted KG", align: "right", cell: (row) => formatKg(row.adjustedKg) },
+    { id: "availableKg", header: t("availableKgShort"), align: "right", cell: (row) => formatKg(row.availableKg) },
+    { id: "producedKg", header: t("producedKg"), align: "right", cell: (row) => formatKg(row.producedKg) },
+    { id: "soldKg", header: t("soldKg"), align: "right", cell: (row) => formatKg(row.soldKg) },
+    { id: "adjustedKg", header: t("adjustedKg"), align: "right", cell: (row) => formatKg(row.adjustedKg) },
     {
       id: "last",
-      header: "Last movement",
-      cell: (row) => (row.lastMovementAt ? row.lastMovementAt.slice(0, 10) : "—"),
+      header: t("lastMovement"),
+      cell: (row) => (row.lastMovementAt ? formatDisplayDate(row.lastMovementAt) : "—"),
     },
   ];
 
@@ -77,19 +79,48 @@ export function FinishedStockMysql({
 
   return (
     <ListingPage
-      title="Finished Goods Stock"
-      description="Product-wise bag stock. Produced KG rises from posted bag production. Sold KG updates when sales post."
+      title={t("finishedStock")}
+      description={t("finishedStockHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Bag Production", href: "/bags/production" },
-        { label: "Finished Stock" },
+        { label: t("home"), href: "/" },
+        { label: t("bagProduction"), href: "/bags/production" },
+        { label: t("finishedStock") },
       ]}
+      exportPayload={{
+        fileName: "finished-stock",
+        title: t("finishedStock"),
+        headers:
+          tab === "products"
+            ? [t("product"), t("availableKgShort"), t("producedKg"), t("soldKg")]
+            : tab === "moves"
+              ? [t("when"), t("type"), t("product"), t("note"), t("kg")]
+              : [t("product"), t("availableKgShort"), t("producedKg"), t("soldKg"), t("adjustedKg"), t("lastMovement")],
+        rows:
+          tab === "products"
+            ? productRows.map((row) => [row.name, row.availableKg, row.producedKg, row.soldKg])
+            : tab === "moves"
+              ? movements.data.map((row) => [
+                  row.occurredAt ?? "—",
+                  row.type,
+                  row.productName ?? "—",
+                  row.note,
+                  row.qtyKg,
+                ])
+              : lots.data.map((row) => [
+                  row.productName ?? "—",
+                  row.availableKg,
+                  row.producedKg,
+                  row.soldKg,
+                  row.adjustedKg,
+                  row.lastMovementAt ?? "—",
+                ]),
+      }}
       summaries={
         <>
-          <SummaryCard label="Available" value={`${formatKg(summaries.availableKg)} KG`} />
-          <SummaryCard label="Produced" value={`${formatKg(summaries.producedKg)} KG`} tone="emerald" />
-          <SummaryCard label="Sold" value={`${formatKg(summaries.soldKg)} KG`} tone="blue" />
-          <SummaryCard label="Products with stock" value={String(summaries.productsWithStock)} />
+          <SummaryCard label={t("available")} value={`${formatKg(summaries.availableKg)} ${t("kg")}`} />
+          <SummaryCard label={t("produced")} value={`${formatKg(summaries.producedKg)} ${t("kg")}`} tone="emerald" />
+          <SummaryCard label={t("sold")} value={`${formatKg(summaries.soldKg)} ${t("kg")}`} tone="blue" />
+          <SummaryCard label={t("productsWithStock")} value={String(summaries.productsWithStock)} />
         </>
       }
       filters={
@@ -97,15 +128,15 @@ export function FinishedStockMysql({
           <SearchInput
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
-            placeholder="Search product..."
-            aria-label="Search finished stock"
+            placeholder={t("searchProduct")}
+            aria-label={t("searchFinishedStock")}
           />
           <FilterSelect
-            label="Product"
+            label={t("product")}
             value={filters.product_id ?? "all"}
             onChange={(event) => applyFilters({ product_id: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All products</option>
+            <option value="all">{t("allProducts")}</option>
             {products.map((product) => (
               <option key={product.id} value={product.id}>
                 {product.name}
@@ -136,13 +167,18 @@ export function FinishedStockMysql({
         ) : null
       }
     >
+      <LowStockAlert
+        items={productRows
+          .filter((row) => row.availableKg <= 0)
+          .map((row) => ({ label: row.name, kg: row.availableKg, href: "/bags/production/new" }))}
+      />
       <Tabs
         value={tab}
         onChange={(next) => applyFilters({ tab: next })}
         items={[
-          { id: "lots", label: "Stock lots" },
-          { id: "products", label: "Product-wise" },
-          { id: "moves", label: "All movements" },
+          { id: "lots", label: t("stockLots") },
+          { id: "products", label: t("productWise") },
+          { id: "moves", label: t("allMovements") },
         ]}
       />
 
@@ -152,29 +188,29 @@ export function FinishedStockMysql({
             columns={columns}
             rows={lots.data}
             rowKey={(row) => String(row.id)}
-            emptyTitle="No finished stock"
-            emptyDescription="Post a bag production batch to create finished goods."
+            emptyTitle={t("noFinishedStock")}
+            emptyDescription={t("noFinishedStockHelp")}
           />
           {selected ? (
             <DetailPanel
-              title={selected.productName ?? "Finished lot"}
-              description={`Available ${formatKg(selected.availableKg)} KG · Produced ${formatKg(selected.producedKg)} KG · Sold ${formatKg(selected.soldKg)} KG`}
+              title={selected.productName ?? t("finishedLot")}
+              description={`${t("available")} ${formatKg(selected.availableKg)} ${t("kg")} · ${t("produced")} ${formatKg(selected.producedKg)} ${t("kg")} · ${t("sold")} ${formatKg(selected.soldKg)} ${t("kg")}`}
             >
-              <p className="mb-2 text-sm text-brand-muted">Movement history</p>
+              <p className="mb-2 text-sm text-brand-muted">{t("movementHistory")}</p>
               {selectedLotMoves.length ? (
                 <Table>
                   <thead>
                     <tr>
-                      <th>When</th>
-                      <th>Type</th>
-                      <th>Note</th>
-                      <th className="text-right">KG</th>
+                      <th>{t("when")}</th>
+                      <th>{t("type")}</th>
+                      <th>{t("note")}</th>
+                      <th className="text-right">{t("kg")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {selectedLotMoves.map((move) => (
                       <tr key={move.id}>
-                        <td>{move.occurredAt ? move.occurredAt.slice(0, 10) : "—"}</td>
+                        <td className="whitespace-nowrap">{move.occurredAt ? formatDisplayDate(move.occurredAt) : "—"}</td>
                         <td>{move.type}</td>
                         <td>
                           {move.note}{" "}
@@ -183,7 +219,7 @@ export function FinishedStockMysql({
                               href={`/bags/production/${move.referenceId}`}
                               className="text-brand-emerald hover:underline"
                             >
-                              view
+                              {t("view")}
                             </Link>
                           ) : null}
                         </td>
@@ -193,7 +229,7 @@ export function FinishedStockMysql({
                   </tbody>
                 </Table>
               ) : (
-                <p className="text-sm text-brand-muted">No movements on this lot.</p>
+                <p className="text-sm text-brand-muted">{t("noMovementsOnLot")}</p>
               )}
             </DetailPanel>
           ) : null}
@@ -203,15 +239,15 @@ export function FinishedStockMysql({
       {tab === "products" ? (
         <div className="mt-4">
           {productRows.length === 0 ? (
-            <p className="text-sm text-brand-muted">No bag products configured.</p>
+            <p className="text-sm text-brand-muted">{t("noBagProducts")}</p>
           ) : (
             <Table>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th className="text-right">Available KG</th>
-                  <th className="text-right">Produced KG</th>
-                  <th className="text-right">Sold KG</th>
+                  <th>{t("product")}</th>
+                  <th className="text-right">{t("availableKgShort")}</th>
+                  <th className="text-right">{t("producedKg")}</th>
+                  <th className="text-right">{t("soldKg")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -232,29 +268,29 @@ export function FinishedStockMysql({
       {tab === "moves" ? (
         <div className="mt-4">
           {movements.data.length === 0 ? (
-            <p className="text-sm text-brand-muted">No finished goods movements yet.</p>
+            <p className="text-sm text-brand-muted">{t("noFinishedMovements")}</p>
           ) : (
             <Table>
               <thead>
                 <tr>
-                  <th>When</th>
-                  <th>Product</th>
-                  <th>Type</th>
-                  <th>Note</th>
-                  <th className="text-right">KG</th>
+                  <th>{t("when")}</th>
+                  <th>{t("product")}</th>
+                  <th>{t("type")}</th>
+                  <th>{t("note")}</th>
+                  <th className="text-right">{t("kg")}</th>
                 </tr>
               </thead>
               <tbody>
                 {movements.data.map((move) => (
                   <tr key={move.id}>
-                    <td>{move.occurredAt ? move.occurredAt.slice(0, 10) : "—"}</td>
+                    <td className="whitespace-nowrap">{move.occurredAt ? formatDisplayDate(move.occurredAt) : "—"}</td>
                     <td>{move.productName ?? "—"}</td>
                     <td>{move.type}</td>
                     <td>
                       {move.note}{" "}
                       {move.referenceType === "bag_production" && move.referenceId ? (
                         <Link href={`/bags/production/${move.referenceId}`} className="text-brand-emerald hover:underline">
-                          batch
+                          {t("batch")}
                         </Link>
                       ) : null}
                     </td>

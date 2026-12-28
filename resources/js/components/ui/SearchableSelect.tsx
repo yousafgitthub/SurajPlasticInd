@@ -2,8 +2,9 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus, Search } from "lucide-react";
 import { cx } from "@/lib/cx";
+import { t } from "@/lib/labels";
 import { EmptyState } from "./EmptyState";
 import { Input } from "./controls";
 
@@ -48,10 +49,10 @@ export function SearchableSelect({
   value,
   onChange,
   options,
-  placeholder = "Select…",
-  emptyTitle = "No options",
-  emptyDescription = "No master records are available yet.",
-  noMatchTitle = "No matches",
+  placeholder = t("selectEllipsis"),
+  emptyTitle = t("noOptions"),
+  emptyDescription = t("noMasterRecords"),
+  noMatchTitle = t("noMatches"),
   addOption,
   disabled,
   className,
@@ -152,14 +153,19 @@ export function SearchableSelect({
       onKeyDown={(event) => event.stopPropagation()}
     >
       {searchable ? (
-        <Input
-          ref={searchRef}
-          type="text"
-          autoComplete="off"
-          value={query}
-          placeholder="Search…"
-          onChange={(event) => setQuery(event.target.value)}
-        />
+        <div className="search-input relative">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" aria-hidden />
+          <Input
+            ref={searchRef}
+            type="search"
+            autoComplete="off"
+            value={query}
+            placeholder={t("searchEllipsis")}
+            aria-label={t("searchOptions")}
+            className="search-input-field"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
       ) : null}
       <ul className={cx(searchable ? "mt-2 max-h-56 overflow-y-auto" : undefined)} role="listbox">
         {showEmptyList ? (
@@ -175,7 +181,7 @@ export function SearchableSelect({
                 type="button"
                 disabled={option.disabled}
                 className={cx(
-                  "searchable-option flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm hover:bg-brand-emerald/10",
+                  "searchable-option flex w-full items-center gap-2 rounded-btn px-3 py-2 text-start text-sm hover:bg-brand-emerald/10",
                   option.value === value && "bg-brand-emerald/15 font-medium",
                   option.disabled && "cursor-not-allowed opacity-50",
                 )}
@@ -189,7 +195,7 @@ export function SearchableSelect({
                 {option.colorCode ? <ColorSwatch code={option.colorCode} /> : null}
                 <span>
                   {option.label}
-                  {option.hint ? <span className="ml-1 text-xs text-brand-muted">({option.hint})</span> : null}
+                  {option.hint ? <span className="ms-1 text-xs text-brand-muted">({option.hint})</span> : null}
                 </span>
               </button>
             </li>
@@ -199,7 +205,7 @@ export function SearchableSelect({
           <li className="mt-1 border-t border-brand-border pt-1">
             <button
               type="button"
-              className="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm font-medium text-brand-emerald hover:bg-brand-emerald/10"
+              className="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-start text-sm font-medium text-brand-emerald hover:bg-brand-emerald/10"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 closeMenu();
@@ -226,7 +232,7 @@ export function SearchableSelect({
         aria-expanded={open}
         aria-invalid={ariaInvalid}
         className={cx(
-          "select flex w-full justify-between text-left",
+          "select flex w-full justify-between text-start",
           truncateSelection ? "items-center" : "items-start gap-2 py-2",
           ariaInvalid && "input-invalid",
         )}
@@ -238,7 +244,7 @@ export function SearchableSelect({
       >
         <span className={cx("flex min-w-0 items-center gap-2", selected ? "text-brand-text" : "text-brand-muted")}>
           {selected?.colorCode ? <ColorSwatch code={selected.colorCode} /> : null}
-          <span className={truncateSelection ? "truncate" : "whitespace-normal break-words text-left"}>
+          <span className={truncateSelection ? "truncate" : "whitespace-normal break-words text-start"}>
             {selected ? `${selected.label}${selected.hint ? ` (${selected.hint})` : ""}` : placeholder}
           </span>
         </span>

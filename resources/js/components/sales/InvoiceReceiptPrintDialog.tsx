@@ -6,6 +6,7 @@ import { normalizeCompany, type CompanyProfile } from "@/lib/brand";
 import type { SalesInvoiceReceipt } from "./salesMysqlTypes";
 import { SalesThermalReceipt } from "./SalesThermalReceipt";
 import { printInvoiceReceipt } from "./salesThermalReceiptPrint";
+import { t } from "@/lib/labels";
 
 type Props = {
   open: boolean;
@@ -23,21 +24,21 @@ export function InvoiceReceiptPrintDialog({ open, receipt, onClose }: Props) {
   return (
     <Modal
       open={open}
-      title="Print receipt"
-      description="Preview uses the default receipt language from Settings."
+      title={t("printReceipt")}
+      description={t("previewReceiptLanguage")}
       onClose={onClose}
       size="md"
       footer={
         <>
           <OutlineButton type="button" onClick={onClose}>
-            Close
+            {t("close")}
           </OutlineButton>
           <PrimaryButton
             type="button"
             onClick={() => printInvoiceReceipt(receipt, { locale: company.receiptLanguage, company })}
           >
             <Printer className="h-4 w-4" aria-hidden />
-            Print
+            {t("print")}
           </PrimaryButton>
         </>
       }

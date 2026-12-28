@@ -4,6 +4,8 @@ import { router } from "@inertiajs/react";
 import { Field, Input, Modal, OutlineButton, PrimaryButton, Select } from "@/components/ui";
 import { readQuickMasterFlash } from "@/lib/quickMasterFlash";
 import type { BagHallOption, BagMachineOption } from "@/components/bags/bagProductionTypes";
+import { t } from "@/lib/labels";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 
 type Props = {
   open: boolean;
@@ -73,8 +75,8 @@ export function QuickAddMachineModal({
   return (
     <Modal
       open={open}
-      title="Add machine"
-      description="Creates an active machine for the selected production hall."
+      title={t("addMachine")}
+      description={t("quickMachineHelp")}
       onClose={() => {
         reset();
         onClose();
@@ -82,10 +84,10 @@ export function QuickAddMachineModal({
       footer={
         <>
           <OutlineButton type="button" onClick={onClose} disabled={processing}>
-            Cancel
+            {t("cancel")}
           </OutlineButton>
           <PrimaryButton type="submit" form="quick-add-machine-form" processing={processing}>
-            Save machine
+            {t("saveMachine")}
           </PrimaryButton>
         </>
       }
@@ -93,17 +95,17 @@ export function QuickAddMachineModal({
       <form id="quick-add-machine-form" className="space-y-3" onSubmit={submit}>
         {errors.form ? (
           <p className="rounded-lg bg-[#fef2f2] px-3 py-2 text-sm text-[#991b1b]" role="alert">
-            {errors.form}
+            {simpleFieldError(errors.form) ?? errors.form}
           </p>
         ) : null}
-        <Field label="Production hall" htmlFor="quick-machine-hall" error={errors.hall_id} required>
+        <Field label={t("productionHall")} htmlFor="quick-machine-hall" error={errors.hall_id} required>
           <Select
             id="quick-machine-hall"
             value={selectedHallId}
             onChange={(event) => setSelectedHallId(event.target.value)}
             required
           >
-            {halls.length === 0 ? <option value="">No halls</option> : null}
+            {halls.length === 0 ? <option value="">{t("noHalls")}</option> : null}
             {halls.map((hall) => (
               <option key={hall.id} value={String(hall.id)}>
                 {hall.name}
@@ -111,7 +113,7 @@ export function QuickAddMachineModal({
             ))}
           </Select>
         </Field>
-        <Field label="Machine name" htmlFor="quick-machine-name" error={errors.name} required>
+        <Field label={t("machineName")} htmlFor="quick-machine-name" error={errors.name} required>
           <Input
             id="quick-machine-name"
             value={name}

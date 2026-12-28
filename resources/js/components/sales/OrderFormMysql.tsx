@@ -19,8 +19,11 @@ import {
 import { bagsModeBlockedHint, bagsToKg, usableKgPerBag, type QtyMode } from "@/lib/bagQuantity";
 import { formatKg, formatKgQty, formatPkr } from "@/lib/format";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
+import { lineFieldError } from "@/lib/formErrors";
 import { parseNumericInput } from "@/lib/numericInput";
+import { simpleFieldError } from "@/lib/simpleFieldError";
 import { todayIsoDate } from "@/rawPlastic/utils";
+import { t } from "@/lib/labels";
 import { QuickAddProductModal } from "@/components/masters/QuickAddProductModal";
 import type {
   OrderDetail,
@@ -131,7 +134,8 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
     return { totalKg, subtotal, total: Math.max(subtotal - discount, 0) };
   }, [lines, form.data.discount]);
 
-  const formError = (form.errors as Record<string, string | undefined>).form;
+  const errors = form.errors as Record<string, string | undefined>;
+  const formError = errors.form ? simpleFieldError(errors.form) : errors.lines ? simpleFieldError(errors.lines) : undefined;
 
   const submit = (post: boolean) => {
     form.transform((data) => ({
@@ -161,7 +165,7 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
               },
         ),
     }));
-    const options = { onError: () => toast.push({ tone: "danger" as const, title: "Could not save order" }) };
+    const options = { onError: () => toast.push({ tone: "danger" as const, title: t("couldNotSaveOrder") }) };
     if (order) {
       form.put(`/sales/orders/${order.id}`, options);
     } else {
@@ -172,57 +176,59 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
   return (
     <>
       <FormPage
-        title={order ? `Edit ${order.number}` : "New customer order"}
-        description="Orders are commercial records only. Finished bag and Dana stock are reduced when you post a sales invoice."
+        title={order ? `${t("edit")} ${order.number}` : t("newOrderForm")}
+        description={t("orderFormHelp")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Orders", href: "/sales/orders" },
-          { label: order ? order.number : "New" },
+          { label: t("home"), href: "/" },
+          { label: t("orders"), href: "/sales/orders" },
+          { label: order ? order.number : t("new") },
         ]}
         errorSummary={formError ? <p>{formError}</p> : null}
         footer={
           locked ? (
-            <OutlineButton href={`/sales/orders/${order?.id}`}>Back to detail</OutlineButton>
+            <OutlineButton href={`/sales/orders/${order?.id}`}>{t("backToDetail")}</OutlineButton>
           ) : (
             <>
-              <OutlineButton href="/sales/orders">Cancel</OutlineButton>
+              <OutlineButton href="/sales/orders">{t("cancel")}</OutlineButton>
               <SecondaryButton type="button" processing={form.processing} onClick={() => submit(false)}>
-                Save draft
+                {t("saveForLater")}
               </SecondaryButton>
               <PrimaryButton type="button" processing={form.processing} onClick={() => setConfirmPost(true)}>
-                Post order
+                {t("confirmOrder")}
               </PrimaryButton>
             </>
           )
         }
       >
-        <FormSection title="Header">
+        <FormSection title={t("basicDetails")}>
           <FormField
             id="order-date"
-            label="Order date"
+            label={t("orderDate")}
             type="date"
             required
             disabled={locked}
             value={form.data.order_date}
             onChange={(event) => form.setData("order_date", event.target.value)}
+            error={errors.order_date}
           />
           <FormField
             id="expected-delivery"
-            label="Expected delivery"
+            label={t("expectedDelivery")}
             type="date"
             disabled={locked}
             value={form.data.expected_delivery_date || ""}
             onChange={(event) => form.setData("expected_delivery_date", event.target.value)}
+            error={errors.expected_delivery_date}
           />
-          <Field label="Customer" htmlFor="person" required>
-            <SelectWithAdd addLabel="Add person" disabled={locked} onAdd={() => setPersonModal(true)}>
+          <Field label={t("customer")} htmlFor="person" required error={errors.person_id}>
+            <SelectWithAdd addLabel={t("addPerson")} disabled={locked} onAdd={() => setPersonModal(true)}>
               <Select
                 id="person"
                 value={form.data.person_id}
                 disabled={locked}
                 onChange={(event) => form.setData("person_id", event.target.value)}
               >
-                <option value="">Select customer</option>
+                <option value="">{t("selectCustomer")}</option>
                 {people.map((person) => (
                   <option key={person.id} value={person.id}>
                     {person.name}
@@ -234,7 +240,7 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
         </FormSection>
 
         <FormSection
-          title="Lines"
+          title={t("items")}
           actions={
             locked ? null : (
               <OutlineButton
@@ -243,25 +249,32 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                 onClick={() => setLines((current) => [...current, emptyLine()])}
               >
                 <Plus className="h-4 w-4" aria-hidden />
-                Add line
+                {t("addLine")}
               </OutlineButton>
             )
           }
         >
           <div className="sm:col-span-2 space-y-3">
             {lines.map((line, index) => {
+              const typeError = lineFieldError(errors, "lines", index, "line_type");
+              const productError =
+                line.line_type === "dana"
+                  ? lineFieldError(errors, "lines", index, "dana_category_id") ?? lineFieldError(errors, "lines", index, "color")
+                  : lineFieldError(errors, "lines", index, "product_id");
+              const qtyError = lineFieldError(errors, "lines", index, "qty_kg");
+              const rateError = lineFieldError(errors, "lines", index, "rate_per_kg");
               const kgPerBag = lineKgPerBag(line, products, danaOptions);
               const hasSelection =
                 line.line_type === "dana" ? Boolean(line.dana_key) : Boolean(line.product_id);
               const bagsBlocked = kgPerBag == null;
               const bagsHint = bagsBlocked
                 ? bagsModeBlockedHint(line.line_type === "dana" ? "dana" : "bag", hasSelection)
-                : `${formatKg(kgPerBag)} KG per bag`;
+                : `${formatKg(kgPerBag)} ${t("kgPerBag")}`;
 
               return (
               <div key={line.key} className="grid gap-3 rounded-lg border border-brand-border p-3 md:grid-cols-12">
                 <div className="md:col-span-3">
-                  <Field label={`Type ${index + 1}`} htmlFor={`t-${line.key}`} required>
+                  <Field label={t("type")} htmlFor={`t-${line.key}`} required error={typeError}>
                     <Select
                       id={`t-${line.key}`}
                       value={line.line_type}
@@ -285,16 +298,17 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                         )
                       }
                     >
-                      <option value="bag">Finished Bags</option>
-                      <option value="dana">Dana</option>
+                      <option value="bag">{t("finishedBags")}</option>
+                      <option value="dana">{t("dana")}</option>
                     </Select>
                   </Field>
                 </div>
                 <div className="md:col-span-4">
                   <Field
-                    label={line.line_type === "dana" ? `Dana ${index + 1}` : `Product ${index + 1}`}
+                    label={line.line_type === "dana" ? t("dana") : t("product")}
                     htmlFor={`p-${line.key}`}
                     required
+                    error={productError}
                   >
                     {line.line_type === "dana" ? (
                       <Select
@@ -324,17 +338,17 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                           );
                         }}
                       >
-                        <option value="">Select Dana</option>
+                        <option value="">{t("selectDana")}</option>
                         {danaOptions.map((option) => (
                           <option key={option.key} value={option.key}>
-                            {option.categoryName ?? "Dana"}
+                            {option.categoryName ?? t("dana")}
                             {option.color ? ` — ${option.color}` : ""} · {formatKgQty(option.availableKg)}
                           </option>
                         ))}
                       </Select>
                     ) : (
                       <SelectWithAdd
-                        addLabel="Add product"
+                        addLabel={t("addProduct")}
                         disabled={locked}
                         onAdd={() => setProductModalLineKey(line.key)}
                       >
@@ -364,7 +378,7 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                             );
                           }}
                         >
-                          <option value="">Select product</option>
+                          <option value="">{t("selectProduct")}</option>
                           {products.map((product) => (
                             <option key={product.id} value={product.id}>
                               {product.name} ({formatKgQty(availableByProduct[product.id] ?? 0)})
@@ -376,7 +390,7 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                   </Field>
                 </div>
                 <div className="md:col-span-2">
-                  <Field label="Qty mode" htmlFor={`m-${line.key}`}>
+                  <Field label={t("qtyMode")} htmlFor={`m-${line.key}`}>
                     <Select
                       id={`m-${line.key}`}
                       value={line.qty_mode}
@@ -397,8 +411,8 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                         );
                       }}
                     >
-                      <option value="kg">KG</option>
-                      <option value="bags">Bags</option>
+                      <option value="kg">{t("kg")}</option>
+                      <option value="bags">{t("bags")}</option>
                     </Select>
                   </Field>
                   {bagsBlocked ? <p className="mt-1 text-xs text-brand-muted">{bagsHint}</p> : null}
@@ -408,13 +422,14 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                     <div className="md:col-span-2">
                       <FormField
                         id={`b-${line.key}`}
-                        label="Bags"
+                        label={t("numberOfBags")}
                         type="text"
                         inputMode="decimal"
                         min="0"
                         step="0.001"
                         disabled={locked || bagsBlocked}
-                        hint={`= ${formatKg(Number(line.qty_kg) || 0)} KG`}
+                        hint={`= ${formatKg(Number(line.qty_kg) || 0)} ${t("kg")}`}
+                        error={qtyError}
                         value={line.bag_count || ""}
                         onChange={(event) => {
                           const bags = parseNumericInput(event.target.value);
@@ -430,9 +445,9 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <Field label="Calculated KG" htmlFor={`qc-${line.key}`}>
+                      <Field label={t("calculatedKg")} htmlFor={`qc-${line.key}`}>
                         <p id={`qc-${line.key}`} className="flex h-10 items-center font-semibold tabular-nums">
-                          {formatKg(Number(line.qty_kg) || 0)} KG
+                          {formatKg(Number(line.qty_kg) || 0)} {t("kg")}
                         </p>
                       </Field>
                     </div>
@@ -441,12 +456,13 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                   <div className="md:col-span-3">
                     <FormField
                       id={`q-${line.key}`}
-                      label="KG"
+                      label={t("kg")}
                       type="text"
                       inputMode="decimal"
                       min="0"
                       step="0.001"
                       disabled={locked}
+                      error={qtyError}
                       value={line.qty_kg || ""}
                       onChange={(event) =>
                         setLines((current) =>
@@ -461,12 +477,13 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                 <div className="md:col-span-3">
                   <FormField
                     id={`r-${line.key}`}
-                    label="Rate / KG"
+                    label={t("ratePerKg")}
                     type="text"
                     inputMode="decimal"
                     min="0"
                     step="0.01"
                     disabled={locked}
+                    error={rateError}
                     value={line.rate_per_kg || ""}
                     onChange={(event) =>
                       setLines((current) =>
@@ -495,33 +512,34 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
 
         <FormField
           id="discount"
-          label="Discount"
+          label={t("discount")}
           type="text" inputMode="decimal"
           min="0"
           step="0.01"
           disabled={locked}
+          error={errors.discount}
           value={form.data.discount || ""}
           onChange={(event) => form.setData("discount", event.target.value)}
         />
 
         <div className="grid gap-3 rounded-lg border border-brand-border bg-white p-4 sm:grid-cols-3">
           <p className="text-sm">
-            KG <span className="block font-semibold tabular-nums">{formatKg(totals.totalKg)}</span>
+            {t("kg")} <span className="block font-semibold tabular-nums">{formatKg(totals.totalKg)}</span>
           </p>
           <p className="text-sm">
-            Subtotal <span className="block font-semibold tabular-nums">{formatPkr(totals.subtotal)}</span>
+            {t("subtotal")} <span className="block font-semibold tabular-nums">{formatPkr(totals.subtotal)}</span>
           </p>
           <p className="text-sm">
-            Total <span className="block font-semibold tabular-nums">{formatPkr(totals.total)}</span>
+            {t("total")} <span className="block font-semibold tabular-nums">{formatPkr(totals.total)}</span>
           </p>
         </div>
       </FormPage>
 
       <ConfirmationDialog
         open={confirmPost}
-        title="Post this order?"
-        description="Posting confirms the commercial order. It does not move finished stock."
-        confirmLabel="Post order"
+        title={t("confirmOrderQuestion")}
+        description={t("confirmOrderHelp")}
+        confirmLabel={t("confirmOrder")}
         tone="primary"
         busy={form.processing}
         onCancel={() => setConfirmPost(false)}
@@ -547,14 +565,14 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                     if (id) form.setData("person_id", String(id));
                     setPersonModal(false);
                     setNewPerson({ name: "", phone: "" });
-                    toast.push({ tone: "success", title: "Customer added" });
+                    toast.push({ tone: "success", title: t("customerAdded") });
                   },
                 },
               );
             }}
           >
-            <h3 className="text-lg font-semibold">New customer</h3>
-            <Field label="Name" htmlFor="order-new-person-name" className="mt-4">
+            <h3 className="text-lg font-semibold">{t("newCustomer")}</h3>
+            <Field label={t("name")} htmlFor="order-new-person-name" className="mt-4">
               <Input
                 id="order-new-person-name"
                 value={newPerson.name}
@@ -563,7 +581,7 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
                 autoFocus
               />
             </Field>
-            <Field label="Phone" htmlFor="order-new-person-phone" className="mt-2">
+            <Field label={t("phone")} htmlFor="order-new-person-phone" className="mt-2">
               <Input
                 id="order-new-person-phone"
                 value={newPerson.phone}
@@ -572,9 +590,9 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
             </Field>
             <div className="mt-4 flex justify-end gap-2">
               <OutlineButton type="button" onClick={() => setPersonModal(false)}>
-                Cancel
+                {t("cancel")}
               </OutlineButton>
-              <PrimaryButton type="submit" processing={mutationBusy}>Save person</PrimaryButton>
+              <PrimaryButton type="submit" processing={mutationBusy}>{t("savePerson")}</PrimaryButton>
             </div>
           </form>
         </div>
@@ -591,7 +609,7 @@ export function OrderFormMysql({ order, people, products, danaOptions = [], avai
           setLines((current) =>
             current.map((entry) => (entry.key === lineKey ? { ...entry, product_id: id } : entry)),
           );
-          toast.push({ tone: "success", title: "Product added" });
+          toast.push({ tone: "success", title: t("productAdded") });
         }}
       />
     </>

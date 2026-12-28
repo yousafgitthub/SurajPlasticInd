@@ -1,29 +1,30 @@
 import { Head, Link } from "@inertiajs/react";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { t } from "@/lib/labels";
 
 export default function AdministrationOverview() {
   return (
     <div>
-      <Head title="Administration" />
+      <Head title={t("administration")} />
       <PageHeader
-        title="Administration"
-        description="Administrator-only area. Staff accounts cannot access this route."
+        title={t("administration")}
+        description={t("adminOnlyHelp")}
       />
       <p className="mt-4 text-sm text-brand-muted">
-        Manage sign-in accounts, master data, and packaging weights used on factory forms.
+        {t("adminOverviewHelp")}
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <Link href="/admin/users" className="btn btn-primary inline-flex">
-          User management
+          {t("users")}
         </Link>
         <Link href="/admin/material-categories" className="btn btn-secondary inline-flex">
-          Categories
+          {t("materialCategories")}
         </Link>
         <Link href="/admin/material-colors" className="btn btn-secondary inline-flex">
-          Colors
+          {t("materialColors")}
         </Link>
         <Link href="/admin/packaging" className="btn btn-secondary inline-flex">
-          Packaging / Bag Configuration
+          {t("packagingSettings")}
         </Link>
       </div>
     </div>

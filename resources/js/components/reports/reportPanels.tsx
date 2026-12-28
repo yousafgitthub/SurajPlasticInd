@@ -484,7 +484,7 @@ export function WasteReportPanel() {
           rowKey={(r) => r.id}
           loading={!ready}
           emptyTitle="No production scrap"
-          emptyDescription="Posted Dana scrap lines and bag waste KG appear here. Waste stock (Phase 6) is not built."
+          emptyDescription="Posted Dana scrap lines and bag waste KG appear here. Waste stock is not included in this report."
         />
       </ReportSection>
     </ReportShell>

@@ -199,6 +199,65 @@ class WebsiteEnquiryTest extends TestCase
         $this->get('/enquiries')->assertRedirect(route('login'));
     }
 
+    public function test_staff_can_mark_enquiry_as_spam_and_hide_it_from_the_review_list(): void
+    {
+        User::factory()->admin()->create();
+        $staff = User::factory()->create();
+
+        $this->post('/website/quote', $this->validQuote())->assertRedirect(route('website.quote'));
+        $enquiry = WebsiteEnquiry::query()->firstOrFail();
+
+        $this->actingAs($staff)
+            ->post('/enquiries/'.$enquiry->id.'/spam')
+            ->assertRedirect(route('enquiries.index'));
+
+        $enquiry->refresh();
+        $this->assertTrue($enquiry->is_spam);
+        $this->assertNull($enquiry->hidden_at);
+        $this->assertSame(1, WebsiteEnquiry::query()->count());
+
+        $this->actingAs($staff)
+            ->get('/enquiries')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('enquiries')->has('enquiries', 0));
+    }
+
+    public function test_staff_can_remove_enquiry_from_the_review_list_without_deleting_the_row(): void
+    {
+        User::factory()->admin()->create();
+        $staff = User::factory()->create();
+
+        $this->post('/website/quote', $this->validQuote())->assertRedirect(route('website.quote'));
+        $enquiry = WebsiteEnquiry::query()->firstOrFail();
+
+        $this->actingAs($staff)
+            ->post('/enquiries/'.$enquiry->id.'/delete')
+            ->assertRedirect(route('enquiries.index'));
+
+        $enquiry->refresh();
+        $this->assertNotNull($enquiry->hidden_at);
+        $this->assertSame(1, WebsiteEnquiry::query()->count());
+
+        $this->actingAs($staff)
+            ->get('/enquiries')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('enquiries')->has('enquiries', 0));
+    }
+
+    public function test_guests_cannot_mark_or_remove_enquiries(): void
+    {
+        User::factory()->admin()->create();
+        $this->post('/website/quote', $this->validQuote())->assertRedirect(route('website.quote'));
+        $enquiry = WebsiteEnquiry::query()->firstOrFail();
+
+        $this->post('/enquiries/'.$enquiry->id.'/spam')->assertRedirect(route('login'));
+        $this->post('/enquiries/'.$enquiry->id.'/delete')->assertRedirect(route('login'));
+
+        $enquiry->refresh();
+        $this->assertFalse($enquiry->is_spam);
+        $this->assertNull($enquiry->hidden_at);
+    }
+
     public function test_staff_can_view_enquiries_and_content_is_escaped(): void
     {
         User::factory()->admin()->create();

@@ -1,6 +1,8 @@
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
 import { sanitizeNumericText, toNumericInputValue } from "@/lib/numericInput";
+import { simpleFieldError } from "@/lib/simpleFieldError";
+import { readUiLanguage } from "@/lib/uiLanguage";
 
 type FieldProps = {
   label: string;
@@ -13,6 +15,7 @@ type FieldProps = {
 };
 
 export function Field({ label, hint, error, htmlFor, required, children, className }: FieldProps) {
+  const message = simpleFieldError(error);
   return (
     <div className={cx("field", className)}>
       <label className="field-label" htmlFor={htmlFor}>
@@ -20,9 +23,9 @@ export function Field({ label, hint, error, htmlFor, required, children, classNa
         {required ? <span className="text-brand-danger"> *</span> : null}
       </label>
       {children}
-      {error ? (
+      {message ? (
         <p id={`${htmlFor}-error`} className="field-error" role="alert">
-          {error}
+          {message}
         </p>
       ) : hint ? (
         <p id={`${htmlFor}-hint`} className="field-hint">
@@ -105,6 +108,7 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
         ref={ref}
         type={type}
         inputMode={inputMode}
+        lang={type === "date" ? (readUiLanguage() === "ur" ? "ur" : "en") : props.lang}
         className={cx("input", props["aria-invalid"] && "input-invalid", className)}
         {...props}
       />

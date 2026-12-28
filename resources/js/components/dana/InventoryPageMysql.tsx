@@ -1,7 +1,8 @@
 import { router } from "@inertiajs/react";
 import { ListingPage } from "@/components/patterns/ListingPage";
-import { DataTable, FilterSelect, Pagination, SummaryCard, type Column } from "@/components/ui";
+import { DataTable, FilterSelect, LowStockAlert, Pagination, SummaryCard, type Column } from "@/components/ui";
 import { formatKg, formatPkr } from "@/lib/format";
+import { t } from "@/lib/labels";
 import type { LaravelPaginator } from "@/components/rawPlastic/receivingServerTypes";
 
 type LotRow = {
@@ -22,38 +23,56 @@ type Props = {
 
 export function InventoryPageMysql({ lots, totals, filterSource }: Props) {
   const columns: Column<LotRow>[] = [
-    { id: "type", header: "Dana type", cell: (row) => `${row.categoryName ?? "—"} · ${row.color}` },
-    { id: "source", header: "Source", cell: (row) => row.source ?? "—" },
-    { id: "person", header: "Supplier", cell: (row) => row.personName ?? "—" },
-    { id: "kg", header: "Available KG", align: "right", cell: (row) => formatKg(row.availableKg) },
-    { id: "rate", header: "Avg rate", align: "right", cell: (row) => formatPkr(row.avgRate) },
+    { id: "type", header: t("danaType"), cell: (row) => `${row.categoryName ?? "—"} · ${row.color}` },
+    {
+      id: "source",
+      header: t("source"),
+      cell: (row) =>
+        row.source === "manufactured" ? t("manufactured") : row.source === "purchased" ? t("purchased") : (row.source ?? "—"),
+    },
+    { id: "person", header: t("supplier"), cell: (row) => row.personName ?? "—" },
+    { id: "kg", header: t("availableKgShort"), align: "right", cell: (row) => formatKg(row.availableKg) },
+    { id: "rate", header: t("avgRate"), align: "right", cell: (row) => formatPkr(row.avgRate) },
   ];
 
   return (
     <ListingPage
-      title="Dana inventory"
-      description="Current manufactured and purchased Dana lots. Available KG is live stock, not period production."
+      title={t("danaInventory")}
+      description={t("danaInventoryHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Dana Operations" },
-        { label: "Inventory" },
+        { label: t("home"), href: "/" },
+        { label: t("danaOperations") },
+        { label: t("inventory") },
       ]}
+      exportPayload={{
+        fileName: "dana-inventory",
+        title: t("danaInventory"),
+        headers: [t("danaType"), t("color"), t("source"), t("supplier"), t("availableKgShort"), t("avgRate")],
+        rows: lots.data.map((row) => [
+          row.categoryName ?? "—",
+          row.color,
+          row.source === "manufactured" ? t("manufactured") : row.source === "purchased" ? t("purchased") : (row.source ?? "—"),
+          row.personName ?? "—",
+          row.availableKg,
+          row.avgRate,
+        ]),
+      }}
       summaries={
         <>
-          <SummaryCard label="Manufactured" value={`${formatKg(totals.manufacturedKg)} KG`} />
-          <SummaryCard label="Purchased" value={`${formatKg(totals.purchasedKg)} KG`} />
-          <SummaryCard label="Total on hand" value={`${formatKg(totals.manufacturedKg + totals.purchasedKg)} KG`} tone="emerald" />
+          <SummaryCard label={t("manufactured")} value={`${formatKg(totals.manufacturedKg)} ${t("kg")}`} />
+          <SummaryCard label={t("purchased")} value={`${formatKg(totals.purchasedKg)} ${t("kg")}`} />
+          <SummaryCard label={t("totalOnHand")} value={`${formatKg(totals.manufacturedKg + totals.purchasedKg)} ${t("kg")}`} tone="emerald" />
         </>
       }
       filters={
         <FilterSelect
-          label="Source"
+          label={t("source")}
           value={filterSource}
           onChange={(event) => router.get("/dana/inventory", { source: event.target.value }, { preserveState: true })}
         >
-          <option value="all">All sources</option>
-          <option value="manufactured">Manufactured</option>
-          <option value="purchased">Purchased</option>
+          <option value="all">{t("allSources")}</option>
+          <option value="manufactured">{t("manufactured")}</option>
+          <option value="purchased">{t("purchased")}</option>
         </FilterSelect>
       }
       footer={
@@ -67,12 +86,19 @@ export function InventoryPageMysql({ lots, totals, filterSource }: Props) {
         />
       }
     >
+      <LowStockAlert
+        items={
+          totals.manufacturedKg + totals.purchasedKg <= 0
+            ? [{ label: t("danaInventory"), kg: totals.manufacturedKg + totals.purchasedKg, href: "/dana/production" }]
+            : []
+        }
+      />
       <DataTable
         columns={columns}
         rows={lots.data}
         rowKey={(row) => String(row.id)}
-        emptyTitle="No Dana stock on hand"
-        emptyDescription="Post dana production or a Dana purchase to create inventory lots."
+        emptyTitle={t("noDanaStock")}
+        emptyDescription={t("noDanaStockHelp")}
       />
     </ListingPage>
   );

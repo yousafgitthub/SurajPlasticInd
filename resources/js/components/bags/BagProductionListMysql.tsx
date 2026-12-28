@@ -11,10 +11,12 @@ import {
   PrimaryButton,
   SearchInput,
   StatusBadge,
+  statusLabel,
   SummaryCard,
   type Column,
 } from "@/components/ui";
-import { formatKg } from "@/lib/format";
+import { formatDisplayDate, formatKg } from "@/lib/format";
+import { t } from "@/lib/labels";
 import type {
   BagBatchPaginator,
   BagBatchRow,
@@ -41,70 +43,87 @@ export function BagProductionListMysql({ batches, summaries, filters, products, 
   const columns: Column<BagBatchRow>[] = [
     {
       id: "number",
-      header: "Batch",
+      header: t("batch"),
       cell: (row) => (
         <Link href={`/bags/production/${row.id}`} className="font-semibold text-brand-emerald hover:underline">
           {row.number}
         </Link>
       ),
     },
-    { id: "date", header: "Date", cell: (row) => row.batch_date },
-    { id: "product", header: "Product", cell: (row) => row.product?.name ?? "—" },
-    { id: "hall", header: "Hall", cell: (row) => row.hall?.name ?? "—" },
-    { id: "machine", header: "Machine", cell: (row) => row.machine?.name ?? "—" },
-    { id: "operator", header: "Operator", cell: (row) => row.operator || "—" },
-    { id: "dana", header: "Dana KG", align: "right", cell: (row) => formatKg(row.total_dana_kg) },
-    { id: "finished", header: "Finished KG", align: "right", cell: (row) => formatKg(row.finished_kg) },
-    { id: "waste", header: "Waste KG", align: "right", cell: (row) => formatKg(row.waste_kg) },
-    { id: "status", header: "Status", cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
+    { id: "date", header: t("date"), cell: (row) => formatDisplayDate(row.batch_date) },
+    { id: "product", header: t("product"), cell: (row) => row.product?.name ?? "—" },
+    { id: "hall", header: t("hall"), cell: (row) => row.hall?.name ?? "—" },
+    { id: "machine", header: t("machine"), cell: (row) => row.machine?.name ?? "—" },
+    { id: "operator", header: t("operator"), cell: (row) => row.operator || "—" },
+    { id: "dana", header: t("danaKg"), align: "right", cell: (row) => formatKg(row.total_dana_kg) },
+    { id: "finished", header: t("finishedKg"), align: "right", cell: (row) => formatKg(row.finished_kg) },
+    { id: "waste", header: t("wasteKg"), align: "right", cell: (row) => formatKg(row.waste_kg) },
+    { id: "status", header: t("status"), cell: (row) => <StatusBadge status={row.status as "draft" | "posted" | "cancelled"} /> },
   ];
 
   return (
     <ListingPage
-      title="Bag Production"
-      description="Posted batches consume Dana and add the entered finished bag KG. Waste is calculated from any Dana shortfall and is not waste stock."
+      title={t("bagProduction")}
+      description={t("bagProductionHelp")}
       breadcrumbs={[
-        { label: "Home", href: "/" },
-        { label: "Bag Production" },
+        { label: t("home"), href: "/" },
+        { label: t("bagProduction") },
       ]}
+      exportPayload={{
+        fileName: "bag-production",
+        title: t("bagProduction"),
+        headers: [t("batch"), t("date"), t("product"), t("hall"), t("machine"), t("operator"), t("danaKg"), t("finishedKg"), t("wasteKg"), t("status")],
+        rows: batches.data.map((row) => [
+          row.number,
+          row.batch_date,
+          row.product?.name ?? "—",
+          row.hall?.name ?? "—",
+          row.machine?.name ?? "—",
+          row.operator || "—",
+          row.total_dana_kg,
+          row.finished_kg,
+          row.waste_kg,
+          statusLabel(row.status),
+        ]),
+      }}
       actions={
         <PrimaryButton href="/bags/production/new">
           <Plus className="h-4 w-4" aria-hidden />
-          New batch
+          {t("newBatch")}
         </PrimaryButton>
       }
       summaries={
         <>
-          <SummaryCard label="Posted batches" value={String(summaries.postedCount)} />
-          <SummaryCard label="Posted Dana" value={`${formatKg(summaries.postedDanaKg)} KG`} />
-          <SummaryCard label="Posted finished" value={`${formatKg(summaries.postedFinishedKg)} KG`} tone="emerald" />
-          <SummaryCard label="Posted unaccounted" value={`${formatKg(summaries.postedUnaccountedKg)} KG`} tone="warning" />
+          <SummaryCard label={t("confirmedBatches")} value={String(summaries.postedCount)} />
+          <SummaryCard label={t("confirmedDana")} value={`${formatKg(summaries.postedDanaKg)} ${t("kg")}`} />
+          <SummaryCard label={t("confirmedFinished")} value={`${formatKg(summaries.postedFinishedKg)} ${t("kg")}`} tone="emerald" />
+          <SummaryCard label={t("differenceInKg")} value={`${formatKg(summaries.postedUnaccountedKg)} ${t("kg")}`} tone="warning" />
         </>
       }
       filters={
         <FilterBar
           actions={
             <OutlineButton size="sm" onClick={() => router.get("/bags/production")}>
-              Reset filters
+              {t("resetFilters")}
             </OutlineButton>
           }
         >
           <SearchInput
             value={filters.q ?? ""}
             onChange={(value) => applyFilters({ q: value })}
-            placeholder="Search batch, operator, product..."
-            aria-label="Search bag production"
+            placeholder={t("searchBagProduction")}
+            aria-label={t("searchBagProductionAria")}
           />
           <DateRangeFilter
             value={{ from: filters.from ?? "", to: filters.to ?? "" }}
             onChange={(value) => applyFilters({ from: value.from, to: value.to })}
           />
           <FilterSelect
-            label="Product"
+            label={t("product")}
             value={filters.product_id ?? "all"}
             onChange={(event) => applyFilters({ product_id: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All products</option>
+            <option value="all">{t("allProducts")}</option>
             {products.map((product) => (
               <option key={product.id} value={product.id}>
                 {product.name}
@@ -112,11 +131,11 @@ export function BagProductionListMysql({ batches, summaries, filters, products, 
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Hall"
+            label={t("hall")}
             value={filters.hall_id ?? "all"}
             onChange={(event) => applyFilters({ hall_id: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All halls</option>
+            <option value="all">{t("allHalls")}</option>
             {halls.map((hall) => (
               <option key={hall.id} value={hall.id}>
                 {hall.name}
@@ -124,11 +143,11 @@ export function BagProductionListMysql({ batches, summaries, filters, products, 
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Machine"
+            label={t("machine")}
             value={filters.machine_id ?? "all"}
             onChange={(event) => applyFilters({ machine_id: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All machines</option>
+            <option value="all">{t("allMachines")}</option>
             {machines.map((machine) => (
               <option key={machine.id} value={machine.id}>
                 {machine.name}
@@ -136,14 +155,14 @@ export function BagProductionListMysql({ batches, summaries, filters, products, 
             ))}
           </FilterSelect>
           <FilterSelect
-            label="Status"
+            label={t("status")}
             value={filters.status ?? "all"}
             onChange={(event) => applyFilters({ status: event.target.value === "all" ? "" : event.target.value })}
           >
-            <option value="all">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="posted">Posted</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="all">{t("allStatuses")}</option>
+            <option value="draft">{t("draft")}</option>
+            <option value="posted">{t("confirmed")}</option>
+            <option value="cancelled">{t("cancelled")}</option>
           </FilterSelect>
         </FilterBar>
       }
@@ -162,11 +181,11 @@ export function BagProductionListMysql({ batches, summaries, filters, products, 
         columns={columns}
         rows={batches.data}
         rowKey={(row) => String(row.id)}
-        emptyTitle="No bag production yet"
-        emptyDescription="Create a draft batch from available Dana, then post it to update finished stock."
+        emptyTitle={t("noBagProduction")}
+        emptyDescription={t("noBagProductionHelp")}
         emptyAction={
           <PrimaryButton href="/bags/production/new" size="sm">
-            New batch
+            {t("newBatch")}
           </PrimaryButton>
         }
       />

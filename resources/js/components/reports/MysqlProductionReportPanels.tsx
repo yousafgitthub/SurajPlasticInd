@@ -2,7 +2,7 @@ import { Link } from "@inertiajs/react";
 import { useMemo } from "react";
 import { DataTable, FilterSelect, SummaryCard } from "@/components/ui";
 import { useServerRange } from "@/reports/useServerRange";
-import { formatKg } from "@/lib/format";
+import { formatDisplayDate, formatKg } from "@/lib/format";
 import { ReportBars, ReportDonut, withPalette } from "@/reports/charts";
 import {
   aggregateBagMysql,
@@ -11,6 +11,7 @@ import {
   type DanaMysqlBatch,
 } from "@/reports/mysqlProduction";
 import type { ReportExportPayload } from "@/lib/reportDownload";
+import { t } from "@/lib/labels";
 import { ReportSection, ReportShell } from "./ReportShell";
 
 function useRange() {
@@ -34,10 +35,10 @@ export function DanaProductionMysqlReportPanel({
 
   const exportPayload = useMemo((): ReportExportPayload => ({
     fileName: "dana-production-report",
-    title: "Dana Production Report",
-    headers: ["Date", "Batch", "Hall", "Machine", "Operator", "Input KG", "Good KG", "Scrap KG", "Unaccounted KG"],
+    title: t("reportDanaProduction"),
+    headers: [t("date"), t("batch"), t("hall"), t("machine"), t("operator"), t("inputKg"), t("goodDanaKg"), t("scrapKg"), t("differenceInKg")],
     rows: data.batches.map((batch) => [
-      batch.date,
+      formatDisplayDate(batch.date),
       batch.number,
       batch.hallName,
       batch.machineName,
@@ -49,7 +50,7 @@ export function DanaProductionMysqlReportPanel({
     ]),
     totalRow: [
       "",
-      "Totals",
+      t("totals"),
       "",
       "",
       "",
@@ -62,92 +63,92 @@ export function DanaProductionMysqlReportPanel({
 
   return (
     <ReportShell
-      title="Dana Production Report"
-      description="Posted Dana batches. Unaccounted KG = input − good Dana − scrap."
+      title={t("reportDanaProduction")}
+      description={t("reportDanaProductionHelp")}
       range={range}
       onRangeChange={setRange}
       dataReady
-      sourceNote="Self-Waste Dana is good output. Scrap is not unaccounted. Purchases, sales, expenses, and payments are not included."
+      sourceNote={t("figuresFromConfirmed")}
       exportPayload={exportPayload}
       summaries={
         <>
-          <SummaryCard label="Input" value={`${formatKg(data.totals.inputKg)} KG`} />
-          <SummaryCard label="Good output" value={`${formatKg(data.totals.goodKg)} KG`} tone="emerald" />
-          <SummaryCard label="Scrap" value={`${formatKg(data.totals.scrapKg)} KG`} tone="warning" />
-          <SummaryCard label="Unaccounted" value={`${formatKg(data.totals.unaccountedKg)} KG`} tone="blue" />
+          <SummaryCard label={t("input")} value={`${formatKg(data.totals.inputKg)} ${t("kg")}`} />
+          <SummaryCard label={t("goodOutput")} value={`${formatKg(data.totals.goodKg)} ${t("kg")}`} tone="emerald" />
+          <SummaryCard label={t("scrap")} value={`${formatKg(data.totals.scrapKg)} ${t("kg")}`} tone="warning" />
+          <SummaryCard label={t("differenceInKg")} value={`${formatKg(data.totals.unaccountedKg)} ${t("kg")}`} tone="blue" />
         </>
       }
     >
-      <p className="text-sm text-brand-muted">{report.formula}</p>
+      <p className="text-sm text-brand-muted">{t("danaDifferenceHelp")}</p>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ReportSection title="Output mix">
+        <ReportSection title={t("outputMix")}>
           <ReportDonut
             slices={withPalette([
-              { id: "white", label: "Washing White", value: data.totals.whiteKg },
-              { id: "color", label: "Washing Colorful", value: data.totals.colorfulKg },
-              { id: "self", label: "Self-Waste", value: data.totals.selfWasteKg },
-              { id: "scrap", label: "Scrap", value: data.totals.scrapKg },
+              { id: "white", label: t("washingWhite"), value: data.totals.whiteKg },
+              { id: "color", label: t("washingColorful"), value: data.totals.colorfulKg },
+              { id: "self", label: t("selfWaste"), value: data.totals.selfWasteKg },
+              { id: "scrap", label: t("scrap"), value: data.totals.scrapKg },
             ])}
-            centerLabel="Good+Scrap"
-            centerValue={`${formatKg(data.totals.goodKg + data.totals.scrapKg)} KG`}
+            centerLabel={t("goodPlusScrap")}
+            centerValue={`${formatKg(data.totals.goodKg + data.totals.scrapKg)} ${t("kg")}`}
           />
         </ReportSection>
-        <ReportSection title="Hall-wise">
+        <ReportSection title={t("hallWise")}>
           <ReportBars
             rows={withPalette(data.hallRows.map((row) => ({ id: row.id, label: row.name, value: row.goodKg ?? 0 })))}
           />
         </ReportSection>
       </div>
-      <ReportSection title="Machine-wise">
+      <ReportSection title={t("machineWise")}>
         <DataTable
           columns={[
-            { id: "name", header: "Machine", cell: (r) => r.name },
-            { id: "in", header: "Input KG", align: "right", cell: (r) => formatKg(r.inputKg) },
-            { id: "good", header: "Good KG", align: "right", cell: (r) => formatKg(r.goodKg) },
-            { id: "scrap", header: "Scrap KG", align: "right", cell: (r) => formatKg(r.scrapKg) },
+            { id: "name", header: t("machine"), cell: (r) => r.name },
+            { id: "in", header: t("inputKg"), align: "right", cell: (r) => formatKg(r.inputKg) },
+            { id: "good", header: t("goodDanaKg"), align: "right", cell: (r) => formatKg(r.goodKg) },
+            { id: "scrap", header: t("scrapKg"), align: "right", cell: (r) => formatKg(r.scrapKg) },
           ]}
           rows={data.machineRows}
           rowKey={(r) => r.id}
-          emptyTitle="No Dana production"
+          emptyTitle={t("noDanaProduction")}
         />
       </ReportSection>
-      <ReportSection title="Operator-wise">
+      <ReportSection title={t("operatorWise")}>
         <DataTable
           columns={[
-            { id: "name", header: "Operator", cell: (r) => r.name },
-            { id: "in", header: "Input KG", align: "right", cell: (r) => formatKg(r.inputKg) },
-            { id: "good", header: "Good KG", align: "right", cell: (r) => formatKg(r.goodKg) },
-            { id: "scrap", header: "Scrap KG", align: "right", cell: (r) => formatKg(r.scrapKg) },
+            { id: "name", header: t("operator"), cell: (r) => r.name },
+            { id: "in", header: t("inputKg"), align: "right", cell: (r) => formatKg(r.inputKg) },
+            { id: "good", header: t("goodDanaKg"), align: "right", cell: (r) => formatKg(r.goodKg) },
+            { id: "scrap", header: t("scrapKg"), align: "right", cell: (r) => formatKg(r.scrapKg) },
           ]}
           rows={data.operatorRows}
           rowKey={(r) => r.id}
-          emptyTitle="No operator activity"
+          emptyTitle={t("noOperatorActivity")}
         />
       </ReportSection>
-      <ReportSection title="Batches">
+      <ReportSection title={t("batchList")}>
         <DataTable
           columns={[
-            { id: "date", header: "Date", cell: (r) => r.date },
+            { id: "date", header: t("date"), cell: (r) => formatDisplayDate(r.date) },
             {
               id: "number",
-              header: "Batch",
+              header: t("batch"),
               cell: (r) => (
                 <Link href={r.href} className="font-medium text-brand-emerald hover:underline">
                   {r.number}
                 </Link>
               ),
             },
-            { id: "hall", header: "Hall", cell: (r) => r.hallName },
-            { id: "machine", header: "Machine", cell: (r) => r.machineName },
-            { id: "op", header: "Operator", cell: (r) => r.operator },
-            { id: "in", header: "Input", align: "right", cell: (r) => formatKg(r.totalInputKg) },
-            { id: "good", header: "Good", align: "right", cell: (r) => formatKg(r.totalGoodOutputKg) },
-            { id: "waste", header: "Scrap", align: "right", cell: (r) => formatKg(r.totalWasteKg) },
-            { id: "un", header: "Unaccounted", align: "right", cell: (r) => formatKg(r.unaccountedKg) },
+            { id: "hall", header: t("hall"), cell: (r) => r.hallName },
+            { id: "machine", header: t("machine"), cell: (r) => r.machineName },
+            { id: "op", header: t("operator"), cell: (r) => r.operator },
+            { id: "in", header: t("input"), align: "right", cell: (r) => formatKg(r.totalInputKg) },
+            { id: "good", header: t("goodOutput"), align: "right", cell: (r) => formatKg(r.totalGoodOutputKg) },
+            { id: "waste", header: t("scrap"), align: "right", cell: (r) => formatKg(r.totalWasteKg) },
+            { id: "un", header: t("differenceInKg"), align: "right", cell: (r) => formatKg(r.unaccountedKg) },
           ]}
           rows={data.batches}
           rowKey={(r) => String(r.id)}
-          emptyTitle="No posted Dana batches"
+          emptyTitle={t("noDanaProduction")}
         />
       </ReportSection>
     </ReportShell>
@@ -164,10 +165,10 @@ export function BagProductionMysqlReportPanel({
 
   const exportPayload = useMemo((): ReportExportPayload => ({
     fileName: "bag-production-report",
-    title: "Bag Production Report",
-    headers: ["Date", "Batch", "Product", "Hall", "Machine", "Dana KG", "Finished KG", "Difference KG", "Waste KG"],
+    title: t("reportBagProduction"),
+    headers: [t("date"), t("batch"), t("product"), t("hall"), t("machine"), t("danaKg"), t("finishedKg"), t("difference"), t("wasteKg")],
     rows: data.batches.map((batch) => [
-      batch.date,
+      formatDisplayDate(batch.date),
       batch.number,
       batch.productName,
       batch.hallName,
@@ -179,7 +180,7 @@ export function BagProductionMysqlReportPanel({
     ]),
     totalRow: [
       "",
-      "Totals",
+      t("totals"),
       "",
       "",
       "",
@@ -192,14 +193,14 @@ export function BagProductionMysqlReportPanel({
 
   return (
     <ReportShell
-      title="Bag Production Report"
-      description="Posted bag batches. Difference = finished − Dana consumed. Waste = max(0, Dana consumed − finished)."
+      title={t("reportBagProduction")}
+      description={t("reportBagProductionHelp")}
       range={range}
       onRangeChange={setRange}
       filters={
         options.products?.length ? (
-          <FilterSelect label="Product" value={filters.product_id} onChange={(event) => applyFilter("product_id", event.target.value)}>
-            <option value="">All products</option>
+          <FilterSelect label={t("product")} value={filters.product_id} onChange={(event) => applyFilter("product_id", event.target.value)}>
+            <option value="">{t("allProducts")}</option>
             {options.products.map((row) => (
               <option key={row.id} value={String(row.id)}>
                 {row.name}
@@ -209,25 +210,25 @@ export function BagProductionMysqlReportPanel({
         ) : null
       }
       dataReady
-      sourceNote="Finished output can exceed Dana consumed. Positive difference is not waste. Purchases, sales, expenses, and payments are not included."
+      sourceNote={t("figuresFromConfirmed")}
       exportPayload={exportPayload}
       summaries={
         <>
-          <SummaryCard label="Dana consumed" value={`${formatKg(data.totals.danaKg)} KG`} />
-          <SummaryCard label="Finished bags" value={`${formatKg(data.totals.finishedKg)} KG`} tone="emerald" />
-          <SummaryCard label="Difference" value={`${formatKg(data.totals.differenceKg ?? data.totals.finishedKg - data.totals.danaKg)} KG`} tone="blue" />
-          <SummaryCard label="Waste" value={`${formatKg(data.totals.wasteKg)} KG`} tone="warning" />
+          <SummaryCard label={t("danaConsumed")} value={`${formatKg(data.totals.danaKg)} ${t("kg")}`} />
+          <SummaryCard label={t("finishedBags")} value={`${formatKg(data.totals.finishedKg)} ${t("kg")}`} tone="emerald" />
+          <SummaryCard label={t("difference")} value={`${formatKg(data.totals.differenceKg ?? data.totals.finishedKg - data.totals.danaKg)} ${t("kg")}`} tone="blue" />
+          <SummaryCard label={t("waste")} value={`${formatKg(data.totals.wasteKg)} ${t("kg")}`} tone="warning" />
         </>
       }
     >
-      <p className="text-sm text-brand-muted">{report.formula}</p>
+      <p className="text-sm text-brand-muted">{t("bagDifferenceHelp")}</p>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ReportSection title="Product-wise">
+        <ReportSection title={t("productWise")}>
           <ReportBars
             rows={withPalette(data.productRows.map((row) => ({ id: row.id, label: row.name, value: row.finishedKg })))}
           />
         </ReportSection>
-        <ReportSection title="Dana consumption">
+        <ReportSection title={t("danaConsumption")}>
           <ReportBars
             rows={withPalette(
               data.danaRows.slice(0, 8).map((row) => ({
@@ -239,54 +240,54 @@ export function BagProductionMysqlReportPanel({
           />
         </ReportSection>
       </div>
-      <ReportSection title="Hall / machine">
+      <ReportSection title={t("hallMachine")}>
         <div className="grid gap-4 lg:grid-cols-2">
           <DataTable
             columns={[
-              { id: "name", header: "Hall", cell: (r) => r.name },
-              { id: "fin", header: "Finished", align: "right", cell: (r) => formatKg(r.finishedKg) },
-              { id: "waste", header: "Waste", align: "right", cell: (r) => formatKg(r.wasteKg) },
+              { id: "name", header: t("hall"), cell: (r) => r.name },
+              { id: "fin", header: t("finishedKg"), align: "right", cell: (r) => formatKg(r.finishedKg) },
+              { id: "waste", header: t("waste"), align: "right", cell: (r) => formatKg(r.wasteKg) },
             ]}
             rows={data.hallRows}
             rowKey={(r) => r.id}
-            emptyTitle="No hall activity"
+            emptyTitle={t("noHallActivity")}
           />
           <DataTable
             columns={[
-              { id: "name", header: "Machine", cell: (r) => r.name },
-              { id: "fin", header: "Finished", align: "right", cell: (r) => formatKg(r.finishedKg) },
-              { id: "waste", header: "Waste", align: "right", cell: (r) => formatKg(r.wasteKg) },
+              { id: "name", header: t("machine"), cell: (r) => r.name },
+              { id: "fin", header: t("finishedKg"), align: "right", cell: (r) => formatKg(r.finishedKg) },
+              { id: "waste", header: t("waste"), align: "right", cell: (r) => formatKg(r.wasteKg) },
             ]}
             rows={data.machineRows}
             rowKey={(r) => r.id}
-            emptyTitle="No machine activity"
+            emptyTitle={t("noMachineActivity")}
           />
         </div>
       </ReportSection>
-      <ReportSection title="Batches">
+      <ReportSection title={t("batchList")}>
         <DataTable
           columns={[
-            { id: "date", header: "Date", cell: (r) => r.date },
+            { id: "date", header: t("date"), cell: (r) => formatDisplayDate(r.date) },
             {
               id: "number",
-              header: "Batch",
+              header: t("batch"),
               cell: (r) => (
                 <Link href={r.href} className="font-medium text-brand-emerald hover:underline">
                   {r.number}
                 </Link>
               ),
             },
-            { id: "product", header: "Product", cell: (r) => r.productName },
-            { id: "hall", header: "Hall", cell: (r) => r.hallName },
-            { id: "machine", header: "Machine", cell: (r) => r.machineName },
-            { id: "dana", header: "Dana", align: "right", cell: (r) => formatKg(r.totalDanaKg) },
-            { id: "fin", header: "Finished", align: "right", cell: (r) => formatKg(r.finishedKg) },
-            { id: "diff", header: "Difference", align: "right", cell: (r) => formatKg(r.differenceKg ?? r.finishedKg - r.totalDanaKg) },
-            { id: "waste", header: "Waste", align: "right", cell: (r) => formatKg(r.wasteKg) },
+            { id: "product", header: t("product"), cell: (r) => r.productName },
+            { id: "hall", header: t("hall"), cell: (r) => r.hallName },
+            { id: "machine", header: t("machine"), cell: (r) => r.machineName },
+            { id: "dana", header: t("danaKg"), align: "right", cell: (r) => formatKg(r.totalDanaKg) },
+            { id: "fin", header: t("finishedKg"), align: "right", cell: (r) => formatKg(r.finishedKg) },
+            { id: "diff", header: t("difference"), align: "right", cell: (r) => formatKg(r.differenceKg ?? r.finishedKg - r.totalDanaKg) },
+            { id: "waste", header: t("waste"), align: "right", cell: (r) => formatKg(r.wasteKg) },
           ]}
           rows={data.batches}
           rowKey={(r) => String(r.id)}
-          emptyTitle="No posted bag batches"
+          emptyTitle={t("noBagProduction")}
         />
       </ReportSection>
     </ReportShell>

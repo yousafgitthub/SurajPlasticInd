@@ -1,3 +1,6 @@
+import { simpleFieldError } from "@/lib/simpleFieldError";
+import { t } from "@/lib/labels";
+
 export function toPositiveIntOrNull(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === "") {
     return null;
@@ -12,7 +15,7 @@ export function nestedError(errors: Record<string, string | undefined>, key: str
 
 export function lineFieldError(
   errors: Record<string, string | undefined>,
-  collection: "lines" | "outputs",
+  collection: "lines" | "outputs" | "inputs" | "wastes" | "allocations",
   index: number,
   field: string,
 ): string | undefined {
@@ -20,9 +23,11 @@ export function lineFieldError(
 }
 
 export function friendlyErrorSummary(errors: Record<string, string | undefined>): string {
-  const messages = Object.values(errors).filter(Boolean) as string[];
+  const messages = Object.values(errors)
+    .filter(Boolean)
+    .map((message) => simpleFieldError(message) ?? message) as string[];
   if (messages.length === 0) {
-    return "Please fix the highlighted fields.";
+    return t("fixHighlighted");
   }
   const unique = [...new Set(messages)];
   return unique.slice(0, 3).join(" ");

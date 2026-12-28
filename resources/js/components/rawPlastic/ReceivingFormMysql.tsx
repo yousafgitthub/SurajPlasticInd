@@ -6,6 +6,7 @@ import { FormPage } from "@/components/patterns/FormPage";
 import {
   ConfirmationDialog,
   Field,
+  FieldError,
   FormSection,
   Input,
   OutlineButton,
@@ -17,6 +18,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { formatKg, formatRs } from "@/lib/format";
+import { t } from "@/lib/labels";
 import { parseNumericInput } from "@/lib/numericInput";
 import { useMutationBusy } from "@/lib/preventDuplicateSubmissions";
 import { lineAmount, outstandingOf, sumLines, todayIsoDate } from "@/rawPlastic/utils";
@@ -144,16 +146,16 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
     linesUi.forEach((line, index) => {
       const category = cats.find((entry) => entry.id === line.categoryId);
       if (!line.categoryId) {
-        setFieldError(`lines.${index}.category_id`, "Please select a category.");
+        setFieldError(`lines.${index}.category_id`, t("selectCategoryError"));
         hasClientError = true;
       }
       if (categoryRequiresColor(category) && !line.colorId) {
-        setFieldError(`lines.${index}.color_id`, "Please select a color for this material.");
+        setFieldError(`lines.${index}.color_id`, t("selectColorError"));
         hasClientError = true;
       }
     });
     if (hasClientError) {
-      toast.push({ tone: "danger", title: "Check material lines", description: "Fix the highlighted category or color fields." });
+      toast.push({ tone: "danger", title: t("checkMaterialLines"), description: t("checkMaterialLinesHelp") });
       return;
     }
 
@@ -174,11 +176,11 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
     const method = isEdit ? "put" : "post";
     form[method](url, {
       preserveScroll: true,
-      onSuccess: () => toast.push({ tone: "success", title: post ? "Receipt posted" : "Draft saved" }),
+      onSuccess: () => toast.push({ tone: "success", title: post ? t("receiptPosted") : t("draftSaved") }),
       onError: (submitErrors) =>
         toast.push({
           tone: "danger",
-          title: "Could not save",
+          title: t("couldNotSave"),
           description: friendlyErrorSummary(submitErrors as Record<string, string>),
         }),
     });
@@ -204,16 +206,16 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
   return (
     <>
       <FormPage
-        title={isEdit ? `Edit ${receipt?.number}` : "New plastic receipt"}
+        title={isEdit ? `${t("edit")} ${receipt?.number}` : t("newPlasticReceipt")}
         breadcrumbs={[
-          { label: "Home", href: "/" },
-          { label: "Waste Purchase", href: "/raw-material/receiving" },
-          { label: isEdit ? receipt!.number : "New" },
+          { label: t("home"), href: "/" },
+          { label: t("wastePurchase"), href: "/raw-material/receiving" },
+          { label: isEdit ? receipt!.number : t("new") },
         ]}
-        actions={<OutlineButton href="/raw-material/receiving">Back</OutlineButton>}
+        actions={<OutlineButton href="/raw-material/receiving">{t("back")}</OutlineButton>}
       >
         {locked ? (
-          <p className="text-sm text-brand-danger">This receipt is not editable.</p>
+          <p className="text-sm text-brand-danger">{t("receiptNotEditable")}</p>
         ) : (
           <form
             className="space-y-4"
@@ -222,8 +224,8 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
               submit(false);
             }}
           >
-            <FormSection title="Header">
-                <Field label="Receipt date" htmlFor="date" error={form.errors.receipt_date as string}>
+            <FormSection title={t("basicDetails")}>
+                <Field label={t("receiptDate")} htmlFor="date" error={form.errors.receipt_date as string}>
                   <Input
                     id="date"
                     type="date"
@@ -231,14 +233,14 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                     onChange={(e) => form.setData("receipt_date", e.target.value)}
                   />
                 </Field>
-                <Field label="Supplier / person" htmlFor="person_id" error={form.errors.person_id as string} required>
-                  <SelectWithAdd addLabel="Add person" onAdd={() => setPersonModal(true)}>
+                <Field label={t("supplierPerson")} htmlFor="person_id" error={form.errors.person_id as string} required>
+                  <SelectWithAdd addLabel={t("addPerson")} onAdd={() => setPersonModal(true)}>
                     <Select
                       id="person_id"
                       value={String(form.data.person_id)}
                       onChange={(e) => form.setData("person_id", Number(e.target.value))}
                     >
-                      <option value="">Select person</option>
+                      <option value="">{t("selectPerson")}</option>
                       {people.map((person) => (
                         <option key={person.id} value={person.id}>
                           {person.name}
@@ -248,14 +250,14 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                     </Select>
                   </SelectWithAdd>
                 </Field>
-                <Field label="Vehicle / reference" htmlFor="vehicle">
+                <Field label={t("vehicleRef")} htmlFor="vehicle" error={form.errors.vehicle_ref as string | undefined}>
                   <Input id="vehicle" value={form.data.vehicle_ref} onChange={(e) => form.setData("vehicle_ref", e.target.value)} />
                 </Field>
                 <Field
-                  label="Total paid amount (PKR)"
+                  label={t("totalPaidAmount")}
                   htmlFor="paid"
                   error={form.errors.paid_amount as string | undefined}
-                  hint="Partial payment is allowed. Remaining balance updates as you type."
+                  hint={t("partPaymentHint")}
                 >
                   <Input
                     id="paid"
@@ -273,14 +275,14 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
 
             <FormSection
               layout="stack"
-              title="Material lines"
+              title={t("materialLines")}
               actions={
                 <SecondaryButton
                   type="button"
                   size="sm"
                   onClick={() => syncLines([...linesUi, { ...blankReceiptLine(cats, colors), id: `line_${Date.now()}` }])}
                 >
-                  <Plus className="h-4 w-4" /> Add line
+                  <Plus className="h-4 w-4" /> {t("addLine")}
                 </SecondaryButton>
               }
             >
@@ -298,12 +300,12 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                   </colgroup>
                   <ErpLineThead>
                     <tr>
-                      <ErpLineTh>Category</ErpLineTh>
-                      <ErpLineTh>Color</ErpLineTh>
-                      <ErpLineTh>KG</ErpLineTh>
-                      <ErpLineTh>Rate / KG</ErpLineTh>
-                      <ErpLineTh align="right">Line amount</ErpLineTh>
-                      <ErpLineTh align="center">Actions</ErpLineTh>
+                      <ErpLineTh>{t("category")}</ErpLineTh>
+                      <ErpLineTh>{t("color")}</ErpLineTh>
+                      <ErpLineTh>{t("kg")}</ErpLineTh>
+                      <ErpLineTh>{t("ratePerKg")}</ErpLineTh>
+                      <ErpLineTh align="right">{t("lineAmount")}</ErpLineTh>
+                      <ErpLineTh align="center">{t("actions")}</ErpLineTh>
                     </tr>
                   </ErpLineThead>
                   <ErpLineTbody>
@@ -318,50 +320,42 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
 
                         return (
                           <ErpLineTr key={line.id}>
-                            <ErpLineTd label={`Line ${index + 1} · Category`}>
-                              <SelectWithAdd addLabel="Add category" onAdd={() => setCategoryModalLineId(line.id)}>
+                            <ErpLineTd label={`${t("line")} ${index + 1} · ${t("category")}`}>
+                              <SelectWithAdd addLabel={t("addCategory")} onAdd={() => setCategoryModalLineId(line.id)}>
                                 <SearchableSelect
                                   id={`line-${line.id}-category`}
                                   truncateSelection={false}
                                   value={line.categoryId}
                                   options={categoryOptions}
-                                  placeholder="Select category"
-                                  emptyTitle="No categories"
-                                  emptyDescription="Use + beside this field or Administration."
+                                  placeholder={t("selectCategory")}
+                                  emptyTitle={t("noCategories")}
+                                  emptyDescription={t("usePlusOrAdmin")}
                                   aria-invalid={Boolean(categoryError)}
                                   onChange={(value) => updateLine(line.id, { categoryId: value })}
                                 />
                               </SelectWithAdd>
-                              {categoryError ? (
-                                <p className="mt-1 text-xs text-brand-danger" role="alert">
-                                  {categoryError}
-                                </p>
-                              ) : null}
+                              <FieldError error={categoryError} />
                             </ErpLineTd>
-                            <ErpLineTd label="Color">
-                              <SelectWithAdd addLabel="Add color" onAdd={() => setColorModalLineId(line.id)}>
+                            <ErpLineTd label={t("color")}>
+                              <SelectWithAdd addLabel={t("addColor")} onAdd={() => setColorModalLineId(line.id)}>
                                 <SearchableSelect
                                   id={`line-${line.id}-color`}
                                   truncateSelection={false}
                                   value={line.colorId ?? ""}
                                   options={colorOptions}
-                                  placeholder={colorRequired ? "Select color" : "Optional — Mixed if blank"}
-                                  emptyTitle="No colors"
-                                  emptyDescription="Use + beside this field or Administration."
+                                  placeholder={colorRequired ? t("selectColor") : t("optionalMixed")}
+                                  emptyTitle={t("noColors")}
+                                  emptyDescription={t("usePlusOrAdmin")}
                                   aria-invalid={Boolean(colorError)}
                                   onChange={(value) => updateLine(line.id, { colorId: value })}
                                 />
                               </SelectWithAdd>
                               {!colorRequired ? (
-                                <p className="mt-1 text-xs text-brand-muted">Optional for unsorted (defaults to Mixed).</p>
+                                <p className="mt-1 text-xs text-brand-muted">{t("optionalUnsortedHint")}</p>
                               ) : null}
-                              {colorError ? (
-                                <p className="mt-1 text-xs text-brand-danger" role="alert">
-                                  {colorError}
-                                </p>
-                              ) : null}
+                              <FieldError error={colorError} />
                             </ErpLineTd>
-                            <ErpLineTd label="KG">
+                            <ErpLineTd label={t("kg")}>
                               <Input
                                 id={`line-${line.id}-qty`}
                                 type="text" inputMode="decimal"
@@ -372,13 +366,9 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                                 value={line.qtyKg || ""}
                                 onChange={(e) => updateLine(line.id, { qtyKg: e.target.value as unknown as number })}
                               />
-                              {qtyError ? (
-                                <p className="mt-1 text-xs text-brand-danger" role="alert">
-                                  {qtyError}
-                                </p>
-                              ) : null}
+                              <FieldError error={qtyError} />
                             </ErpLineTd>
-                            <ErpLineTd label="Rate / KG">
+                            <ErpLineTd label={t("ratePerKg")}>
                               <Input
                                 id={`line-${line.id}-rate`}
                                 type="text" inputMode="decimal"
@@ -389,27 +379,25 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                                 value={line.ratePerKg || ""}
                                 onChange={(e) => updateLine(line.id, { ratePerKg: e.target.value as unknown as number })}
                               />
-                              {rateError ? (
-                                <p className="mt-1 text-xs text-brand-danger" role="alert">
-                                  {rateError}
-                                </p>
-                              ) : null}
+                              <FieldError error={rateError} />
                             </ErpLineTd>
-                            <ErpLineTd label="Line amount" align="right">
+                            <ErpLineTd label={t("lineAmount")} align="right">
                               <p className="font-semibold tabular-nums text-brand-text">{formatRs(line.amount)}</p>
-                              <p className="mt-0.5 text-xs capitalize text-brand-muted">{line.sortedState}</p>
+                              <p className="mt-0.5 text-xs capitalize text-brand-muted">
+                                {line.sortedState === "sorted" ? t("sorted") : line.sortedState === "unsorted" ? t("unsorted") : line.sortedState}
+                              </p>
                             </ErpLineTd>
-                            <ErpLineTd label="Actions" align="center">
+                            <ErpLineTd label={t("actions")} align="center">
                               <OutlineButton
                                 type="button"
                                 size="sm"
                                 className="w-full md:w-auto"
                                 disabled={linesUi.length === 1}
-                                aria-label={`Remove line ${index + 1}`}
+                                aria-label={`${t("remove")} ${t("line")} ${index + 1}`}
                                 onClick={() => syncLines(linesUi.filter((l) => l.id !== line.id))}
                               >
                                 <Trash2 className="h-4 w-4" aria-hidden />
-                                <span className="sr-only">Remove</span>
+                                <span className="sr-only">{t("remove")}</span>
                               </OutlineButton>
                             </ErpLineTd>
                           </ErpLineTr>
@@ -421,18 +409,18 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
             </FormSection>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <SummaryTotals label="Total KG" value={`${formatKg(totals.totalKg)} KG`} />
-              <SummaryTotals label="Total value" value={formatRs(totals.totalAmount)} />
-              <SummaryTotals label="Total paid" value={formatRs(paid)} />
-              <SummaryTotals label="Remaining balance" value={formatRs(outstanding)} />
+              <SummaryTotals label={t("totalKg")} value={`${formatKg(totals.totalKg)} ${t("kg")}`} />
+              <SummaryTotals label={t("totalValue")} value={formatRs(totals.totalAmount)} />
+              <SummaryTotals label={t("totalPaid")} value={formatRs(paid)} />
+              <SummaryTotals label={t("stillToPay")} value={formatRs(outstanding)} />
             </div>
 
             <div className="flex flex-wrap gap-2">
               <SecondaryButton type="submit" processing={form.processing}>
-                Save draft
+                {t("saveForLater")}
               </SecondaryButton>
               <PrimaryButton type="button" processing={form.processing} onClick={() => setConfirmPost(true)}>
-                Post receipt
+                {t("confirmReceipt")}
               </PrimaryButton>
             </div>
             {formError ? <p className="text-sm text-brand-danger">{formError}</p> : null}
@@ -442,9 +430,9 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
 
       <ConfirmationDialog
         open={confirmPost}
-        title="Post receipt?"
-        description="Posting creates stock lots and Khata entries. This cannot be undone except by cancellation."
-        confirmLabel="Post"
+        title={t("confirmReceiptQuestion")}
+        description={t("confirmReceiptHelp")}
+        confirmLabel={t("confirmReceipt")}
         busy={form.processing}
         onConfirm={() => submit(true)}
         onCancel={() => setConfirmPost(false)}
@@ -465,7 +453,7 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
               return applyCategoryToLine({ ...line, categoryId: String(id) }, cat, nextCategories ?? colors);
             }),
           );
-          toast.push({ tone: "success", title: "Category added" });
+          toast.push({ tone: "success", title: t("categoryAdded") });
         }}
       />
       <QuickAddColorModal
@@ -481,15 +469,15 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
             colorId: String(id),
             color: color?.name ?? "",
           });
-          toast.push({ tone: "success", title: "Color added" });
+          toast.push({ tone: "success", title: t("colorAdded") });
         }}
       />
 
       {personModal ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-[#102A43]/55 p-4">
           <form className="w-full max-w-md rounded-card bg-white p-6 shadow-pop" onSubmit={addPerson}>
-            <h3 className="text-lg font-semibold">New supplier</h3>
-            <Field label="Name" htmlFor="new-person-name" className="mt-4">
+            <h3 className="text-lg font-semibold">{t("newSupplier")}</h3>
+            <Field label={t("name")} htmlFor="new-person-name" className="mt-4">
               <Input
                 id="new-person-name"
                 value={newPerson.name}
@@ -497,7 +485,7 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
                 required
               />
             </Field>
-            <Field label="Phone" htmlFor="new-person-phone" className="mt-2">
+            <Field label={t("phone")} htmlFor="new-person-phone" className="mt-2">
               <Input
                 id="new-person-phone"
                 value={newPerson.phone}
@@ -506,9 +494,9 @@ export function ReceivingFormMysql({ receipt, people, categories, colors }: Prop
             </Field>
             <div className="mt-4 flex justify-end gap-2">
               <OutlineButton type="button" onClick={() => setPersonModal(false)}>
-                Cancel
+                {t("cancel")}
               </OutlineButton>
-              <PrimaryButton type="submit" processing={mutationBusy}>Save person</PrimaryButton>
+              <PrimaryButton type="submit" processing={mutationBusy}>{t("savePerson")}</PrimaryButton>
             </div>
           </form>
         </div>

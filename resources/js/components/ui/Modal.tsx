@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "./Button";
 import { cx } from "@/lib/cx";
+import { t } from "@/lib/labels";
 
 type ModalProps = {
   open: boolean;
@@ -111,7 +112,7 @@ export function Modal({ open, title, description, onClose, children, footer, siz
               </p>
             ) : null}
           </div>
-          <Button variant="icon" aria-label="Close dialog" onClick={onClose}>
+          <Button variant="icon" aria-label={t("closeDialog")} onClick={onClose}>
             <X className="h-4 w-4" />
           </Button>
         </header>

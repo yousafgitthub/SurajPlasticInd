@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Head, useForm } from "@inertiajs/react";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ConfirmationDialog, Field, Input, PrimaryButton, SecondaryButton, Textarea } from "@/components/ui";
+import { t } from "@/lib/labels";
 
 type Category = {
   id: number;
@@ -41,13 +42,13 @@ export default function MaterialCategoryForm({ category }: { category?: Category
 
   return (
     <div>
-      <Head title={editing ? "Edit category" : "Add category"} />
+      <Head title={editing ? t("edit") : t("addCategory")} />
       <PageHeader
-        title={editing ? "Edit category" : "Add category"}
-        description="Active categories appear on plastic receiving and sorting forms."
+        title={editing ? t("edit") : t("addCategory")}
+        description={t("activeCategoriesHelp")}
       />
       <form className="mt-4 max-w-xl space-y-4" onSubmit={submit}>
-        <Field label="Category name" htmlFor="name" error={form.errors.name} required>
+        <Field label={t("categoryName")} htmlFor="name" error={form.errors.name} required>
           <Input
             id="name"
             value={form.data.name}
@@ -55,7 +56,7 @@ export default function MaterialCategoryForm({ category }: { category?: Category
             required
           />
         </Field>
-        <Field label="Description" htmlFor="description" error={form.errors.description} hint="Optional notes for administrators.">
+        <Field label={t("description")} htmlFor="description" error={form.errors.description} hint={t("optional")}>
           <Textarea
             id="description"
             rows={3}
@@ -69,30 +70,30 @@ export default function MaterialCategoryForm({ category }: { category?: Category
             checked={form.data.is_unsorted_bucket}
             onChange={(event) => form.setData("is_unsorted_bucket", event.target.checked)}
           />
-          Unsorted / mixed bucket (for arrivals that still need sorting)
+          {t("mixedUnsortedBucket")}
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.data.is_active} onChange={(event) => form.setData("is_active", event.target.checked)} />
-          Active (available on new receiving and sorting lines)
+          {t("active")}
         </label>
         {category?.in_use ? (
           <p className="text-sm text-brand-muted">
-            This category is used on transactions. You cannot delete it — deactivate to hide it from new entries while keeping history.
+            {t("categoryInUseHelp")}
           </p>
         ) : null}
         <div className="flex gap-2">
           <PrimaryButton type="submit" processing={form.processing}>
-            Save
+            {t("save")}
           </PrimaryButton>
-          <SecondaryButton href="/admin/material-categories">Cancel</SecondaryButton>
+          <SecondaryButton href="/admin/material-categories">{t("cancel")}</SecondaryButton>
         </div>
       </form>
 
       <ConfirmationDialog
         open={confirmDeactivate}
-        title="Deactivate category?"
-        description="Inactive categories are hidden from new receiving and sorting lines. Existing stock and documents keep their category."
-        confirmLabel="Deactivate"
+        title={t("deactivateCategoryQuestion")}
+        description={t("inactiveCategoriesHelp")}
+        confirmLabel={t("deactivate")}
         tone="danger"
         onCancel={() => setConfirmDeactivate(false)}
         onConfirm={() => {
