@@ -13,6 +13,7 @@ type FormPageProps = {
   children: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
+  showAccent?: boolean;
   onSubmit?: React.FormEventHandler<HTMLFormElement>;
 };
 
@@ -25,13 +26,14 @@ export function FormPage({
   children,
   footer,
   className,
+  showAccent = true,
   onSubmit,
 }: FormPageProps) {
   const mutationBusy = useMutationBusy();
 
   return (
     <div className={cx("w-full", className)}>
-      <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} />
+      <PageHeader title={title} description={description} breadcrumbs={breadcrumbs} actions={actions} showAccent={showAccent} />
       <form
         className="space-y-4"
         onSubmit={(event) => {

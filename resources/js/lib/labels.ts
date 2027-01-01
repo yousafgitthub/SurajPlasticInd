@@ -1229,6 +1229,16 @@ const EN = {
   resetLinkInvalid: "This reset link is invalid or has expired. Request a new one.",
   requestAnotherResetLink: "Request another reset link",
   passwordTooShort: "Use at least 8 characters.",
+  expenseItems: "Expense items",
+  tapItemToAddLine: "Tap an item to add it, or press Enter for a new line",
+  addNewLine: "Add new line",
+  descriptionOptional: "Description (optional)",
+  anyNoteAboutEntry: "Any note about this entry",
+  ratePkr: "Rate (PKR)",
+  amountPkr: "Amount (PKR)",
+  totalAmount: "Total amount",
+  unit: "Unit",
+  enterExpenseLineAmount: "Enter quantity and rate for at least one item.",
 } as const;
 
 export type LabelKey = keyof typeof EN;
@@ -2462,6 +2472,16 @@ const UR: Record<LabelKey, string> = {
   resetLinkInvalid: "یہ ری سیٹ لنک غلط ہے یا ختم ہو چکا ہے۔ نیا لنک طلب کریں۔",
   requestAnotherResetLink: "نیا ری سیٹ لنک طلب کریں",
   passwordTooShort: "کم از کم 8 حروف استعمال کریں۔",
+  expenseItems: "خرچ کی اشیاء",
+  tapItemToAddLine: "شے پر ٹیپ کریں، یا نئی سطر کے لیے Enter دبائیں",
+  addNewLine: "نئی سطر شامل کریں",
+  descriptionOptional: "تفصیل (اختیاری)",
+  anyNoteAboutEntry: "اس اندراج کے بارے میں کوئی نوٹ",
+  ratePkr: "ریٹ (روپے)",
+  amountPkr: "رقم (روپے)",
+  totalAmount: "کل رقم",
+  unit: "اکائی",
+  enterExpenseLineAmount: "کم از کم ایک شے کی مقدار اور ریٹ درج کریں۔",
 };
 
 const TABLES: Record<UiLanguage, Record<LabelKey, string>> = { en: EN, ur: UR };
